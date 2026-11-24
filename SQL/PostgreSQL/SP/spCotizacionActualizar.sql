@@ -61,6 +61,13 @@ DECLARE
     v_decimals INT;
     v_acting_user_id INT := NULL;
     v_permitir_sin_productos TEXT := '1';
+    v_validar_vendedor_cliente TEXT := '0';
+    v_resolved_client_id INT := NULL;
+    v_client_seller_id INT := NULL;
+    v_payload_seller_raw TEXT := NULL;
+    v_payload_seller_code TEXT := NULL;
+    v_payload_seller_id INT := NULL;
+    v_final_seller_id INT := NULL;
     -- Variables para nombres y apellidos separados de pasajeros
     v_pax_first_name TEXT;
     v_pax_last_name TEXT;
@@ -92,9 +99,57 @@ BEGIN
 
     SELECT "state" INTO v_old_state FROM public."Quotation" WHERE id = p_id;
 
-    IF NULLIF(p_data->>'clientId', '') IS NULL THEN
+    IF NULLIF(p_data->>'clientId', '') IS NULL AND NULLIF(p_data->>'clientDocument', '') IS NULL THEN
         p_mensaje_resultado := 'ERROR: El campo Cliente es obligatorio.';
         RETURN;
+    END IF;
+
+    -- Resolución del cliente y validación del parámetro ValidarVendedorAsociadoClienteCotizaciones
+    SELECT id, "sellerId" INTO v_resolved_client_id, v_client_seller_id
+    FROM public."Client"
+    WHERE (NULLIF(p_data->>'clientId', '') ~ '^[0-9]+$' AND id = NULLIF(p_data->>'clientId', '')::INT)
+       OR (document IS NOT NULL AND document = p_data->>'clientDocument')
+    LIMIT 1;
+
+    IF v_resolved_client_id IS NULL THEN
+        p_mensaje_resultado := 'ERROR: El cliente seleccionado no existe en el sistema.';
+        RETURN;
+    END IF;
+
+    v_payload_seller_raw := NULLIF(TRIM(COALESCE(p_data->>'sellerId', '')), '');
+    v_payload_seller_code := NULLIF(TRIM(COALESCE(p_data->>'sellerCode', '')), '');
+
+    IF v_payload_seller_raw IS NOT NULL OR v_payload_seller_code IS NOT NULL THEN
+        SELECT id INTO v_payload_seller_id
+        FROM public."Seller"
+        WHERE (v_payload_seller_raw IS NOT NULL AND v_payload_seller_raw ~ '^[0-9]+$' AND id = v_payload_seller_raw::INT)
+           OR (v_payload_seller_code IS NOT NULL AND code IS NOT NULL AND UPPER(code) = UPPER(v_payload_seller_code))
+        LIMIT 1;
+    END IF;
+
+    SELECT COALESCE(TRIM(value), '0') INTO v_validar_vendedor_cliente
+    FROM public."SystemParameter"
+    WHERE code = 'ValidarVendedorAsociadoClienteCotizaciones'
+    LIMIT 1;
+
+    IF COALESCE(v_validar_vendedor_cliente, '0') IN ('1', 'true', 'TRUE', 't', 'SI', 'si') THEN
+        IF v_client_seller_id IS NOT NULL THEN
+            IF (v_payload_seller_raw IS NULL AND v_payload_seller_code IS NULL)
+               OR v_payload_seller_id IS NULL
+               OR v_payload_seller_id <> v_client_seller_id THEN
+                p_mensaje_resultado := 'ERROR: El parámetro ValidarVendedorAsociadoClienteCotizaciones está activo. El vendedor de la cotización debe corresponder exclusivamente al vendedor asociado al cliente seleccionado.';
+                RETURN;
+            END IF;
+            v_final_seller_id := v_client_seller_id;
+        ELSE
+            IF v_payload_seller_raw IS NOT NULL OR v_payload_seller_code IS NOT NULL THEN
+                p_mensaje_resultado := 'ERROR: El parámetro ValidarVendedorAsociadoClienteCotizaciones está activo. El cliente seleccionado no tiene un vendedor asociado, por lo que no se permite asignar un vendedor manualmente.';
+                RETURN;
+            END IF;
+            v_final_seller_id := NULL;
+        END IF;
+    ELSE
+        v_final_seller_id := v_payload_seller_id;
     END IF;
 
     -- Parámetro del Sistema para permitir o no cotizaciones sin productos
@@ -264,12 +319,12 @@ BEGIN
     v_pax_full_name := NULLIF(TRIM(COALESCE(v_pax_first_name, '') || ' ' || COALESCE(v_pax_last_name, '')), '');
 
     UPDATE public."Quotation" SET
-        "clientId" = (SELECT id FROM public."Client" WHERE id = NULLIF(p_data->>'clientId', '')::INT OR (document IS NOT NULL AND document = p_data->>'clientDocument') LIMIT 1),
+        "clientId" = v_resolved_client_id,
         "currency" = p_data->>'currency',
         "exchangeRate" = NULLIF(p_data->>'exchangeRate', '')::FLOAT,
         "branchId" = (SELECT id FROM public."Branch" WHERE id = NULLIF(p_data->>'branchId', '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(p_data->>'branchCode')) LIMIT 1),
         "implantId" = (SELECT id FROM public."Implant" WHERE id = NULLIF(p_data->>'implantId', '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(p_data->>'implantCode')) LIMIT 1),
-        "sellerId" = (SELECT id FROM public."Seller" WHERE id = NULLIF(p_data->>'sellerId', '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(p_data->>'sellerCode')) LIMIT 1),
+        "sellerId" = v_final_seller_id,
         "ticketPrinterId" = (SELECT id FROM public."TicketPrinter" WHERE id = NULLIF(p_data->>'ticketPrinterId', '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(p_data->>'ticketPrinterCode')) LIMIT 1),
         "commissionPercentage" = NULLIF(p_data->>'commissionPercentage', '')::FLOAT,
         "chargesAndTaxes" = ROUND(NULLIF(p_data->>'chargesAndTaxes', '')::numeric, v_decimals)::double precision,

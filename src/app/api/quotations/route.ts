@@ -43,6 +43,9 @@ export async function POST(req: NextRequest) {
         }
 
         if (!dbQuotationId || message.startsWith('ERROR')) {
+            if (message.startsWith('ERROR')) {
+                return NextResponse.json({ message }, { status: 400 })
+            }
             throw new Error(message || 'Error creating quotation');
         }
 

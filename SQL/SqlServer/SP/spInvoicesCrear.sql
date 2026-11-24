@@ -54,6 +54,8 @@ BEGIN
         IF @ticketPrinterId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[TicketPrinter] WHERE id = @ticketPrinterId)
             SET @ticketPrinterId = NULL;
 
+        BEGIN TRANSACTION;
+
         IF @consecutivo IS NULL OR LTRIM(RTRIM(@consecutivo)) = ''
         BEGIN
             EXEC dbo.spObtenerSiguienteConsecutivo N'INVOICE', @branchId, @implantId, @consecutivo OUTPUT;
@@ -63,8 +65,6 @@ BEGIN
             WHEN @serie IS NOT NULL AND LTRIM(RTRIM(@serie)) <> '' THEN CONCAT(@serie, '-', @consecutivo)
             ELSE @consecutivo
         END;
-
-        BEGIN TRANSACTION;
 
         INSERT INTO dbo.[Invoices] (
             [internalNumber], [date], [dueDate], [clientId], [currency], [exchangeRate],

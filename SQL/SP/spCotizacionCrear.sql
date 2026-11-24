@@ -63,6 +63,13 @@ DECLARE
     v_acting_user_id INT := NULL;
     v_tp_user_id INT := NULL;
     v_permitir_sin_productos TEXT := '1';
+    v_validar_vendedor_cliente TEXT := '0';
+    v_resolved_client_id INT := NULL;
+    v_client_seller_id INT := NULL;
+    v_payload_seller_raw TEXT := NULL;
+    v_payload_seller_code TEXT := NULL;
+    v_payload_seller_id INT := NULL;
+    v_final_seller_id INT := NULL;
     -- Variables para nombres y apellidos separados de pasajeros
     v_pax_first_name TEXT;
     v_pax_last_name TEXT;
@@ -112,9 +119,57 @@ BEGIN
     END IF;
 
     -- Validaciones
-    IF NULLIF(p_data->>'clientId', '') IS NULL THEN
+    IF NULLIF(p_data->>'clientId', '') IS NULL AND NULLIF(p_data->>'clientDocument', '') IS NULL THEN
         p_mensaje_resultado := 'ERROR: El campo Cliente es obligatorio.';
         RETURN;
+    END IF;
+
+    -- Resolución del cliente y validación del parámetro ValidarVendedorAsociadoClienteCotizaciones
+    SELECT id, "sellerId" INTO v_resolved_client_id, v_client_seller_id
+    FROM public."Client"
+    WHERE (NULLIF(p_data->>'clientId', '') ~ '^[0-9]+$' AND id = NULLIF(p_data->>'clientId', '')::INT)
+       OR (document IS NOT NULL AND document = p_data->>'clientDocument')
+    LIMIT 1;
+
+    IF v_resolved_client_id IS NULL THEN
+        p_mensaje_resultado := 'ERROR: El cliente seleccionado no existe en el sistema.';
+        RETURN;
+    END IF;
+
+    v_payload_seller_raw := NULLIF(TRIM(COALESCE(p_data->>'sellerId', '')), '');
+    v_payload_seller_code := NULLIF(TRIM(COALESCE(p_data->>'sellerCode', '')), '');
+
+    IF v_payload_seller_raw IS NOT NULL OR v_payload_seller_code IS NOT NULL THEN
+        SELECT id INTO v_payload_seller_id
+        FROM public."Seller"
+        WHERE (v_payload_seller_raw IS NOT NULL AND v_payload_seller_raw ~ '^[0-9]+$' AND id = v_payload_seller_raw::INT)
+           OR (v_payload_seller_code IS NOT NULL AND code IS NOT NULL AND UPPER(code) = UPPER(v_payload_seller_code))
+        LIMIT 1;
+    END IF;
+
+    SELECT COALESCE(TRIM(value), '0') INTO v_validar_vendedor_cliente
+    FROM public."SystemParameter"
+    WHERE code = 'ValidarVendedorAsociadoClienteCotizaciones'
+    LIMIT 1;
+
+    IF COALESCE(v_validar_vendedor_cliente, '0') IN ('1', 'true', 'TRUE', 't', 'SI', 'si') THEN
+        IF v_client_seller_id IS NOT NULL THEN
+            IF (v_payload_seller_raw IS NULL AND v_payload_seller_code IS NULL)
+               OR v_payload_seller_id IS NULL
+               OR v_payload_seller_id <> v_client_seller_id THEN
+                p_mensaje_resultado := 'ERROR: El parámetro ValidarVendedorAsociadoClienteCotizaciones está activo. El vendedor de la cotización debe corresponder exclusivamente al vendedor asociado al cliente seleccionado.';
+                RETURN;
+            END IF;
+            v_final_seller_id := v_client_seller_id;
+        ELSE
+            IF v_payload_seller_raw IS NOT NULL OR v_payload_seller_code IS NOT NULL THEN
+                p_mensaje_resultado := 'ERROR: El parámetro ValidarVendedorAsociadoClienteCotizaciones está activo. El cliente seleccionado no tiene un vendedor asociado, por lo que no se permite asignar un vendedor manualmente.';
+                RETURN;
+            END IF;
+            v_final_seller_id := NULL;
+        END IF;
+    ELSE
+        v_final_seller_id := v_payload_seller_id;
     END IF;
 
     -- Parámetro del Sistema para permitir o no cotizaciones sin productos
@@ -266,6 +321,26 @@ BEGIN
         END IF;
     END IF;
 
+    -- Pre-validación de cupos de combos ANTES de insertar o consumir consecutivo
+    IF p_data->'combos' IS NOT NULL AND jsonb_typeof(p_data->'combos') = 'array' AND jsonb_array_length(p_data->'combos') > 0 THEN
+        FOR v_combo IN SELECT * FROM jsonb_to_recordset(p_data->'combos') AS x("comboId" INT, "id" INT)
+        LOOP
+            DECLARE
+                v_pre_combo_id INT := COALESCE(v_combo."comboId", v_combo.id);
+                v_pre_cupos INT;
+                v_pre_combo_name TEXT;
+            BEGIN
+                SELECT "cupos", "name" INTO v_pre_cupos, v_pre_combo_name
+                FROM public."Combo" WHERE id = v_pre_combo_id;
+
+                IF v_pre_cupos IS NOT NULL AND v_pre_cupos <= 0 THEN
+                    p_mensaje_resultado := 'ERROR: El combo "' || COALESCE(v_pre_combo_name, v_pre_combo_id::TEXT) || '" no tiene cupos disponibles.';
+                    RETURN;
+                END IF;
+            END;
+        END LOOP;
+    END IF;
+
     -- Obtener decimales de la moneda
     v_decimals := COALESCE(public.fn_obtener_decimales_moneda(p_data->>'currency'), 2);
 
@@ -300,14 +375,14 @@ BEGIN
         "reservationCode", "copyFieldsToProducts", "manualDescription", "observations"
     ) VALUES (
         COALESCE(v_internal_number, 'TEMP_' || gen_random_uuid()::text), CURRENT_TIMESTAMP,
-        (SELECT id FROM public."Client" WHERE id = NULLIF(p_data->>'clientId', '')::INT OR (document IS NOT NULL AND document = p_data->>'clientDocument') LIMIT 1),
+        v_resolved_client_id,
         COALESCE(p_data->>'currency', 'COP'), COALESCE(NULLIF(p_data->>'exchangeRate', '')::FLOAT, 1.0),
         COALESCE(
             (SELECT id FROM public."Branch" WHERE id = NULLIF(p_data->>'branchId', '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(p_data->>'branchCode')) LIMIT 1),
             (SELECT id FROM public."Branch" ORDER BY id ASC LIMIT 1)
         ),
         (SELECT id FROM public."Implant" WHERE id = NULLIF(p_data->>'implantId', '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(p_data->>'implantCode')) LIMIT 1),
-        (SELECT id FROM public."Seller" WHERE id = NULLIF(p_data->>'sellerId', '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(p_data->>'sellerCode')) LIMIT 1),
+        v_final_seller_id,
         (SELECT id FROM public."TicketPrinter" WHERE id = NULLIF(p_data->>'ticketPrinterId', '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(p_data->>'ticketPrinterCode')) LIMIT 1),
         0, COALESCE(NULLIF(p_data->>'commissionPercentage', '')::FLOAT, 0), COALESCE(ROUND(NULLIF(p_data->>'chargesAndTaxes', '')::numeric, v_decimals)::double precision, 0),
         COALESCE(ROUND(NULLIF(p_data->>'totalAmount', '')::numeric, v_decimals)::double precision, 0), v_acting_user_id, 'NUEVO', 'Creación de cotización', CURRENT_TIMESTAMP,

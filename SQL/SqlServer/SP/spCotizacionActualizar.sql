@@ -74,6 +74,58 @@ BEGIN
         IF @ticketPrinterId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[TicketPrinter] WHERE id = @ticketPrinterId)
             SET @ticketPrinterId = NULL;
 
+        -- Validación del parámetro ValidarVendedorAsociadoClienteCotizaciones
+        DECLARE @validarVendedorCliente NVARCHAR(50) = N'0';
+        SELECT TOP 1 @validarVendedorCliente = ISNULL(LTRIM(RTRIM([value])), N'0')
+        FROM dbo.[SystemParameter]
+        WHERE [code] = N'ValidarVendedorAsociadoClienteCotizaciones';
+
+        IF UPPER(@validarVendedorCliente) IN (N'1', N'TRUE', N'T', N'SI')
+        BEGIN
+            IF @clientId IS NULL
+            BEGIN
+                SET @p_mensaje_resultado = N'ERROR: El campo Cliente es obligatorio.';
+                SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+                RETURN;
+            END;
+
+            DECLARE @rawSellerId NVARCHAR(100) = NULLIF(LTRIM(RTRIM(JSON_VALUE(@p_data, '$.sellerId'))), N'');
+            DECLARE @rawSellerCode NVARCHAR(100) = NULLIF(LTRIM(RTRIM(JSON_VALUE(@p_data, '$.sellerCode'))), N'');
+            DECLARE @resolvedPayloadSellerId INT = @sellerId;
+            IF @resolvedPayloadSellerId IS NULL AND @rawSellerCode IS NOT NULL
+            BEGIN
+                SELECT TOP 1 @resolvedPayloadSellerId = [id]
+                FROM dbo.[Seller]
+                WHERE UPPER([code]) = UPPER(@rawSellerCode);
+            END;
+
+            DECLARE @clientSellerId INT = NULL;
+            SELECT @clientSellerId = [sellerId] FROM dbo.[Client] WHERE [id] = @clientId;
+
+            IF @clientSellerId IS NOT NULL
+            BEGIN
+                IF (@rawSellerId IS NULL AND @rawSellerCode IS NULL)
+                   OR @resolvedPayloadSellerId IS NULL
+                   OR @resolvedPayloadSellerId <> @clientSellerId
+                BEGIN
+                    SET @p_mensaje_resultado = N'ERROR: El parámetro ValidarVendedorAsociadoClienteCotizaciones está activo. El vendedor de la cotización debe corresponder exclusivamente al vendedor asociado al cliente seleccionado.';
+                    SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+                    RETURN;
+                END;
+                SET @sellerId = @clientSellerId;
+            END
+            ELSE
+            BEGIN
+                IF @rawSellerId IS NOT NULL OR @rawSellerCode IS NOT NULL
+                BEGIN
+                    SET @p_mensaje_resultado = N'ERROR: El parámetro ValidarVendedorAsociadoClienteCotizaciones está activo. El cliente seleccionado no tiene un vendedor asociado, por lo que no se permite asignar un vendedor manualmente.';
+                    SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+                    RETURN;
+                END;
+                SET @sellerId = NULL;
+            END;
+        END;
+
         -- Validación de variables adicionales obligatorias del cliente para cotizaciones
         IF @clientId IS NOT NULL
         BEGIN

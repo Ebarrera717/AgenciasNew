@@ -25,8 +25,20 @@ BEGIN
         IF @userId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @userId)
             SET @userId = NULL;
 
-        DECLARE @branchId INT, @implantId INT;
-        SELECT @branchId = branchId, @implantId = implantId FROM dbo.[Quotation] WHERE id = @p_quotation_id;
+        DECLARE @branchId INT, @implantId INT, @origClientId INT, @origSellerId INT;
+        SELECT @branchId = branchId, @implantId = implantId, @origClientId = clientId, @origSellerId = sellerId
+        FROM dbo.[Quotation] WHERE id = @p_quotation_id;
+
+        DECLARE @dupSellerId INT = @origSellerId;
+        DECLARE @validarVendedorCliente NVARCHAR(50) = N'0';
+        SELECT TOP 1 @validarVendedorCliente = ISNULL(LTRIM(RTRIM([value])), N'0')
+        FROM dbo.[SystemParameter]
+        WHERE [code] = N'ValidarVendedorAsociadoClienteCotizaciones';
+
+        IF UPPER(@validarVendedorCliente) IN (N'1', N'TRUE', N'T', N'SI')
+        BEGIN
+            SELECT @dupSellerId = [sellerId] FROM dbo.[Client] WHERE [id] = @origClientId;
+        END;
 
         DECLARE @internalNumber NVARCHAR(100) = NULL;
         EXEC dbo.spObtenerSiguienteConsecutivo N'QUOTATION', @branchId, @implantId, @internalNumber OUTPUT;
@@ -46,7 +58,7 @@ BEGIN
         )
         SELECT
             ISNULL(@internalNumber, N'TEMP'), GETDATE(), clientId, currency, exchangeRate,
-            branchId, implantId, sellerId, ticketPrinterId,
+            branchId, implantId, @dupSellerId, ticketPrinterId,
             baseCommissionable, commissionPercentage, chargesAndTaxes,
             totalAmount, ISNULL(@userId, userId), N'NUEVO', CONCAT(N'Copia de cotización #', CAST(@p_quotation_id AS NVARCHAR(20))), GETDATE(),
             costoTotal, valorBase, utilidad, comisionTotalPercentage,

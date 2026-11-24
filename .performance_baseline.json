@@ -1,6 +1,6 @@
 {
   "postgres": {
-    "timestamp": "2026-11-10T22:25:12.760Z",
+    "timestamp": "2026-11-24T18:03:12.110Z",
     "slowQueries": [
       {
         "name": "fnCotizacionListar",
@@ -14,29 +14,29 @@
       },
       {
         "name": "fnRoleListar",
-        "durationMs": 11.7,
+        "durationMs": 10.24,
         "status": "OK"
       }
     ],
     "summary": {
       "totalTables": 25,
       "totalIndexes": 30,
-      "totalSizeMB": 16.15625,
+      "totalSizeMB": 16.2421875,
       "avgQueryDurationMs": 0,
       "issuesCount": 0
     }
   },
   "sqlserver": {
-    "timestamp": "2026-11-10T22:25:15.460Z",
+    "timestamp": "2026-11-24T18:03:14.164Z",
     "slowQueries": [
       {
         "name": "spCotizacionListar",
-        "durationMs": 240.84,
+        "durationMs": 138.95,
         "status": "OK"
       },
       {
         "name": "spRoleListar",
-        "durationMs": 111.74,
+        "durationMs": 15.5,
         "status": "OK"
       }
     ],

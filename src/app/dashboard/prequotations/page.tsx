@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { preventImplicitFormSubmit } from '@/context/UnsavedChangesContext';
 import {
     FilePlus,
     Search,
@@ -515,7 +516,7 @@ export default function PreQuotationsPage() {
                         </div>
 
                         {/* Cuerpo Formulario */}
-                        <form onSubmit={handleCreatePreQuotation} className="flex-1 overflow-y-auto p-6 space-y-5">
+                        <form onSubmit={handleCreatePreQuotation} onKeyDown={preventImplicitFormSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
                             
                             {/* Sucursal y Tipo */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

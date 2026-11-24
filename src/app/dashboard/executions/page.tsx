@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useMemo } from 'react'
+import { preventImplicitFormSubmit } from '@/context/UnsavedChangesContext'
 import {
     Play,
     Database,
@@ -978,7 +979,7 @@ export default function ExecutionsPage() {
 
             {/* Single Screen Filters Container */}
             {selectedProc && (
-                <form onSubmit={handleExecute} className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm overflow-hidden space-y-0">
+                <form onSubmit={handleExecute} onKeyDown={preventImplicitFormSubmit} className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm overflow-hidden space-y-0">
                     {/* Header Controls for Filters */}
                     <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/50 flex items-center justify-between flex-wrap gap-3">
                         <div className="flex items-center gap-2">

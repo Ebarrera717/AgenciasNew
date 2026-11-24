@@ -47,9 +47,9 @@ BEGIN
         IF @providerId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[Provider] WHERE id = @providerId)
             SET @providerId = NULL;
 
-        DECLARE @nextConsecutivo INT = (SELECT ISNULL(MAX(consecutivo), 0) + 1 FROM dbo.[PreQuotation]);
-
         BEGIN TRANSACTION;
+
+        DECLARE @nextConsecutivo INT = (SELECT ISNULL(MAX(consecutivo), 0) + 1 FROM dbo.[PreQuotation] WITH (UPDLOCK, HOLDLOCK));
 
         INSERT INTO dbo.[PreQuotation] (
             consecutivo, branchId, clientId, clientNameText, sellerId, ticketPrinterId, providerId,

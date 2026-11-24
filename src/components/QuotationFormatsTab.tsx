@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useRef } from 'react'
+import { preventImplicitFormSubmit } from '@/context/UnsavedChangesContext'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
     Plus, Download, Upload, Trash2, Edit2, FileText,
@@ -519,7 +520,7 @@ export function QuotationFormatsTab({ branches, implants }: QuotationFormatsTabP
                             </div>
 
                             {/* Modal Body */}
-                            <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
+                            <form onSubmit={handleSubmit} onKeyDown={preventImplicitFormSubmit} className="flex flex-col flex-1 overflow-hidden">
                                 <div className="px-8 py-6 space-y-5 overflow-y-auto flex-1">
                                     {/* Name */}
                                     <div className="space-y-1.5">

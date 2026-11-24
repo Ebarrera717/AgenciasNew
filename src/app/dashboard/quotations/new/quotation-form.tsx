@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Save, Trash2, Plus, ChevronDown, Calendar, Users, Globe, DollarSign, Briefcase, Hotel as HotelIcon, Tag, Tags, Percent, Calculator, ArrowRight, Loader2, FileDown, Paperclip, FileText, Download, X, Printer, CreditCard, Receipt, Plane, AlertCircle, Send, CheckCircle2, Archive, FileSpreadsheet, FileImage, User, Clock, History, Eye, Undo2 } from 'lucide-react'
 import JSZip from 'jszip'
@@ -15,6 +15,7 @@ import QuotationInvoiceModal from '../QuotationInvoiceModal'
 import ManualServicesModal, { ManualServiceItem } from './ManualServicesModal'
 import QuotationHistoryDetailModal from '../QuotationHistoryDetailModal'
 import ZeusServiceTypeField, { ZeusServiceTypeItem, ZeusServiceTypeValidation } from '@/components/ZeusServiceTypeField'
+import { useUnsavedChanges, preventImplicitFormSubmit } from '@/context/UnsavedChangesContext'
 
 
 interface QuotationFormData {
@@ -233,12 +234,58 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
             }))
         }
     }, [preQuotationId])
+    const validateClientSellerParam = data?.parameters?.find((p: any) => p.code === 'ValidarVendedorAsociadoClienteCotizaciones');
+    const validateClientSeller = ['1', 'TRUE', 'T', 'SI'].includes((validateClientSellerParam?.value ?? '0').toString().trim().toUpperCase());
+
+    useEffect(() => {
+        if (!validateClientSeller) return;
+        let cancelled = false;
+
+        if (!formData.clientId) {
+            if (formData.sellerId !== '') {
+                setFormData(prev => ({ ...prev, sellerId: '' }));
+            }
+            return;
+        }
+
+        (async () => {
+            try {
+                const res = await fetch(`/api/clients?id=${encodeURIComponent(formData.clientId)}`);
+                if (!res.ok || cancelled) return;
+                const clientData = await res.json();
+                if (cancelled || !clientData || clientData.message) return;
+
+                const assocSellerId = clientData.sellerId ? String(clientData.sellerId) : '';
+                if (assocSellerId && data?.sellers && !data.sellers.some((s: any) => String(s.id) === assocSellerId)) {
+                    setData((prev: any) => prev ? ({
+                        ...prev,
+                        sellers: [...(prev.sellers || []), { id: clientData.sellerId, name: clientData.sellerName || `Vendedor #${clientData.sellerId}`, code: clientData.sellerCode || '' }]
+                    }) : prev);
+                }
+                setFormData(prev => {
+                    if (String(prev.clientId) !== String(formData.clientId)) return prev;
+                    if (prev.sellerId === assocSellerId) return prev;
+                    return { ...prev, sellerId: assocSellerId };
+                });
+            } catch (err) {
+                console.error("Error syncing client seller:", err);
+            }
+        })();
+
+        return () => { cancelled = true; };
+    }, [validateClientSeller, formData.clientId]);
+
     const [saving, setSaving] = useState(false)
     const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false)
     const [isGlobalPaymentOpen, setIsGlobalPaymentOpen] = useState(false)
     const [isManualServicesModalOpen, setIsManualServicesModalOpen] = useState(false)
     const [attachments, setAttachments] = useState<any[]>([])
     const [pendingAttachments, setPendingAttachments] = useState<any[]>([])
+    const [pendingDeletedAttachmentIds, setPendingDeletedAttachmentIds] = useState<number[]>([])
+    const [dataLoaded, setDataLoaded] = useState(false)
+    const initialFormSnapshotRef = useRef<string | null>(null)
+    const initialFormDataRef = useRef<QuotationFormData | null>(null)
+    const { isDirty: globalDirty, setDirty, registerHandlers, clearUnsavedState, confirmNavigation } = useUnsavedChanges()
     const [uploadingAttachment, setUploadingAttachment] = useState(false)
     const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null)
     const [downloadingZip, setDownloadingZip] = useState(false)
@@ -303,8 +350,7 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
     const activeCurrency = data?.currencies?.find((c: any) => c.code === formData.currency);
     const decimals = activeCurrency ? (activeCurrency.decimals ?? 2) : 2;
 
-    const handleSave = async (e: React.FormEvent, downloadPdf = false) => {
-        e.preventDefault();
+    const executeSave = async (downloadPdf = false, skipRedirect = false): Promise<boolean> => {
         // Synchronously open a blank window if printing, to bypass browser popup blockers
         const printWindow = downloadPdf ? window.open('about:blank', '_blank') : null;
         setSaving(true)
@@ -347,7 +393,7 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
                             if (printWindow) {
                                 try { printWindow.close(); } catch (e) {}
                             }
-                            return;
+                            return false;
                         }
                     }
                 }
@@ -390,7 +436,10 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
                 );
                 if (!proceedClear) {
                     setSaving(false);
-                    return;
+                    if (printWindow) {
+                        try { printWindow.close(); } catch (e) {}
+                    }
+                    return false;
                 }
             }
 
@@ -496,7 +545,22 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
 
             const targetId = result.quotation?.id || quotationId;
 
-            // Si hay adjuntos pendientes cargados antes o durante la edición, subirlos automáticamente
+            // Procesar eliminaciones de adjuntos pendientes únicamente al presionar Guardar
+            if (targetId && pendingDeletedAttachmentIds.length > 0) {
+                try {
+                    await fetch(`/api/quotations/${targetId}/attachments?attachmentIds=${pendingDeletedAttachmentIds.join(',')}`, {
+                        method: 'DELETE',
+                        headers: {
+                            'X-User-Id': loggedUser.id?.toString() || ''
+                        }
+                    });
+                    setPendingDeletedAttachmentIds([]);
+                } catch (delErr) {
+                    console.error('Error eliminando adjuntos pendientes:', delErr);
+                }
+            }
+
+            // Si hay adjuntos pendientes cargados antes o durante la edición, subirlos únicamente al presionar Guardar
             if (targetId && pendingAttachments.length > 0) {
                 try {
                     for (const pendingFile of pendingAttachments) {
@@ -519,6 +583,8 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
                 }
             }
 
+            clearUnsavedState();
+
             if (downloadPdf && printWindow) {
                 try {
                     if (targetId) {
@@ -536,16 +602,25 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
                 alert(successMessage);
             }
 
-            router.push('/dashboard')
+            if (!skipRedirect) {
+                router.push('/dashboard')
+            }
+            return true
         } catch (err: any) {
             if (printWindow) {
                 try { printWindow.close(); } catch (e) {}
             }
             console.error(err)
             alert(err.message || 'Ocurrió un error al guardar la cotización')
+            return false
         } finally {
             setSaving(false)
         }
+    }
+
+    const handleSave = async (e: React.FormEvent, downloadPdf = false) => {
+        e.preventDefault();
+        await executeSave(downloadPdf, false);
     }
 
     const fetchAttachments = async () => {
@@ -592,46 +667,8 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
                 })
             }
 
-            if (quotationId) {
-                const loggedUser = JSON.parse(localStorage.getItem('user') || '{}');
-                let successfulCount = 0;
-                const failedFiles: typeof processedFiles = [];
-
-                // Enviar archivo por archivo para evitar limites de carga y cuellos de botella
-                for (const fileItem of processedFiles) {
-                    try {
-                        const res = await fetch(`/api/quotations/${quotationId}/attachments`, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-User-Id': loggedUser.id?.toString() || ''
-                            },
-                            body: JSON.stringify({ files: [fileItem] })
-                        })
-
-                        if (res.ok) {
-                            successfulCount++
-                        } else {
-                            failedFiles.push(fileItem)
-                        }
-                    } catch (netErr) {
-                        failedFiles.push(fileItem)
-                    }
-                }
-
-                if (successfulCount > 0) {
-                    await fetchAttachments()
-                }
-
-                if (failedFiles.length > 0) {
-                    // Si alguno no se pudo subir inmediatamente a la BD, se agrega a pendientes
-                    // para que al hacer clic en 'Guardar' se vuelva a intentar guardar con la cotización
-                    setPendingAttachments(prev => [...prev, ...failedFiles])
-                    alert(`Aviso: ${successfulCount} archivo(s) subido(s) exitosamente. ${failedFiles.length} archivo(s) quedaron en cola pendiente y se guardarán al pulsar el botón "Guardar".`)
-                }
-            } else {
-                setPendingAttachments(prev => [...prev, ...processedFiles])
-            }
+            // Regla global de guardado manual: mantener adjuntos en memoria hasta que el usuario presione Guardar
+            setPendingAttachments(prev => [...prev, ...processedFiles])
         } catch (err: any) {
             console.error(err)
             alert(err?.message || 'Error al procesar el archivo o archivos seleccionados')
@@ -649,52 +686,32 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
             return
         }
 
-        if (!confirm('¿Estás seguro de eliminar este adjunto?')) return
-        const loggedUser = JSON.parse(localStorage.getItem('user') || '{}');
-        try {
-            const res = await fetch(`/api/quotations/${quotationId}/attachments?attachmentId=${id}`, {
-                method: 'DELETE',
-                headers: {
-                    'X-User-Id': loggedUser.id?.toString() || ''
-                }
-            })
-            if (res.ok) {
-                setSelectedAttachmentIds(prev => prev.filter(attId => attId !== id))
-                fetchAttachments()
-            }
-        } catch (err) {
-            console.error(err)
-            alert('Error al eliminar adjunto')
+        if (!confirm('¿Estás seguro de marcar este adjunto para eliminar? El cambio se aplicará al presionar Guardar.')) return
+        const numericId = Number(id)
+        if (!isNaN(numericId)) {
+            setPendingDeletedAttachmentIds(prev => prev.includes(numericId) ? prev : [...prev, numericId])
+            setAttachments(prev => prev.filter(att => Number(att.id) !== numericId))
+            setSelectedAttachmentIds(prev => prev.filter(attId => attId !== id))
         }
     }
 
     const handleDeleteSelectedAttachments = async () => {
         if (selectedAttachmentIds.length === 0) return
-        if (!confirm(`¿Estás seguro de eliminar los ${selectedAttachmentIds.length} adjuntos seleccionados?`)) return
+        if (!confirm(`¿Estás seguro de marcar los ${selectedAttachmentIds.length} adjuntos seleccionados para eliminar? El cambio se aplicará al presionar Guardar.`)) return
         
         const pendingToDelete = selectedAttachmentIds.filter(id => typeof id === 'string' && id.startsWith('pending_'))
-        const serverToDelete = selectedAttachmentIds.filter(id => typeof id === 'number' || (typeof id === 'string' && !id.startsWith('pending_')))
+        const serverToDelete = selectedAttachmentIds
+            .filter(id => typeof id === 'number' || (typeof id === 'string' && !id.startsWith('pending_')))
+            .map(id => Number(id))
+            .filter(n => !isNaN(n))
 
         if (pendingToDelete.length > 0) {
             setPendingAttachments(prev => prev.filter(att => !pendingToDelete.includes(att.id)))
         }
 
-        if (serverToDelete.length > 0 && quotationId) {
-            const loggedUser = JSON.parse(localStorage.getItem('user') || '{}');
-            try {
-                const res = await fetch(`/api/quotations/${quotationId}/attachments?attachmentIds=${serverToDelete.join(',')}`, {
-                    method: 'DELETE',
-                    headers: {
-                        'X-User-Id': loggedUser.id?.toString() || ''
-                    }
-                })
-                if (res.ok) {
-                    fetchAttachments()
-                }
-            } catch (err) {
-                console.error(err)
-                alert('Error al eliminar adjuntos seleccionados')
-            }
+        if (serverToDelete.length > 0) {
+            setPendingDeletedAttachmentIds(prev => Array.from(new Set([...prev, ...serverToDelete])))
+            setAttachments(prev => prev.filter(att => !serverToDelete.includes(Number(att.id))))
         }
 
         setSelectedAttachmentIds([])
@@ -1111,10 +1128,49 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
             } catch (err) {
                 console.error("Failed to load generic or quotation data", err);
                 setData({ clients: [], providers: [], prestadoras: [], branches: [], implants: [], products: [], taxes: [], sellers: [], ticketPrinters: [], variables: [], combos: [], quotationStates: [] })
+            } finally {
+                setDataLoaded(true)
             }
         }
         loadInitialData()
     }, [quotationId])
+
+    // Capturar snapshot inicial una sola vez cuando los datos base (y cotización existente) hayan cargado
+    useEffect(() => {
+        if (dataLoaded && initialFormSnapshotRef.current === null) {
+            initialFormSnapshotRef.current = JSON.stringify(formData)
+            initialFormDataRef.current = JSON.parse(JSON.stringify(formData))
+        }
+    }, [dataLoaded, formData])
+
+    // Sincronizar estado de cambios pendientes (isDirty) con el guardián global
+    const isFormDirty =
+        initialFormSnapshotRef.current !== null &&
+        (JSON.stringify(formData) !== initialFormSnapshotRef.current ||
+            pendingAttachments.length > 0 ||
+            pendingDeletedAttachmentIds.length > 0)
+
+    useEffect(() => {
+        setDirty(isFormDirty)
+    }, [isFormDirty, setDirty])
+
+    useEffect(() => {
+        registerHandlers({
+            onSave: () => executeSave(false, true),
+            onDiscard: () => {
+                if (initialFormDataRef.current) {
+                    setFormData(JSON.parse(JSON.stringify(initialFormDataRef.current)))
+                }
+                setPendingAttachments([])
+                setPendingDeletedAttachmentIds([])
+                if (quotationId) fetchAttachments()
+            }
+        })
+    })
+
+    useEffect(() => {
+        return () => clearUnsavedState()
+    }, [clearUnsavedState])
 
     const updateHeaderField = (field: keyof QuotationFormData, value: any) => {
         setFormData(prev => {
@@ -1354,7 +1410,7 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
     )
 
     return (
-        <form onSubmit={handleSave} className="max-w-6xl mx-auto space-y-8 pb-20">
+        <form onSubmit={handleSave} onKeyDown={preventImplicitFormSubmit} className="max-w-6xl mx-auto space-y-8 pb-20">
             
             {/* Banner de Aviso Prominente de Pre-Cotización */}
             {preQuotationId && (
@@ -1428,7 +1484,7 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
                 <div className="flex gap-3">
                     <button
                         type="button"
-                        onClick={() => router.push('/dashboard')}
+                        onClick={() => confirmNavigation(() => router.push('/dashboard'))}
                         className="px-6 py-3 border border-zinc-200 dark:border-zinc-700 rounded-xl font-bold text-zinc-600 hover:bg-zinc-50 transition-all flex items-center gap-2"
                     >
                         Cancelar
@@ -1458,7 +1514,15 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
                     )}
                     <button
                         type="button"
-                        onClick={(e) => handleSave(e as any, true)}
+                        onClick={() => {
+                            if (!quotationId) {
+                                alert('Debe presionar el botón "Guardar" antes de imprimir la cotización.')
+                                return
+                            }
+                            confirmNavigation(() => {
+                                window.open(`/dashboard/quotations/print?idIni=${quotationId}&idFin=${quotationId}`, '_blank')
+                            })
+                        }}
                         disabled={saving}
                         className="px-6 py-3 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl font-bold shadow-lg transition-all flex items-center gap-2 disabled:opacity-50"
                         title="Imprimir Cotización"
@@ -1539,7 +1603,7 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
                                         value={formData.clientId}
                                         onChange={async (val, opt) => {
                                             let selectedC = opt || data.clients?.find((c: any) => String(c.id) === String(val));
-                                            if ((!selectedC || selectedC.sellerId === undefined) && val) {
+                                            if ((validateClientSeller || !selectedC || selectedC.sellerId === undefined) && val) {
                                                 try {
                                                     const res = await fetch(`/api/clients?id=${encodeURIComponent(val)}`);
                                                     if (res.ok) {
@@ -1553,10 +1617,18 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
                                                 }
                                             }
                                             const sellerIdToSet = selectedC?.sellerId ? String(selectedC.sellerId) : '';
+                                            if (validateClientSeller && sellerIdToSet && data?.sellers && !data.sellers.some((s: any) => String(s.id) === sellerIdToSet)) {
+                                                setData((prev: any) => prev ? ({
+                                                    ...prev,
+                                                    sellers: [...(prev.sellers || []), { id: selectedC.sellerId, name: selectedC.sellerName || `Vendedor #${selectedC.sellerId}`, code: selectedC.sellerCode || '' }]
+                                                }) : prev);
+                                            }
                                             setFormData(prev => ({
                                                 ...prev,
                                                 clientId: val,
-                                                sellerId: sellerIdToSet || prev.sellerId
+                                                sellerId: validateClientSeller
+                                                    ? (val ? sellerIdToSet : '')
+                                                    : (sellerIdToSet || prev.sellerId)
                                             }));
                                         }}
                                         placeholder="Seleccionar Cliente"
@@ -1566,12 +1638,23 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-sm font-semibold text-zinc-500">Vendedor</label>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <label className="text-sm font-semibold text-zinc-500">Vendedor</label>
+                                        {validateClientSeller && (
+                                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                                                Asignado por cliente
+                                            </span>
+                                        )}
+                                    </div>
                                     <SearchSelect
                                         options={data.sellers || []}
                                         value={formData.sellerId}
-                                        onChange={(val) => setFormData({ ...formData, sellerId: val })}
-                                        placeholder="Seleccionar Vendedor"
+                                        onChange={(val) => {
+                                            if (validateClientSeller) return;
+                                            setFormData({ ...formData, sellerId: val });
+                                        }}
+                                        disabled={validateClientSeller}
+                                        placeholder={validateClientSeller ? (formData.clientId ? '' : 'Seleccione un cliente') : 'Seleccionar Vendedor'}
                                     />
                                 </div>
                                 <div className="space-y-2">

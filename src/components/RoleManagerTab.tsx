@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { preventImplicitFormSubmit } from '@/context/UnsavedChangesContext';
 import {
     ShieldCheck,
     Plus,
@@ -334,7 +335,7 @@ export default function RoleManagerTab() {
                         </div>
 
                         {/* Cuerpo Modal (Formulario + Pestañas de Permisos) */}
-                        <form onSubmit={handleSaveRole} className="flex-1 overflow-y-auto p-6 space-y-6">
+                        <form onSubmit={handleSaveRole} onKeyDown={preventImplicitFormSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
                             
                             {/* Campos Básicos Nombre y Descripción */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

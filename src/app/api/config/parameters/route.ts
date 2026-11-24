@@ -98,6 +98,11 @@ export async function GET(req: NextRequest) {
                         INSERT INTO dbo.[SystemParameter] ([code], [name], [value])
                         VALUES ('EnviarTiposFacturacionHotelesZeus', 'Enviar Tipos de Facturación de Hoteles a Zeus ERP (1: Sí, 0: No)', '1');
                     END;
+                    IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'ValidarVendedorAsociadoClienteCotizaciones')
+                    BEGIN
+                        INSERT INTO dbo.[SystemParameter] ([code], [name], [value])
+                        VALUES (N'ValidarVendedorAsociadoClienteCotizaciones', N'Controla que el vendedor utilizado en las cotizaciones corresponda exclusivamente al vendedor asociado al cliente seleccionado, impidiendo su modificación manual.', N'0');
+                    END;
                 `);
                 const res = await pool.request().query(`
                     SELECT [id], [code], [name], [value]
@@ -115,7 +120,8 @@ export async function GET(req: NextRequest) {
             INSERT INTO public."SystemParameter" (code, name, value)
             VALUES 
                 ('EncriptarClaves', 'Encriptar Contraseñas de Base de Datos y Zeus ERP (1: Sí, 0: No)', '0'),
-                ('EnviarTiposFacturacionHotelesZeus', 'Enviar Tipos de Facturación de Hoteles a Zeus ERP (1: Sí, 0: No)', '1')
+                ('EnviarTiposFacturacionHotelesZeus', 'Enviar Tipos de Facturación de Hoteles a Zeus ERP (1: Sí, 0: No)', '1'),
+                ('ValidarVendedorAsociadoClienteCotizaciones', 'Controla que el vendedor utilizado en las cotizaciones corresponda exclusivamente al vendedor asociado al cliente seleccionado, impidiendo su modificación manual.', '0')
             ON CONFLICT (code) DO NOTHING;
         `).catch(() => {});
         const parameters = await prisma.$queryRawUnsafe<any[]>(`SELECT * FROM public.fnParameterListar()`)

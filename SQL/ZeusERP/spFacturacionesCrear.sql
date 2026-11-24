@@ -1575,19 +1575,34 @@ BEGIN
 					@z_email = RTRIM(LTRIM(EMAIL)), 
 					@z_vendedor = RTRIM(LTRIM(IDVENDE)) 
 				FROM dbo.CLIENTES WITH (NOLOCK)
-				WHERE IDCLIENTE = @cd_cliente OR IDCLIENTE = @ds_cliid;
+				WHERE RTRIM(LTRIM(IDCLIENTE)) = RTRIM(LTRIM(@cd_cliente))
+				   OR RTRIM(LTRIM(IDCLIENTE)) = RTRIM(LTRIM(@ds_cliid))
+				   OR RTRIM(LTRIM(IDTERCERO)) = RTRIM(LTRIM(@cd_cliente))
+				   OR RTRIM(LTRIM(IDTERCERO)) = RTRIM(LTRIM(@ds_cliid))
+				ORDER BY
+				   CASE WHEN RTRIM(LTRIM(IDCLIENTE)) = RTRIM(LTRIM(@cd_cliente)) THEN 0 ELSE 1 END,
+				   IDCLIENTE ASC;
 
 				IF @z_dir IS NOT NULL AND @z_dir <> '' SET @ds_clidir = @z_dir;
 				IF @z_ciudad IS NOT NULL AND @z_ciudad <> '' SET @ds_clicity = @z_ciudad;
 				IF @z_tel IS NOT NULL AND @z_tel <> '' SET @ds_clitel = @z_tel;
 				IF @z_email IS NOT NULL AND @z_email <> '' SET @ds_ClienteEmail = @z_email;
-				IF @z_vendedor IS NOT NULL AND @z_vendedor <> '' SET @cd_vendedor = @z_vendedor;
 				IF @z_razoncial IS NOT NULL AND @z_razoncial <> '' SET @ds_cliname = @z_razoncial;
 
-				-- Validar que el vendedor exista en MAEVENDE de Zeus ERP
-				IF @cd_vendedor IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.MAEVENDE WITH (NOLOCK) WHERE IDVENDE = @cd_vendedor)
+				-- Regla obligatoria de Vendedor: 1. Si Korex asignó vendedor válido en MAEVENDE, respetarlo -> 2. Si no tiene vendedor en Korex, tomar SIEMPRE el vendedor asignado al Cliente en Zeus (dbo.CLIENTES.IDVENDE) -> 3. Fallback seguro MAEVENDE
+				SET @cd_vendedor = RTRIM(LTRIM(ISNULL(@cd_vendedor, '')));
+				IF @cd_vendedor = '' OR NOT EXISTS (SELECT 1 FROM dbo.MAEVENDE WITH (NOLOCK) WHERE RTRIM(LTRIM(IDVENDE)) = @cd_vendedor)
 				BEGIN
-					SELECT TOP 1 @cd_vendedor = IDVENDE FROM dbo.MAEVENDE WITH (NOLOCK) WHERE IDVENDE IS NOT NULL ORDER BY IDVENDE ASC;
+					IF @z_vendedor IS NOT NULL AND @z_vendedor <> '' AND EXISTS (SELECT 1 FROM dbo.MAEVENDE WITH (NOLOCK) WHERE RTRIM(LTRIM(IDVENDE)) = @z_vendedor)
+						SET @cd_vendedor = SUBSTRING(@z_vendedor, 1, 3);
+					ELSE
+					BEGIN
+						SELECT TOP 1 @cd_vendedor = SUBSTRING(RTRIM(LTRIM(IDVENDE)), 1, 3) FROM dbo.MAEVENDE WITH (NOLOCK) WHERE RTRIM(LTRIM(IDVENDE)) = '000';
+						IF @cd_vendedor IS NULL OR RTRIM(LTRIM(@cd_vendedor)) = ''
+							SELECT TOP 1 @cd_vendedor = SUBSTRING(RTRIM(LTRIM(IDVENDE)), 1, 3) FROM dbo.MAEVENDE WITH (NOLOCK) WHERE Deshabilitado = 0 ORDER BY IDVENDE ASC;
+						IF @cd_vendedor IS NULL OR RTRIM(LTRIM(@cd_vendedor)) = ''
+							SELECT TOP 1 @cd_vendedor = SUBSTRING(RTRIM(LTRIM(IDVENDE)), 1, 3) FROM dbo.MAEVENDE WITH (NOLOCK) WHERE IDVENDE IS NOT NULL ORDER BY IDVENDE ASC;
+					END
 				END;
 
 				-- Resolve IDs for headers (Sucursales e Implantes con búsqueda multi-criterio)

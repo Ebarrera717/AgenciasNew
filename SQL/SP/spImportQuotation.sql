@@ -186,6 +186,35 @@ BEGIN
         SELECT id INTO v_seller_id FROM public."Seller" WHERE LOWER(code) = LOWER(v_quotation_record.vendedor_cd);
         SELECT id INTO v_ticket_printer_id FROM public."TicketPrinter" WHERE LOWER(code) = LOWER(v_quotation_record.tiqueteador_cd);
 
+        -- Validación del parámetro ValidarVendedorAsociadoClienteCotizaciones
+        DECLARE
+            v_validar_vendedor_cliente TEXT := '0';
+            v_client_seller_id INT := NULL;
+        BEGIN
+            SELECT COALESCE(TRIM(value), '0') INTO v_validar_vendedor_cliente
+            FROM public."SystemParameter"
+            WHERE code = 'ValidarVendedorAsociadoClienteCotizaciones'
+            LIMIT 1;
+
+            IF COALESCE(v_validar_vendedor_cliente, '0') IN ('1', 'true', 'TRUE', 't', 'SI', 'si') THEN
+                SELECT "sellerId" INTO v_client_seller_id FROM public."Client" WHERE id = v_client_id;
+                IF v_client_seller_id IS NOT NULL THEN
+                    IF NULLIF(TRIM(COALESCE(v_quotation_record.vendedor_cd, '')), '') IS NOT NULL
+                       AND (v_seller_id IS NULL OR v_seller_id <> v_client_seller_id) THEN
+                        p_mensaje_resultado := 'ERROR en GRUPO ' || v_quotation_record.grupo || ': El parámetro ValidarVendedorAsociadoClienteCotizaciones está activo. El vendedor indicado no corresponde al vendedor asociado al cliente.';
+                        RETURN;
+                    END IF;
+                    v_seller_id := v_client_seller_id;
+                ELSE
+                    IF NULLIF(TRIM(COALESCE(v_quotation_record.vendedor_cd, '')), '') IS NOT NULL THEN
+                        p_mensaje_resultado := 'ERROR en GRUPO ' || v_quotation_record.grupo || ': El parámetro ValidarVendedorAsociadoClienteCotizaciones está activo. El cliente no tiene vendedor asociado, por lo que no se permite asignar un vendedor manualmente.';
+                        RETURN;
+                    END IF;
+                    v_seller_id := NULL;
+                END IF;
+            END IF;
+        END;
+
         -- Validación de variables obligatorias del cliente para cotizaciones
         DECLARE
             v_client_mandatory_vars JSONB;

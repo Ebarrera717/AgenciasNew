@@ -1,7 +1,8 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useUnsavedChanges, preventImplicitFormSubmit } from '@/context/UnsavedChangesContext'
 import {
     Settings,
     Users,
@@ -1007,6 +1008,9 @@ export default function SettingsPage() {
         if (!item || !item.id) return;
         const isAct = item.isActive !== false && item.inactive !== true && item.is_active !== false && item.inactivo !== true;
         const newStatus = !isAct;
+        const actionLabel = newStatus ? 'ACTIVAR' : 'INACTIVAR';
+        const displayName = item.name || item.description || item.code || `#${item.id}`;
+        if (!confirm(`¿Desea ${actionLabel} el registro "${displayName}"?`)) return;
         const endpoint = TAB_CONFIG[activeTab]?.endpoint || '';
         if (!endpoint) return;
 
@@ -1287,8 +1291,35 @@ export default function SettingsPage() {
         setIsModalOpen(true)
     }
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault()
+    const { setDirty: setGlobalDirty, registerHandlers: registerGlobalHandlers, clearUnsavedState: clearGlobalUnsaved, confirmNavigation } = useUnsavedChanges()
+    const initialModalSnapshotRef = useRef<string | null>(null)
+    const initialModalDataRef = useRef<any>(null)
+
+    useEffect(() => {
+        if (isModalOpen) {
+            if (initialModalSnapshotRef.current === null) {
+                initialModalSnapshotRef.current = JSON.stringify(formData)
+                initialModalDataRef.current = JSON.parse(JSON.stringify(formData))
+            }
+        } else {
+            initialModalSnapshotRef.current = null
+            initialModalDataRef.current = null
+            setGlobalDirty(false)
+        }
+    }, [isModalOpen, setGlobalDirty])
+
+    const isMasterModalDirty =
+        isModalOpen &&
+        initialModalSnapshotRef.current !== null &&
+        JSON.stringify(formData) !== initialModalSnapshotRef.current
+
+    useEffect(() => {
+        if (isModalOpen) {
+            setGlobalDirty(isMasterModalDirty)
+        }
+    }, [isModalOpen, isMasterModalDirty, setGlobalDirty])
+
+    const executeMasterSubmit = async (): Promise<boolean> => {
         setSubmitting(true)
 
         let endpoint = TAB_CONFIG[activeTab]?.endpoint || '';
@@ -1311,8 +1342,10 @@ export default function SettingsPage() {
             const resData = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(resData.error || resData.message || 'Error al guardar el registro');
 
+            clearGlobalUnsaved()
             await fetchData()
             setIsModalOpen(false)
+            return true
         } catch (err: any) {
             triggerDiagnosticError({
                 title: `Error al guardar ${TAB_CONFIG[activeTab]?.singular || activeTab}`,
@@ -1321,10 +1354,34 @@ export default function SettingsPage() {
                 statusCode: 400,
                 details: err.stack || err.details
             });
+            return false
         } finally {
             setSubmitting(false)
         }
     }
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault()
+        await executeMasterSubmit()
+    }
+
+    useEffect(() => {
+        if (isModalOpen) {
+            registerGlobalHandlers({
+                onSave: () => executeMasterSubmit(),
+                onDiscard: () => {
+                    if (initialModalDataRef.current) {
+                        setFormData(JSON.parse(JSON.stringify(initialModalDataRef.current)))
+                    }
+                    setIsModalOpen(false)
+                }
+            })
+        }
+    })
+
+    useEffect(() => {
+        return () => clearGlobalUnsaved()
+    }, [clearGlobalUnsaved])
 
     const handleDuplicateCombo = async (combo: any) => {
         const newCode = prompt(`Introduce el nuevo código para el combo duplicado:`, `${combo.code}_COPY`);
@@ -2822,12 +2879,12 @@ export default function SettingsPage() {
                                         <p className="text-zinc-500 text-sm font-medium">Asigna los parámetros correspondientes</p>
                                     </div>
                                 </div>
-                                <button onClick={() => setIsModalOpen(false)} className="p-3 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-full transition-colors text-zinc-400">
+                                <button type="button" onClick={() => confirmNavigation(() => setIsModalOpen(false))} className="p-3 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-full transition-colors text-zinc-400">
                                     <X className="w-6 h-6" />
                                 </button>
                             </div>
 
-                            <form onSubmit={handleSubmit} className="flex-1 flex flex-col overflow-hidden min-h-0">
+                            <form onSubmit={handleSubmit} onKeyDown={preventImplicitFormSubmit} className="flex-1 flex flex-col overflow-hidden min-h-0">
                                 <div className="flex-1 overflow-y-auto p-10 space-y-6 min-h-0">
                                 {activeTab === 'usuarios' ? (
                                     <>

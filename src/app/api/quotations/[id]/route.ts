@@ -211,7 +211,7 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
             message = results[0]?.p_mensaje_resultado || '';
         }
         if (message.startsWith('ERROR')) {
-            throw new Error(message);
+            return NextResponse.json({ message }, { status: 400 });
         }
 
         import('@/lib/logger').then(({ logSystemEvent }) => {

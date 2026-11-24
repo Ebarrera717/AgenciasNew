@@ -1220,3 +1220,6 @@ IF NOT EXISTS (SELECT 1 FROM dbo.[Payment] WHERE [code] = N'TC') INSERT INTO dbo
 
 IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = 'PERMITIR_COTIZACION_SIN_PRODUCTOS')
     INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES ('PERMITIR_COTIZACION_SIN_PRODUCTOS', 'Permitir Cotizaciones sin Productos (Solo Cliente/Origen)', '1');
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'ValidarVendedorAsociadoClienteCotizaciones')
+    INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'ValidarVendedorAsociadoClienteCotizaciones', N'Controla que el vendedor utilizado en las cotizaciones corresponda exclusivamente al vendedor asociado al cliente seleccionado, impidiendo su modificación manual.', N'0');

@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
+import { preventImplicitFormSubmit } from '@/context/UnsavedChangesContext'
 import { motion, AnimatePresence } from 'framer-motion'
 import { 
     FileText, 
@@ -1239,7 +1240,7 @@ export default function ReportsPage() {
                                 <h3 className="text-xl font-black">Campo Calculado / Expresión SQL</h3>
                                 <button onClick={() => setIsFormulaModalOpen(false)} className="text-zinc-400 hover:text-zinc-600"><X className="w-6 h-6" /></button>
                             </div>
-                            <form onSubmit={addFormula} className="space-y-6">
+                            <form onSubmit={addFormula} onKeyDown={preventImplicitFormSubmit} className="space-y-6">
                                 <div className="space-y-2">
                                     <label className="text-xs font-black text-zinc-400 uppercase tracking-widest pl-1">Nombre de la Columna (Alias)</label>
                                     <input type="text" placeholder="Ej. Utilidad Total" value={formulaAlias} onChange={e => setFormulaAlias(e.target.value)} className="w-full h-14 bg-zinc-50 dark:bg-zinc-800 rounded-2xl px-5 border border-zinc-200 dark:border-zinc-700 text-sm font-bold focus:ring-2 focus:ring-blue-500 outline-none text-zinc-900 dark:text-white" required />

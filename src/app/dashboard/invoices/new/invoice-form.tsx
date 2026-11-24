@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Save, Trash2, Plus, ChevronDown, ChevronUp, Calendar, Users, Globe, DollarSign, Briefcase, Hotel as HotelIcon, Tag, Tags, Percent, Calculator, ArrowRight, Loader2, FileDown, Paperclip, FileText, Download, X, Printer, Search, ExternalLink, CheckCircle2, AlertTriangle, Lock } from 'lucide-react'
 import { format, differenceInDays } from 'date-fns'
@@ -13,6 +13,7 @@ import ItemPaymentModal from './ItemPaymentModal';
 import SearchBookingModal from './SearchBookingModal';
 import { CreditCard } from 'lucide-react';
 import { parseAndValidateCreditCard } from '@/lib/creditCardUtils';
+import { useUnsavedChanges, preventImplicitFormSubmit } from '@/context/UnsavedChangesContext';
 
 
 interface InvoiceFormData {
@@ -145,6 +146,12 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
     const [isGlobalPaymentOpen, setIsGlobalPaymentOpen] = useState(false)
     const [isSearchBookingOpen, setIsSearchBookingOpen] = useState(false)
     const [attachments, setAttachments] = useState<any[]>([])
+    const [pendingAttachments, setPendingAttachments] = useState<any[]>([])
+    const [pendingDeletedAttachmentIds, setPendingDeletedAttachmentIds] = useState<number[]>([])
+    const [dataLoaded, setDataLoaded] = useState(false)
+    const initialFormSnapshotRef = useRef<string | null>(null)
+    const initialFormDataRef = useRef<InvoiceFormData | null>(null)
+    const { setDirty, registerHandlers, clearUnsavedState, confirmNavigation } = useUnsavedChanges()
     const [uploadingAttachment, setUploadingAttachment] = useState(false)
     const [openItineraries, setOpenItineraries] = useState<Record<number, boolean>>({})
 
@@ -578,9 +585,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
         alert('Pago global distribuido con éxito.');
     };
 
-    const handleSave = async (e: React.FormEvent, downloadPdf = false) => {
-        e.preventDefault();
-
+    const executeSave = async (downloadPdf = false, skipRedirect = false): Promise<boolean> => {
         // Validar que en ningún ítem la Fecha Final (Check-Out) sea anterior a la Fecha Inicial (Check-In)
         for (let i = 0; i < (formData.items || []).length; i++) {
             const item = formData.items[i];
@@ -589,7 +594,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                 const dOut = new Date(item.checkOut.includes('T') ? item.checkOut.split('T')[0] : item.checkOut);
                 if (dOut.getTime() < dIn.getTime()) {
                     alert(`ATENCIÓN: Inconsistencia en rango de fechas para el producto #${i + 1} (${item.descripcion || 'Ítem'}):\nLa Fecha Final / Check-Out (${item.checkOut}) no puede ser anterior a la Fecha Inicial / Check-In (${item.checkIn}).\nPor favor corrija las fechas antes de guardar.`);
-                    return;
+                    return false;
                 }
             }
         }
@@ -628,7 +633,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                         if (printWindow) {
                             try { printWindow.close(); } catch (e) {}
                         }
-                        return;
+                        return false;
                     }
                 }
             }
@@ -694,9 +699,49 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
             const result = await res.json()
             if (!res.ok) throw new Error(result.message || 'Error al guardar')
 
+            const targetId = result.invoice?.id || invoiceId;
+
+            if (targetId && pendingDeletedAttachmentIds.length > 0) {
+                for (const delId of pendingDeletedAttachmentIds) {
+                    try {
+                        await fetch(`/api/invoices/${targetId}/attachments?attachmentId=${delId}`, {
+                            method: 'DELETE',
+                            headers: { 'X-User-Id': loggedUser.id?.toString() || '' }
+                        });
+                    } catch (delErr) {
+                        console.error('Error eliminando adjunto pendiente:', delErr);
+                    }
+                }
+                setPendingDeletedAttachmentIds([]);
+            }
+
+            if (targetId && pendingAttachments.length > 0) {
+                for (const pendingFile of pendingAttachments) {
+                    try {
+                        await fetch(`/api/invoices/${targetId}/attachments`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-User-Id': loggedUser.id?.toString() || ''
+                            },
+                            body: JSON.stringify({
+                                fileName: pendingFile.fileName,
+                                fileType: pendingFile.fileType,
+                                fileSize: pendingFile.fileSize,
+                                fileUrl: pendingFile.fileUrl
+                            })
+                        });
+                    } catch (subErr) {
+                        console.error('Error subiendo adjunto pendiente:', subErr);
+                    }
+                }
+                setPendingAttachments([]);
+            }
+
+            clearUnsavedState();
+
             if (downloadPdf && printWindow) {
                 try {
-                    const targetId = result.invoice?.id || invoiceId;
                     if (targetId) {
                         printWindow.location.href = `/dashboard/invoices/print?idIni=${targetId}&idFin=${targetId}`;
                     } else {
@@ -712,16 +757,25 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                 alert(successMessage);
             }
 
-            router.push('/dashboard')
+            if (!skipRedirect) {
+                router.push('/dashboard')
+            }
+            return true
         } catch (err: any) {
             if (printWindow) {
                 try { printWindow.close(); } catch (e) {}
             }
             console.error(err)
             alert(err.message || 'Ocurrió un error al guardar la facturación')
+            return false
         } finally {
             setSaving(false)
         }
+    }
+
+    const handleSave = async (e: React.FormEvent, downloadPdf = false) => {
+        e.preventDefault();
+        await executeSave(downloadPdf, false);
     }
 
     const fetchAttachments = async () => {
@@ -739,36 +793,27 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
 
     const handleUploadAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
-        if (!file || !invoiceId) return
+        if (!file) return
 
         setUploadingAttachment(true)
         try {
-            const reader = new FileReader()
-            reader.readAsDataURL(file)
-            reader.onload = async () => {
-                const base64 = reader.result as string
-                const loggedUser = JSON.parse(localStorage.getItem('user') || '{}');
-                const res = await fetch(`/api/invoices/${invoiceId}/attachments`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-User-Id': loggedUser.id?.toString() || ''
-                    },
-                    body: JSON.stringify({
-                        fileName: file.name,
-                        fileType: file.type,
-                        fileSize: file.size,
-                        fileUrl: base64
-                    })
-                })
-
-                if (res.ok) {
-                    fetchAttachments()
-                } else {
-                    const result = await res.json()
-                    alert(result.message || 'Error al cargar adjunto')
-                }
+            const base64 = await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader()
+                reader.onload = () => resolve(reader.result as string)
+                reader.onerror = reject
+                reader.readAsDataURL(file)
+            })
+            // Regla global de guardado manual: mantener en memoria hasta presionar Guardar
+            const pendingItem = {
+                id: 'pending_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
+                fileName: file.name,
+                fileType: file.type,
+                fileSize: file.size,
+                fileUrl: base64,
+                isPending: true
             }
+            setPendingAttachments(prev => [...prev, pendingItem])
+            setAttachments(prev => [...prev, pendingItem])
         } catch (err) {
             console.error(err)
             alert('Error al procesar el archivo')
@@ -778,22 +823,17 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
         }
     }
 
-    const handleDeleteAttachment = async (id: number) => {
-        if (!confirm('¿Estás seguro de eliminar este adjunto?')) return
-        const loggedUser = JSON.parse(localStorage.getItem('user') || '{}');
-        try {
-            const res = await fetch(`/api/invoices/${invoiceId}/attachments?attachmentId=${id}`, {
-                method: 'DELETE',
-                headers: {
-                    'X-User-Id': loggedUser.id?.toString() || ''
-                }
-            })
-            if (res.ok) {
-                fetchAttachments()
-            }
-        } catch (err) {
-            console.error(err)
-            alert('Error al eliminar adjunto')
+    const handleDeleteAttachment = async (id: number | string) => {
+        if (typeof id === 'string' && id.startsWith('pending_')) {
+            setPendingAttachments(prev => prev.filter(att => att.id !== id))
+            setAttachments(prev => prev.filter(att => att.id !== id))
+            return
+        }
+        if (!confirm('¿Estás seguro de marcar este adjunto para eliminar? El cambio se aplicará al presionar Guardar.')) return
+        const numericId = Number(id)
+        if (!isNaN(numericId)) {
+            setPendingDeletedAttachmentIds(prev => prev.includes(numericId) ? prev : [...prev, numericId])
+            setAttachments(prev => prev.filter(att => Number(att.id) !== numericId))
         }
     }
 
@@ -1072,10 +1112,49 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
             } catch (err) {
                 console.error("Failed to load generic or invoice data", err);
                 setData({ clients: [], providers: [], prestadoras: [], branches: [], implants: [], products: [], taxes: [], sellers: [], ticketPrinters: [], variables: [], combos: [], currencies: [], creditCards: [], payments: [], ticketTypes: [] })
+            } finally {
+                setDataLoaded(true)
             }
         }
         loadInitialData()
     }, [invoiceId])
+
+    // Capturar snapshot inicial una sola vez cuando los datos base hayan cargado
+    useEffect(() => {
+        if (dataLoaded && initialFormSnapshotRef.current === null) {
+            initialFormSnapshotRef.current = JSON.stringify(formData)
+            initialFormDataRef.current = JSON.parse(JSON.stringify(formData))
+        }
+    }, [dataLoaded, formData])
+
+    const isFormDirty =
+        !isReadOnly &&
+        initialFormSnapshotRef.current !== null &&
+        (JSON.stringify(formData) !== initialFormSnapshotRef.current ||
+            pendingAttachments.length > 0 ||
+            pendingDeletedAttachmentIds.length > 0)
+
+    useEffect(() => {
+        setDirty(isFormDirty)
+    }, [isFormDirty, setDirty])
+
+    useEffect(() => {
+        registerHandlers({
+            onSave: isReadOnly ? null : () => executeSave(false, true),
+            onDiscard: () => {
+                if (initialFormDataRef.current) {
+                    setFormData(JSON.parse(JSON.stringify(initialFormDataRef.current)))
+                }
+                setPendingAttachments([])
+                setPendingDeletedAttachmentIds([])
+                if (invoiceId) fetchAttachments()
+            }
+        })
+    })
+
+    useEffect(() => {
+        return () => clearUnsavedState()
+    }, [clearUnsavedState])
 
     const addItem = () => {
         setFormData({
@@ -1230,7 +1309,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
 
     return (
         <>
-        <form onSubmit={handleSave} className="max-w-6xl mx-auto space-y-8 pb-20">
+        <form onSubmit={handleSave} onKeyDown={preventImplicitFormSubmit} className="max-w-6xl mx-auto space-y-8 pb-20">
             <div className="flex items-center justify-between bg-white dark:bg-zinc-900 p-8 rounded-3xl border border-zinc-200 dark:border-zinc-800 shadow-sm">
                 <div>
                     <h2 className="text-2xl font-bold dark:text-white flex items-center gap-3">
@@ -1252,7 +1331,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                     {onCancel ? (
                         <button
                             type="button"
-                            onClick={onCancel}
+                            onClick={() => confirmNavigation(() => onCancel())}
                             className="px-6 py-3 bg-zinc-200 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 rounded-xl font-bold transition-all flex items-center gap-2"
                         >
                             Atrás
@@ -1260,7 +1339,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                     ) : (
                         <button
                             type="button"
-                            onClick={() => router.push('/dashboard/invoices')}
+                            onClick={() => confirmNavigation(() => router.push('/dashboard/invoices'))}
                             className="px-6 py-3 bg-zinc-100 text-zinc-700 rounded-xl font-bold hover:bg-zinc-200 transition-all"
                         >
                             Cancelar
@@ -1268,7 +1347,15 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                     )}
                     <button
                         type="button"
-                        onClick={(e) => handleSave(e as any, true)}
+                        onClick={() => {
+                            if (!invoiceId) {
+                                alert('Debe presionar el botón "Guardar" antes de imprimir la facturación.')
+                                return
+                            }
+                            confirmNavigation(() => {
+                                window.open(`/dashboard/invoices/print?idIni=${invoiceId}&idFin=${invoiceId}`, '_blank')
+                            })
+                        }}
                         disabled={saving}
                         className="px-6 py-3 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl font-bold shadow-lg transition-all flex items-center gap-2 disabled:opacity-50"
                         title="Imprimir Facturación"

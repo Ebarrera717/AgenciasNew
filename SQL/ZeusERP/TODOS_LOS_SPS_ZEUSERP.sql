@@ -770,32 +770,51 @@ BEGIN
 
         IF @val_id_implante IS NULL SET @val_id_implante = 0;
 
-        -- 3. Validar / Resolver Vendedor
+        -- 3. Validar / Resolver Vendedor (Prioridad: 1. Vendedor asignado en Korex -> 2. Vendedor asignado al Cliente en Zeus dbo.CLIENTES.IDVENDE -> 3. Fallback seguro MAEVENDE)
+        SET @val_cd_vendedor = LTRIM(RTRIM(ISNULL(@val_cd_vendedor, '')));
         IF OBJECT_ID('dbo.MAEVENDE') IS NOT NULL
         BEGIN
-            IF @val_cd_vendedor IS NOT NULL AND @val_cd_vendedor <> ''
+            -- 3.1 Verificar si el vendedor enviado desde Korex existe en MAEVENDE
+            IF @val_cd_vendedor <> ''
             BEGIN
-                IF NOT EXISTS (
-                    SELECT 1 FROM dbo.MAEVENDE WHERE LTRIM(RTRIM(IDVENDE)) = LTRIM(RTRIM(@val_cd_vendedor))
-                )
+                SELECT TOP 1 @val_cd_vendedor = LTRIM(RTRIM(IDVENDE))
+                FROM dbo.MAEVENDE WITH (NOLOCK)
+                WHERE LTRIM(RTRIM(IDVENDE)) = @val_cd_vendedor;
+
+                IF @@ROWCOUNT = 0
+                    SET @val_cd_vendedor = '';
+            END
+
+            -- 3.2 Si no tiene vendedor asignado en Korex (o no existe en MAEVENDE), tomar SIEMPRE el vendedor asignado al Cliente en Zeus (dbo.CLIENTES.IDVENDE)
+            IF @val_cd_vendedor = '' AND OBJECT_ID('dbo.CLIENTES') IS NOT NULL AND @val_cd_cliente_codigo IS NOT NULL AND LTRIM(RTRIM(@val_cd_cliente_codigo)) <> ''
+            BEGIN
+                DECLARE @val_cliente_vendedor VARCHAR(25) = NULL;
+                SELECT TOP 1 @val_cliente_vendedor = LTRIM(RTRIM(IDVENDE))
+                FROM dbo.CLIENTES WITH (NOLOCK)
+                WHERE LTRIM(RTRIM(IDCLIENTE)) = LTRIM(RTRIM(@val_cd_cliente_codigo))
+                   OR LTRIM(RTRIM(IDTERCERO)) = LTRIM(RTRIM(@val_cd_cliente_codigo))
+                ORDER BY
+                    CASE WHEN LTRIM(RTRIM(IDCLIENTE)) = LTRIM(RTRIM(@val_cd_cliente_codigo)) THEN 0 ELSE 1 END,
+                    IDCLIENTE ASC;
+
+                IF @val_cliente_vendedor IS NOT NULL AND @val_cliente_vendedor <> ''
                 BEGIN
-                    SELECT TOP 1 @val_cd_vendedor = IDVENDE FROM dbo.MAEVENDE WHERE IDVENDE = '000';
-                    IF @val_cd_vendedor IS NULL
-                        SELECT TOP 1 @val_cd_vendedor = IDVENDE FROM dbo.MAEVENDE WHERE Deshabilitado = 0 ORDER BY IDVENDE ASC;
-                    IF @val_cd_vendedor IS NULL
-                        SELECT TOP 1 @val_cd_vendedor = IDVENDE FROM dbo.MAEVENDE ORDER BY IDVENDE ASC;
+                    IF EXISTS (SELECT 1 FROM dbo.MAEVENDE WITH (NOLOCK) WHERE LTRIM(RTRIM(IDVENDE)) = @val_cliente_vendedor)
+                        SET @val_cd_vendedor = @val_cliente_vendedor;
                 END
             END
-            ELSE
+
+            -- 3.3 Fallback de último recurso SOLO si ni Korex ni el Cliente en Zeus tienen vendedor asignado
+            IF @val_cd_vendedor = ''
             BEGIN
-                SELECT TOP 1 @val_cd_vendedor = IDVENDE FROM dbo.MAEVENDE WHERE IDVENDE = '000';
-                IF @val_cd_vendedor IS NULL
-                    SELECT TOP 1 @val_cd_vendedor = IDVENDE FROM dbo.MAEVENDE WHERE Deshabilitado = 0 ORDER BY IDVENDE ASC;
-                IF @val_cd_vendedor IS NULL
-                    SELECT TOP 1 @val_cd_vendedor = IDVENDE FROM dbo.MAEVENDE ORDER BY IDVENDE ASC;
+                SELECT TOP 1 @val_cd_vendedor = LTRIM(RTRIM(IDVENDE)) FROM dbo.MAEVENDE WITH (NOLOCK) WHERE LTRIM(RTRIM(IDVENDE)) = '000';
+                IF @val_cd_vendedor = '' OR @val_cd_vendedor IS NULL
+                    SELECT TOP 1 @val_cd_vendedor = LTRIM(RTRIM(IDVENDE)) FROM dbo.MAEVENDE WITH (NOLOCK) WHERE Deshabilitado = 0 ORDER BY IDVENDE ASC;
+                IF @val_cd_vendedor = '' OR @val_cd_vendedor IS NULL
+                    SELECT TOP 1 @val_cd_vendedor = LTRIM(RTRIM(IDVENDE)) FROM dbo.MAEVENDE WITH (NOLOCK) ORDER BY IDVENDE ASC;
             END
         END
-        ELSE IF @val_cd_vendedor IS NULL OR @val_cd_vendedor = ''
+        ELSE IF @val_cd_vendedor = ''
         BEGIN
             SET @val_cd_vendedor = '000';
         END
@@ -945,7 +964,7 @@ BEGIN
 			ds_cliente_contacto = ISNULL(C.Cotizacion.value('ds_cliente_contacto[1]','VARCHAR(40)'),''),
 			ds_cliente_contacto_email = ISNULL(C.Cotizacion.value('ds_cliente_contacto_email[1]','VARCHAR(60)'),''),
 			id_monedas_IATA = ISNULL((SELECT TOP 1 id FROM dbo.Monedas_IATA WHERE id = 1), (SELECT TOP 1 id FROM dbo.Monedas_IATA ORDER BY id ASC)),
-			cd_vendedor = SUBSTRING(ISNULL(@val_cd_vendedor, '000'), 1, 3),
+			cd_vendedor = SUBSTRING(LTRIM(RTRIM(ISNULL(C.Cotizacion.value('cd_vendedor[1]','VARCHAR(25)'), ''))), 1, 3),
 			id_tiqueteador = ISNULL(
 				(SELECT TOP 1 id FROM dbo.Tiqueteadores WHERE RTRIM(LTRIM(cd_codigo)) = RTRIM(LTRIM(C.Cotizacion.value('cd_tiqueteador[1]','VARCHAR(25)')))),
 				ISNULL(
@@ -1002,7 +1021,7 @@ BEGIN
 			bl_existe = 0
         FROM @xmlData.nodes('Cotizaciones/Cotizacion') AS C(Cotizacion);		 
 		
-		-- Resolver datos del Cliente (Código, Tercero, Ciudad, Dirección, Teléfono, Email, etc.) desde dbo.CLIENTES para @Cotizacion
+		-- Resolver datos del Cliente (Código, Tercero, Ciudad, Dirección, Teléfono, Email, Vendedor, etc.) desde dbo.CLIENTES para @Cotizacion
 		IF OBJECT_ID('dbo.CLIENTES') IS NOT NULL
 		BEGIN
 			UPDATE COT
@@ -1014,10 +1033,20 @@ BEGIN
 				COT.ds_cliente_ciudad = LEFT(COALESCE(NULLIF(RTRIM(LTRIM(CL.CIUDAD)), ''), NULLIF(RTRIM(LTRIM(COT.ds_cliente_ciudad)), '')), 40),
 				COT.ds_cliente_dir = LEFT(COALESCE(NULLIF(RTRIM(LTRIM(CL.DIRECCION)), ''), NULLIF(RTRIM(LTRIM(COT.ds_cliente_dir)), ''), COT.ds_cliente_dir), 250),
 				COT.ds_cliente_tel = LEFT(COALESCE(NULLIF(RTRIM(LTRIM(CL.TELEFONO)), ''), NULLIF(RTRIM(LTRIM(COT.ds_cliente_tel)), ''), COT.ds_cliente_tel), 25),
-				COT.ds_cliente_email = LEFT(COALESCE(NULLIF(RTRIM(LTRIM(COT.ds_cliente_email)), ''), NULLIF(RTRIM(LTRIM(CL.EMAIL)), ''), COT.ds_cliente_email), 60)
+				COT.ds_cliente_email = LEFT(COALESCE(NULLIF(RTRIM(LTRIM(COT.ds_cliente_email)), ''), NULLIF(RTRIM(LTRIM(CL.EMAIL)), ''), COT.ds_cliente_email), 60),
+				-- Regla obligatoria de Vendedor: 1. Si Korex asignó vendedor válido en MAEVENDE, respetarlo -> 2. Si no tiene vendedor en Korex, tomar SIEMPRE el vendedor asignado al Cliente en Zeus (CL.IDVENDE)
+				COT.cd_vendedor = CASE
+					WHEN RTRIM(LTRIM(ISNULL(COT.cd_vendedor, ''))) <> ''
+					     AND (OBJECT_ID('dbo.MAEVENDE') IS NULL OR EXISTS (SELECT 1 FROM dbo.MAEVENDE MV WITH (NOLOCK) WHERE RTRIM(LTRIM(MV.IDVENDE)) = RTRIM(LTRIM(COT.cd_vendedor))))
+					THEN SUBSTRING(RTRIM(LTRIM(COT.cd_vendedor)), 1, 3)
+					WHEN NULLIF(RTRIM(LTRIM(ISNULL(CL.IDVENDE, ''))), '') IS NOT NULL
+					     AND (OBJECT_ID('dbo.MAEVENDE') IS NULL OR EXISTS (SELECT 1 FROM dbo.MAEVENDE MV WITH (NOLOCK) WHERE RTRIM(LTRIM(MV.IDVENDE)) = RTRIM(LTRIM(CL.IDVENDE))))
+					THEN SUBSTRING(RTRIM(LTRIM(CL.IDVENDE)), 1, 3)
+					ELSE COT.cd_vendedor
+				END
 			FROM @Cotizacion COT
 			CROSS APPLY (
-				SELECT TOP 1 IDCLIENTE, IDTERCERO, RAZONCIAL, CIUDAD, DIRECCION, TELEFONO, EMAIL
+				SELECT TOP 1 IDCLIENTE, IDTERCERO, RAZONCIAL, CIUDAD, DIRECCION, TELEFONO, EMAIL, IDVENDE
 				FROM dbo.CLIENTES CL WITH (NOLOCK)
 				WHERE RTRIM(LTRIM(CL.IDCLIENTE)) = RTRIM(LTRIM(COT.cd_cliente_codigo)) 
 				   OR RTRIM(LTRIM(CL.IDTERCERO)) = RTRIM(LTRIM(COT.cd_cliente_codigo))
@@ -1027,6 +1056,29 @@ BEGIN
 				   CASE WHEN RTRIM(LTRIM(CL.IDCLIENTE)) = RTRIM(LTRIM(COT.cd_cliente_codigo)) THEN 0 ELSE 1 END,
 				   CL.IDCLIENTE ASC
 			) CL;
+		END;
+
+		-- Salvaguarda de Vendedor por fila: solo si ni Korex ni el Cliente en Zeus tienen vendedor válido en MAEVENDE
+		IF OBJECT_ID('dbo.MAEVENDE') IS NOT NULL
+		BEGIN
+			DECLARE @fallback_cd_vendedor CHAR(3) = NULL;
+			SELECT TOP 1 @fallback_cd_vendedor = SUBSTRING(RTRIM(LTRIM(IDVENDE)), 1, 3) FROM dbo.MAEVENDE WITH (NOLOCK) WHERE RTRIM(LTRIM(IDVENDE)) = '000';
+			IF @fallback_cd_vendedor IS NULL
+				SELECT TOP 1 @fallback_cd_vendedor = SUBSTRING(RTRIM(LTRIM(IDVENDE)), 1, 3) FROM dbo.MAEVENDE WITH (NOLOCK) WHERE Deshabilitado = 0 ORDER BY IDVENDE ASC;
+			IF @fallback_cd_vendedor IS NULL
+				SELECT TOP 1 @fallback_cd_vendedor = SUBSTRING(RTRIM(LTRIM(IDVENDE)), 1, 3) FROM dbo.MAEVENDE WITH (NOLOCK) ORDER BY IDVENDE ASC;
+
+			UPDATE COT
+			SET COT.cd_vendedor = ISNULL(@fallback_cd_vendedor, '000')
+			FROM @Cotizacion COT
+			WHERE RTRIM(LTRIM(ISNULL(COT.cd_vendedor, ''))) = ''
+			   OR NOT EXISTS (SELECT 1 FROM dbo.MAEVENDE MV WITH (NOLOCK) WHERE RTRIM(LTRIM(MV.IDVENDE)) = RTRIM(LTRIM(COT.cd_vendedor)));
+		END
+		ELSE
+		BEGIN
+			UPDATE @Cotizacion
+			SET cd_vendedor = '000'
+			WHERE RTRIM(LTRIM(ISNULL(cd_vendedor, ''))) = '';
 		END;
 
 		-- Si la ciudad aún está vacía, buscar en dbo.TERCEROS si existe
@@ -4119,19 +4171,34 @@ BEGIN
 					@z_email = RTRIM(LTRIM(EMAIL)), 
 					@z_vendedor = RTRIM(LTRIM(IDVENDE)) 
 				FROM dbo.CLIENTES WITH (NOLOCK)
-				WHERE IDCLIENTE = @cd_cliente OR IDCLIENTE = @ds_cliid;
+				WHERE RTRIM(LTRIM(IDCLIENTE)) = RTRIM(LTRIM(@cd_cliente))
+				   OR RTRIM(LTRIM(IDCLIENTE)) = RTRIM(LTRIM(@ds_cliid))
+				   OR RTRIM(LTRIM(IDTERCERO)) = RTRIM(LTRIM(@cd_cliente))
+				   OR RTRIM(LTRIM(IDTERCERO)) = RTRIM(LTRIM(@ds_cliid))
+				ORDER BY
+				   CASE WHEN RTRIM(LTRIM(IDCLIENTE)) = RTRIM(LTRIM(@cd_cliente)) THEN 0 ELSE 1 END,
+				   IDCLIENTE ASC;
 
 				IF @z_dir IS NOT NULL AND @z_dir <> '' SET @ds_clidir = @z_dir;
 				IF @z_ciudad IS NOT NULL AND @z_ciudad <> '' SET @ds_clicity = @z_ciudad;
 				IF @z_tel IS NOT NULL AND @z_tel <> '' SET @ds_clitel = @z_tel;
 				IF @z_email IS NOT NULL AND @z_email <> '' SET @ds_ClienteEmail = @z_email;
-				IF @z_vendedor IS NOT NULL AND @z_vendedor <> '' SET @cd_vendedor = @z_vendedor;
 				IF @z_razoncial IS NOT NULL AND @z_razoncial <> '' SET @ds_cliname = @z_razoncial;
 
-				-- Validar que el vendedor exista en MAEVENDE de Zeus ERP
-				IF @cd_vendedor IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.MAEVENDE WITH (NOLOCK) WHERE IDVENDE = @cd_vendedor)
+				-- Regla obligatoria de Vendedor: 1. Si Korex asignó vendedor válido en MAEVENDE, respetarlo -> 2. Si no tiene vendedor en Korex, tomar SIEMPRE el vendedor asignado al Cliente en Zeus (dbo.CLIENTES.IDVENDE) -> 3. Fallback seguro MAEVENDE
+				SET @cd_vendedor = RTRIM(LTRIM(ISNULL(@cd_vendedor, '')));
+				IF @cd_vendedor = '' OR NOT EXISTS (SELECT 1 FROM dbo.MAEVENDE WITH (NOLOCK) WHERE RTRIM(LTRIM(IDVENDE)) = @cd_vendedor)
 				BEGIN
-					SELECT TOP 1 @cd_vendedor = IDVENDE FROM dbo.MAEVENDE WITH (NOLOCK) WHERE IDVENDE IS NOT NULL ORDER BY IDVENDE ASC;
+					IF @z_vendedor IS NOT NULL AND @z_vendedor <> '' AND EXISTS (SELECT 1 FROM dbo.MAEVENDE WITH (NOLOCK) WHERE RTRIM(LTRIM(IDVENDE)) = @z_vendedor)
+						SET @cd_vendedor = SUBSTRING(@z_vendedor, 1, 3);
+					ELSE
+					BEGIN
+						SELECT TOP 1 @cd_vendedor = SUBSTRING(RTRIM(LTRIM(IDVENDE)), 1, 3) FROM dbo.MAEVENDE WITH (NOLOCK) WHERE RTRIM(LTRIM(IDVENDE)) = '000';
+						IF @cd_vendedor IS NULL OR RTRIM(LTRIM(@cd_vendedor)) = ''
+							SELECT TOP 1 @cd_vendedor = SUBSTRING(RTRIM(LTRIM(IDVENDE)), 1, 3) FROM dbo.MAEVENDE WITH (NOLOCK) WHERE Deshabilitado = 0 ORDER BY IDVENDE ASC;
+						IF @cd_vendedor IS NULL OR RTRIM(LTRIM(@cd_vendedor)) = ''
+							SELECT TOP 1 @cd_vendedor = SUBSTRING(RTRIM(LTRIM(IDVENDE)), 1, 3) FROM dbo.MAEVENDE WITH (NOLOCK) WHERE IDVENDE IS NOT NULL ORDER BY IDVENDE ASC;
+					END
 				END;
 
 				-- Resolve IDs for headers (Sucursales e Implantes con búsqueda multi-criterio)

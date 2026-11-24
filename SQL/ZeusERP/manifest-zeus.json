@@ -1,8 +1,8 @@
 {
   "releaseVersion": "0.1.0",
-  "build": "20261120.01",
+  "build": "20261124.01",
   "target": "ZeusAgencias_23",
-  "generatedAt": "2026-11-20T17:11:09.052Z",
+  "generatedAt": "2026-11-24T18:01:21.452Z",
   "totalObjects": 3,
   "objects": [
     {
@@ -17,7 +17,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spCotizacionesCrear",
       "sourceFile": "SQL/ZeusERP/spCotizacionesCrear.sql",
-      "hash": "39e0fb775b492cb43e763395ba7ff383d4135b41d8ab21266936ca85b0db9c0b",
+      "hash": "62c3411985468b392ccfd17b411d1f8dfe9b50d6b1cd67a570d3b8329749dea9",
       "isMandatory": true,
       "target": "ZEUS_ERP"
     },
@@ -25,7 +25,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spFacturacionesCrear",
       "sourceFile": "SQL/ZeusERP/spFacturacionesCrear.sql",
-      "hash": "1627466344026ee14ffa8bf32dacaf3a3772a69d23b941d174770a7e2001ec37",
+      "hash": "2be60319e6ba0986f17520cdb28a3732bebe628a95ed8c532e163d895371c05d",
       "isMandatory": true,
       "target": "ZEUS_ERP"
     }

@@ -5,6 +5,7 @@ import { motion } from 'framer-motion'
 import { LayoutDashboard, Users, FileText, ShoppingCart, Settings, LogOut, Search, PlusCircle, PieChart, Receipt, Shield, Compass, Play, Database, BookOpen, FilePlus, Activity } from 'lucide-react'
 import { useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
+import { UnsavedChangesProvider, useUnsavedChanges } from '@/context/UnsavedChangesContext'
 
 interface MenuItemData {
     id: number
@@ -16,11 +17,24 @@ interface MenuItemData {
 }
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
+    return (
+        <UnsavedChangesProvider>
+            <AppLayoutContent>{children}</AppLayoutContent>
+        </UnsavedChangesProvider>
+    )
+}
+
+function AppLayoutContent({ children }: { children: React.ReactNode }) {
     const router = useRouter()
     const pathname = usePathname()
+    const { confirmNavigation, clearUnsavedState } = useUnsavedChanges()
     const [menuList, setMenuList] = useState<MenuItemData[]>([])
     const [loadingMenu, setLoadingMenu] = useState(true)
     const [isLicenseValid, setIsLicenseValid] = useState<boolean | null>(null)
+
+    useEffect(() => {
+        clearUnsavedState()
+    }, [pathname, clearUnsavedState])
 
     const [dbInfo, setDbInfo] = useState<{ isSQLServer: boolean; shortName: string; dbName: string; name: string } | null>(null)
 
@@ -78,7 +92,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }, [])
 
     const handleLogout = () => {
-        router.push('/login')
+        confirmNavigation(() => router.push('/login'))
     }
 
     const defaultMenuItems: MenuItemData[] = [
@@ -147,7 +161,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         // Standard internal URL route navigation
         if (!act.startsWith('http')) {
             e.preventDefault()
-            router.push(act)
+            if (act === pathname) return
+            confirmNavigation(() => router.push(act))
         }
     }
 

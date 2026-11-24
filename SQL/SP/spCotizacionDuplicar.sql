@@ -26,6 +26,8 @@ DECLARE
     v_orig_qp RECORD;
     v_new_qp_id INT;
     v_user_id INT := NULL;
+    v_validar_vendedor_cliente TEXT := '0';
+    v_dup_seller_id INT := NULL;
 BEGIN
     -- Validar existencia de la cotización origen
     SELECT * INTO v_orig_quotation 
@@ -44,6 +46,18 @@ BEGIN
 
     IF v_user_id IS NULL THEN
         v_user_id := v_orig_quotation."userId";
+    END IF;
+
+    -- Validar parámetro ValidarVendedorAsociadoClienteCotizaciones
+    SELECT COALESCE(TRIM(value), '0') INTO v_validar_vendedor_cliente
+    FROM public."SystemParameter"
+    WHERE code = 'ValidarVendedorAsociadoClienteCotizaciones'
+    LIMIT 1;
+
+    IF COALESCE(v_validar_vendedor_cliente, '0') IN ('1', 'true', 'TRUE', 't', 'SI', 'si') THEN
+        SELECT "sellerId" INTO v_dup_seller_id FROM public."Client" WHERE id = v_orig_quotation."clientId";
+    ELSE
+        v_dup_seller_id := v_orig_quotation."sellerId";
     END IF;
 
     -- Sincronizar secuencia si la tabla quedó vacía o desalineada
@@ -71,7 +85,7 @@ BEGIN
         "reservationCode", "copyFieldsToProducts", "manualDescription", "observations"
     ) VALUES (
         v_internal_number, CURRENT_TIMESTAMP, v_orig_quotation."clientId", v_orig_quotation."currency", v_orig_quotation."exchangeRate",
-        v_orig_quotation."branchId", v_orig_quotation."implantId", v_orig_quotation."sellerId", v_orig_quotation."ticketPrinterId",
+        v_orig_quotation."branchId", v_orig_quotation."implantId", v_dup_seller_id, v_orig_quotation."ticketPrinterId",
         v_orig_quotation."baseCommissionable", v_orig_quotation."commissionPercentage", v_orig_quotation."chargesAndTaxes",
         v_orig_quotation."totalAmount", v_user_id, 'NUEVO', 'Copia de cotización #' || p_quotation_id::text, CURRENT_TIMESTAMP,
         v_orig_quotation."costoTotal", v_orig_quotation."valorBase", v_orig_quotation."utilidad", v_orig_quotation."comisionTotalPercentage",

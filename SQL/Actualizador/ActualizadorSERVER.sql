@@ -1,7 +1,7 @@
 -- ============================================================================
 -- AGENCIASNEW - SCRIPT DE ACTUALIZACIÓN IDEMPOTENTE PARA SQL SERVER
 -- Generado Automáticamente por deploy/sync_sqlserver_updater.js
--- Fecha de Generación: 2026-11-20T17:11:22.970Z
+-- Fecha de Generación: 2026-11-24T18:01:27.530Z
 -- Motor: Microsoft SQL Server 2016+ (T-SQL)
 -- ============================================================================
 
@@ -4086,6 +4086,9 @@ IF NOT EXISTS (SELECT 1 FROM dbo.[Payment] WHERE [code] = N'TC') INSERT INTO dbo
 IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = 'PERMITIR_COTIZACION_SIN_PRODUCTOS')
     INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES ('PERMITIR_COTIZACION_SIN_PRODUCTOS', 'Permitir Cotizaciones sin Productos (Solo Cliente/Origen)', '1');
 
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'ValidarVendedorAsociadoClienteCotizaciones')
+    INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'ValidarVendedorAsociadoClienteCotizaciones', N'Controla que el vendedor utilizado en las cotizaciones corresponda exclusivamente al vendedor asociado al cliente seleccionado, impidiendo su modificación manual.', N'0');
+
 
 GO
 
@@ -5573,6 +5576,8 @@ BEGIN
         IF @ticketPrinterId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[TicketPrinter] WHERE id = @ticketPrinterId)
             SET @ticketPrinterId = NULL;
 
+        BEGIN TRANSACTION;
+
         IF @consecutivo IS NULL OR LTRIM(RTRIM(@consecutivo)) = ''
         BEGIN
             EXEC dbo.spObtenerSiguienteConsecutivo N'INVOICE', @branchId, @implantId, @consecutivo OUTPUT;
@@ -5582,8 +5587,6 @@ BEGIN
             WHEN @serie IS NOT NULL AND LTRIM(RTRIM(@serie)) <> '' THEN CONCAT(@serie, '-', @consecutivo)
             ELSE @consecutivo
         END;
-
-        BEGIN TRANSACTION;
 
         INSERT INTO dbo.[Invoices] (
             [internalNumber], [date], [dueDate], [clientId], [currency], [exchangeRate],
@@ -6308,9 +6311,9 @@ BEGIN
         IF @providerId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[Provider] WHERE id = @providerId)
             SET @providerId = NULL;
 
-        DECLARE @nextConsecutivo INT = (SELECT ISNULL(MAX(consecutivo), 0) + 1 FROM dbo.[PreQuotation]);
-
         BEGIN TRANSACTION;
+
+        DECLARE @nextConsecutivo INT = (SELECT ISNULL(MAX(consecutivo), 0) + 1 FROM dbo.[PreQuotation] WITH (UPDLOCK, HOLDLOCK));
 
         INSERT INTO dbo.[PreQuotation] (
             consecutivo, branchId, clientId, clientNameText, sellerId, ticketPrinterId, providerId,
@@ -6964,6 +6967,61 @@ BEGIN
         IF @ticketPrinterId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[TicketPrinter] WHERE id = @ticketPrinterId)
             SET @ticketPrinterId = NULL;
 
+        -- Validación del parámetro ValidarVendedorAsociadoClienteCotizaciones
+        DECLARE @validarVendedorCliente NVARCHAR(50) = N'0';
+        SELECT TOP 1 @validarVendedorCliente = ISNULL(LTRIM(RTRIM([value])), N'0')
+        FROM dbo.[SystemParameter]
+        WHERE [code] = N'ValidarVendedorAsociadoClienteCotizaciones';
+
+        IF UPPER(@validarVendedorCliente) IN (N'1', N'TRUE', N'T', N'SI')
+        BEGIN
+            IF @clientId IS NULL
+            BEGIN
+                SET @p_quotation_id = 0;
+                SET @p_mensaje_resultado = N'ERROR: El campo Cliente es obligatorio.';
+                SELECT @p_quotation_id AS p_quotation_id, @p_mensaje_resultado AS p_mensaje_resultado;
+                RETURN;
+            END;
+
+            DECLARE @rawSellerId NVARCHAR(100) = NULLIF(LTRIM(RTRIM(JSON_VALUE(@p_data, '$.sellerId'))), N'');
+            DECLARE @rawSellerCode NVARCHAR(100) = NULLIF(LTRIM(RTRIM(JSON_VALUE(@p_data, '$.sellerCode'))), N'');
+            DECLARE @resolvedPayloadSellerId INT = @sellerId;
+            IF @resolvedPayloadSellerId IS NULL AND @rawSellerCode IS NOT NULL
+            BEGIN
+                SELECT TOP 1 @resolvedPayloadSellerId = [id]
+                FROM dbo.[Seller]
+                WHERE UPPER([code]) = UPPER(@rawSellerCode);
+            END;
+
+            DECLARE @clientSellerId INT = NULL;
+            SELECT @clientSellerId = [sellerId] FROM dbo.[Client] WHERE [id] = @clientId;
+
+            IF @clientSellerId IS NOT NULL
+            BEGIN
+                IF (@rawSellerId IS NULL AND @rawSellerCode IS NULL)
+                   OR @resolvedPayloadSellerId IS NULL
+                   OR @resolvedPayloadSellerId <> @clientSellerId
+                BEGIN
+                    SET @p_quotation_id = 0;
+                    SET @p_mensaje_resultado = N'ERROR: El parámetro ValidarVendedorAsociadoClienteCotizaciones está activo. El vendedor de la cotización debe corresponder exclusivamente al vendedor asociado al cliente seleccionado.';
+                    SELECT @p_quotation_id AS p_quotation_id, @p_mensaje_resultado AS p_mensaje_resultado;
+                    RETURN;
+                END;
+                SET @sellerId = @clientSellerId;
+            END
+            ELSE
+            BEGIN
+                IF @rawSellerId IS NOT NULL OR @rawSellerCode IS NOT NULL
+                BEGIN
+                    SET @p_quotation_id = 0;
+                    SET @p_mensaje_resultado = N'ERROR: El parámetro ValidarVendedorAsociadoClienteCotizaciones está activo. El cliente seleccionado no tiene un vendedor asociado, por lo que no se permite asignar un vendedor manualmente.';
+                    SELECT @p_quotation_id AS p_quotation_id, @p_mensaje_resultado AS p_mensaje_resultado;
+                    RETURN;
+                END;
+                SET @sellerId = NULL;
+            END;
+        END;
+
         -- Si no vino usuario explícito en @p_data (o cayó en el fallback 1) y el Tiqueteador seleccionado corresponde a un Usuario del sistema, asignar ese Usuario creador
         IF (@actingUserId IS NULL OR (@actingUserId = 1 AND NULLIF(LTRIM(RTRIM(JSON_VALUE(@p_data, '$.userId'))), '') IS NULL AND NULLIF(LTRIM(RTRIM(JSON_VALUE(@p_data, '$.userEmail'))), '') IS NULL))
            AND @ticketPrinterId IS NOT NULL
@@ -6984,7 +7042,6 @@ BEGIN
         END;
 
         DECLARE @internalNum NVARCHAR(100) = NULL;
-        EXEC dbo.spObtenerSiguienteConsecutivo N'QUOTATION', @branchId, @implantId, @internalNum OUTPUT;
 
         -- Validación de variables adicionales obligatorias del cliente para cotizaciones
         IF @clientId IS NOT NULL
@@ -7064,6 +7121,8 @@ BEGIN
         END;
 
         BEGIN TRANSACTION;
+
+        EXEC dbo.spObtenerSiguienteConsecutivo N'QUOTATION', @branchId, @implantId, @internalNum OUTPUT;
 
         INSERT INTO dbo.[Quotation] (
             internalNumber, [date], clientId, currency, exchangeRate, branchId, implantId, sellerId, ticketPrinterId,
@@ -7390,6 +7449,58 @@ BEGIN
             SET @implantId = NULL;
         IF @ticketPrinterId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[TicketPrinter] WHERE id = @ticketPrinterId)
             SET @ticketPrinterId = NULL;
+
+        -- Validación del parámetro ValidarVendedorAsociadoClienteCotizaciones
+        DECLARE @validarVendedorCliente NVARCHAR(50) = N'0';
+        SELECT TOP 1 @validarVendedorCliente = ISNULL(LTRIM(RTRIM([value])), N'0')
+        FROM dbo.[SystemParameter]
+        WHERE [code] = N'ValidarVendedorAsociadoClienteCotizaciones';
+
+        IF UPPER(@validarVendedorCliente) IN (N'1', N'TRUE', N'T', N'SI')
+        BEGIN
+            IF @clientId IS NULL
+            BEGIN
+                SET @p_mensaje_resultado = N'ERROR: El campo Cliente es obligatorio.';
+                SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+                RETURN;
+            END;
+
+            DECLARE @rawSellerId NVARCHAR(100) = NULLIF(LTRIM(RTRIM(JSON_VALUE(@p_data, '$.sellerId'))), N'');
+            DECLARE @rawSellerCode NVARCHAR(100) = NULLIF(LTRIM(RTRIM(JSON_VALUE(@p_data, '$.sellerCode'))), N'');
+            DECLARE @resolvedPayloadSellerId INT = @sellerId;
+            IF @resolvedPayloadSellerId IS NULL AND @rawSellerCode IS NOT NULL
+            BEGIN
+                SELECT TOP 1 @resolvedPayloadSellerId = [id]
+                FROM dbo.[Seller]
+                WHERE UPPER([code]) = UPPER(@rawSellerCode);
+            END;
+
+            DECLARE @clientSellerId INT = NULL;
+            SELECT @clientSellerId = [sellerId] FROM dbo.[Client] WHERE [id] = @clientId;
+
+            IF @clientSellerId IS NOT NULL
+            BEGIN
+                IF (@rawSellerId IS NULL AND @rawSellerCode IS NULL)
+                   OR @resolvedPayloadSellerId IS NULL
+                   OR @resolvedPayloadSellerId <> @clientSellerId
+                BEGIN
+                    SET @p_mensaje_resultado = N'ERROR: El parámetro ValidarVendedorAsociadoClienteCotizaciones está activo. El vendedor de la cotización debe corresponder exclusivamente al vendedor asociado al cliente seleccionado.';
+                    SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+                    RETURN;
+                END;
+                SET @sellerId = @clientSellerId;
+            END
+            ELSE
+            BEGIN
+                IF @rawSellerId IS NOT NULL OR @rawSellerCode IS NOT NULL
+                BEGIN
+                    SET @p_mensaje_resultado = N'ERROR: El parámetro ValidarVendedorAsociadoClienteCotizaciones está activo. El cliente seleccionado no tiene un vendedor asociado, por lo que no se permite asignar un vendedor manualmente.';
+                    SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+                    RETURN;
+                END;
+                SET @sellerId = NULL;
+            END;
+        END;
 
         -- Validación de variables adicionales obligatorias del cliente para cotizaciones
         IF @clientId IS NOT NULL
@@ -7778,8 +7889,20 @@ BEGIN
         IF @userId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @userId)
             SET @userId = NULL;
 
-        DECLARE @branchId INT, @implantId INT;
-        SELECT @branchId = branchId, @implantId = implantId FROM dbo.[Quotation] WHERE id = @p_quotation_id;
+        DECLARE @branchId INT, @implantId INT, @origClientId INT, @origSellerId INT;
+        SELECT @branchId = branchId, @implantId = implantId, @origClientId = clientId, @origSellerId = sellerId
+        FROM dbo.[Quotation] WHERE id = @p_quotation_id;
+
+        DECLARE @dupSellerId INT = @origSellerId;
+        DECLARE @validarVendedorCliente NVARCHAR(50) = N'0';
+        SELECT TOP 1 @validarVendedorCliente = ISNULL(LTRIM(RTRIM([value])), N'0')
+        FROM dbo.[SystemParameter]
+        WHERE [code] = N'ValidarVendedorAsociadoClienteCotizaciones';
+
+        IF UPPER(@validarVendedorCliente) IN (N'1', N'TRUE', N'T', N'SI')
+        BEGIN
+            SELECT @dupSellerId = [sellerId] FROM dbo.[Client] WHERE [id] = @origClientId;
+        END;
 
         DECLARE @internalNumber NVARCHAR(100) = NULL;
         EXEC dbo.spObtenerSiguienteConsecutivo N'QUOTATION', @branchId, @implantId, @internalNumber OUTPUT;
@@ -7799,7 +7922,7 @@ BEGIN
         )
         SELECT
             ISNULL(@internalNumber, N'TEMP'), GETDATE(), clientId, currency, exchangeRate,
-            branchId, implantId, sellerId, ticketPrinterId,
+            branchId, implantId, @dupSellerId, ticketPrinterId,
             baseCommissionable, commissionPercentage, chargesAndTaxes,
             totalAmount, ISNULL(@userId, userId), N'NUEVO', CONCAT(N'Copia de cotización #', CAST(@p_quotation_id AS NVARCHAR(20))), GETDATE(),
             costoTotal, valorBase, utilidad, comisionTotalPercentage,

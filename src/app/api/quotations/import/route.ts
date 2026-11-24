@@ -210,10 +210,35 @@ export async function POST(req: NextRequest) {
                         if (iRes.recordset && iRes.recordset.length > 0) implantId = iRes.recordset[0].id;
                     }
                     let sellerId: number | null = null;
-                    if (first.Vendedor_Codigo) {
-                        const sRes = await new mssql.Request(transaction).input('code', mssql.VarChar, first.Vendedor_Codigo.toString().trim()).query(`SELECT TOP 1 id FROM dbo.[Seller] WHERE code = @code`);
+                    const rawSellerCode = first.Vendedor_Codigo ? first.Vendedor_Codigo.toString().trim() : '';
+                    if (rawSellerCode) {
+                        const sRes = await new mssql.Request(transaction).input('code', mssql.VarChar, rawSellerCode).query(`SELECT TOP 1 id FROM dbo.[Seller] WHERE code = @code`);
                         if (sRes.recordset && sRes.recordset.length > 0) sellerId = sRes.recordset[0].id;
                     }
+
+                    // Validación del parámetro ValidarVendedorAsociadoClienteCotizaciones
+                    const paramRes = await new mssql.Request(transaction).query(
+                        `SELECT TOP 1 [value] FROM dbo.[SystemParameter] WHERE [code] = N'ValidarVendedorAsociadoClienteCotizaciones'`
+                    );
+                    const validateSellerParam = (paramRes.recordset?.[0]?.value || '0').toString().trim().toUpperCase();
+                    if (['1', 'TRUE', 'T', 'SI'].includes(validateSellerParam)) {
+                        const cSellerRes = await new mssql.Request(transaction)
+                            .input('cId', mssql.Int, clientId)
+                            .query(`SELECT [sellerId] FROM dbo.[Client] WHERE [id] = @cId`);
+                        const clientSellerId: number | null = cSellerRes.recordset?.[0]?.sellerId ?? null;
+                        if (clientSellerId !== null) {
+                            if (rawSellerCode && (sellerId === null || sellerId !== clientSellerId)) {
+                                throw new Error(`ERROR en GRUPO ${groupKey}: El parámetro ValidarVendedorAsociadoClienteCotizaciones está activo. El vendedor indicado no corresponde al vendedor asociado al cliente.`);
+                            }
+                            sellerId = clientSellerId;
+                        } else {
+                            if (rawSellerCode) {
+                                throw new Error(`ERROR en GRUPO ${groupKey}: El parámetro ValidarVendedorAsociadoClienteCotizaciones está activo. El cliente no tiene vendedor asociado, por lo que no se permite asignar un vendedor manualmente.`);
+                            }
+                            sellerId = null;
+                        }
+                    }
+
                     let ticketPrinterId: number | null = null;
                     if (first.Tiqueteador_Codigo) {
                         const tRes = await new mssql.Request(transaction).input('code', mssql.VarChar, first.Tiqueteador_Codigo.toString().trim()).query(`SELECT TOP 1 id FROM dbo.[TicketPrinter] WHERE code = @code`);

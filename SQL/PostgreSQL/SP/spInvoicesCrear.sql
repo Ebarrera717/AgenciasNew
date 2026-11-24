@@ -159,7 +159,8 @@ BEGIN
         ORDER BY 
             (CASE WHEN "implantId" IS NOT NULL THEN 1 WHEN "branchId" IS NOT NULL THEN 2 ELSE 3 END),
             id DESC
-        LIMIT 1;
+        LIMIT 1
+        FOR UPDATE;
 
         IF v_consec_id IS NOT NULL THEN
             v_consecutivo := LPAD(v_consec_num::TEXT, COALESCE(v_padding, 4), '0');
