@@ -30,7 +30,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: Request) {
     try {
-        const userId = req.headers.get('X-User-Id') ? parseInt(req.headers.get('X-User-Id') as string) : 0;
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const userId = extractStrictActingUserId(req);
         const body = await req.json();
 
         if (isSQLServerMode()) {
@@ -78,7 +79,8 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
     try {
-        const userId = req.headers.get('X-User-Id') ? parseInt(req.headers.get('X-User-Id') as string) : 0;
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const userId = extractStrictActingUserId(req);
         const body = await req.json();
         const p_id = body.id;
         const p_inactive = body.isActive !== undefined ? !body.isActive : body.inactive === true;
@@ -130,7 +132,8 @@ export async function PUT(req: Request) {
 
 export async function DELETE(req: Request) {
     try {
-        const userId = req.headers.get('X-User-Id') ? parseInt(req.headers.get('X-User-Id') as string) : 0;
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const userId = extractStrictActingUserId(req);
         const { searchParams } = new URL(req.url);
         const id = searchParams.get('id');
 

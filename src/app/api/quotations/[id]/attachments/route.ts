@@ -87,8 +87,16 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
             return NextResponse.json({ message: 'No se recibieron archivos para cargar' }, { status: 400 })
         }
 
-        const userIdHeader = request.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : undefined
+        const { requireActingUserId, MissingActingUserError } = await import('@/lib/acting-user')
+        let actingUserId: number
+        try {
+            actingUserId = await requireActingUserId(request, body)
+        } catch (err: any) {
+            if (err instanceof MissingActingUserError) {
+                return NextResponse.json({ message: err.message }, { status: err.statusCode })
+            }
+            throw err
+        }
 
         if (isSQLServerMode()) {
             const pool = await getSQLServerConnection()
@@ -223,8 +231,16 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
             return NextResponse.json({ message: 'Faltan IDs de adjuntos a eliminar' }, { status: 400 })
         }
 
-        const userIdHeader = request.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : undefined
+        const { requireActingUserId, MissingActingUserError } = await import('@/lib/acting-user')
+        let actingUserId: number
+        try {
+            actingUserId = await requireActingUserId(request)
+        } catch (err: any) {
+            if (err instanceof MissingActingUserError) {
+                return NextResponse.json({ message: err.message }, { status: err.statusCode })
+            }
+            throw err
+        }
 
         if (isSQLServerMode()) {
             const pool = await getSQLServerConnection()

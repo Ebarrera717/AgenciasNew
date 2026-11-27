@@ -76,10 +76,8 @@ export async function POST(req: NextRequest) {
     try {
         const body = await req.json()
         const { code, name, type, valueType, value, isEditable, gdsEquivalences, orden, productIds, targetTaxId } = body
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        const numericVal = value !== undefined && value !== null && value !== '' && !isNaN(parseFloat(value)) ? parseFloat(value) : 0;
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);const numericVal = value !== undefined && value !== null && value !== '' && !isNaN(parseFloat(value)) ? parseFloat(value) : 0;
         const numericOrden = orden !== undefined && orden !== null && orden !== '' && !isNaN(parseInt(orden)) ? parseInt(orden) : 0;
         const productIdsJson = JSON.stringify(Array.isArray(productIds) ? productIds : []);
         const parsedTargetTaxId = targetTaxId !== undefined && targetTaxId !== null && targetTaxId !== '' ? parseInt(targetTaxId) : null;
@@ -174,10 +172,8 @@ export async function PUT(req: NextRequest) {
     try {
         const body = await req.json()
         const { id, code, name, type, valueType, value, isEditable, gdsEquivalences, orden, productIds, targetTaxId } = body
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        const numericVal = value !== undefined && value !== null && value !== '' && !isNaN(parseFloat(value)) ? parseFloat(value) : 0;
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);const numericVal = value !== undefined && value !== null && value !== '' && !isNaN(parseFloat(value)) ? parseFloat(value) : 0;
         const numericOrden = orden !== undefined && orden !== null && orden !== '' && !isNaN(parseInt(orden)) ? parseInt(orden) : 0;
         const productIdsJson = JSON.stringify(Array.isArray(productIds) ? productIds : []);
         const parsedTargetTaxId = targetTaxId !== undefined && targetTaxId !== null && targetTaxId !== '' ? parseInt(targetTaxId) : null;
@@ -273,10 +269,8 @@ export async function DELETE(req: NextRequest) {
         const { searchParams } = new URL(req.url)
         const id = searchParams.get('id')
         if (!id) return NextResponse.json({ message: 'ID is required' }, { status: 400 })
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        if (isSQLServerMode()) {
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);if (isSQLServerMode()) {
             let pool;
             try {
                 pool = await getSQLServerConnection();

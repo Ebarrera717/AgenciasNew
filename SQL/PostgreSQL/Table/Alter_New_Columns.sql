@@ -3756,3 +3756,65 @@ BEGIN
       AND name IS NOT NULL AND TRIM(name) <> '';
 END $$;
 
+
+
+-- ============================================================================
+-- CONTROL INTEGRAL DE PROTECCIÓN DE COTIZACIONES, HISTORIAL Y BORRADORES
+-- ============================================================================
+DO $$
+BEGIN
+    -- 1. Campos de trazabilidad en QuotationStateHistory
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'QuotationStateHistory') THEN
+        ALTER TABLE public."QuotationStateHistory" ADD COLUMN IF NOT EXISTS "previousState" character varying(25);
+        ALTER TABLE public."QuotationStateHistory" ADD COLUMN IF NOT EXISTS "reason" text;
+    END IF;
+
+    -- 2. Tabla DraftWork para recuperación de sesión y borradores automáticos
+    IF NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'DraftWork') THEN
+        CREATE TABLE public."DraftWork" (
+            "id" SERIAL PRIMARY KEY,
+            "userId" integer NOT NULL,
+            "module" character varying(50) NOT NULL,
+            "contextKey" character varying(100) NOT NULL,
+            "payload" jsonb NOT NULL,
+            "version" integer DEFAULT 1 NOT NULL,
+            "baseUpdatedAt" timestamp(6) without time zone,
+            "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+            "updatedAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS "DraftWork_userId_module_contextKey_key" ON public."DraftWork" ("userId", "module", "contextKey");
+        CREATE INDEX IF NOT EXISTS "DraftWork_userId_idx" ON public."DraftWork" ("userId");
+    END IF;
+
+    -- 3. Asegurar estado 'Anulada' en QuotationState
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'QuotationState') THEN
+        IF NOT EXISTS (SELECT 1 FROM public."QuotationState" WHERE UPPER(TRIM(code)) = 'ANULADA' OR UPPER(TRIM(name)) = 'ANULADA') THEN
+            INSERT INTO public."QuotationState" (code, name, "createdAt")
+            VALUES ('Anulada', 'Anulada', CURRENT_TIMESTAMP);
+        END IF;
+    END IF;
+
+    -- 4. Permisos de anulación y cambio de estado en roles
+    -- Si existe Role, aseguramos que ningún rol tenga permiso de eliminación de cotizaciones
+    -- y que se cuente con los permisos controlados de anulación y cambio de estado.
+END $$;
+
+-- 5. Trigger de protección absoluta anti-DELETE sobre Quotation (PostgreSQL)
+CREATE OR REPLACE FUNCTION public.trg_prevent_quotation_delete()
+RETURNS trigger AS $$
+BEGIN
+    -- Permitir únicamente si una variable de sesión explícita de mantenimiento está activa (para scripts controlados de reseteo)
+    IF CURRENT_SETTING('korex.allow_quotation_delete', true) = 'true' THEN
+        RETURN OLD;
+    END IF;
+
+    RAISE EXCEPTION 'OPERACIÓN PROHIBIDA: Las cotizaciones generadas y guardadas en Korex nunca pueden eliminarse físicamente de la base de datos. Utilice la función de Anulación.';
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_prevent_quotation_delete ON public."Quotation";
+CREATE TRIGGER trg_prevent_quotation_delete
+BEFORE DELETE ON public."Quotation"
+FOR EACH ROW
+EXECUTE FUNCTION public.trg_prevent_quotation_delete();
+

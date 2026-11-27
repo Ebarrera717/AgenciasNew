@@ -120,15 +120,22 @@ export default function PreQuotationsPage() {
                 if (stored) userObj = JSON.parse(stored);
             } catch (e) {}
 
+            if (!userObj?.id || Number(userObj.id) <= 0) {
+                alert('ERROR: No se pudo identificar el usuario en sesión. Por favor inicie sesión nuevamente.');
+                router.push('/login');
+                return;
+            }
+
             const res = await fetch('/api/prequotations', {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-User-Id': userObj?.id?.toString() || '1'
+                    'X-User-Id': String(userObj.id)
                 },
                 body: JSON.stringify({
                     preQuotationId: selectedDetail.id,
-                    noticeResponse: modalNoticeResponse.trim()
+                    noticeResponse: modalNoticeResponse.trim(),
+                    userId: Number(userObj.id)
                 })
             });
             const data = await res.json();
@@ -230,6 +237,12 @@ export default function PreQuotationsPage() {
                 if (stored) userObj = JSON.parse(stored);
             } catch (e) {}
 
+            if (!userObj?.id || Number(userObj.id) <= 0) {
+                setErrorMsg('ERROR: No se pudo identificar el usuario en sesión. Por favor inicie sesión nuevamente.');
+                router.push('/login');
+                return;
+            }
+
             const body = {
                 branchId: Number(selectedBranchId),
                 clientNameText: clientType === 'text' ? clientNameText.trim() : null,
@@ -243,14 +256,14 @@ export default function PreQuotationsPage() {
                 startDate,
                 endDate,
                 customFields,
-                userId: userObj?.id || 1
+                userId: Number(userObj.id)
             };
 
             const res = await fetch('/api/prequotations', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-User-Id': String(userObj?.id || 1)
+                    'X-User-Id': String(userObj.id)
                 },
                 body: JSON.stringify(body)
             });

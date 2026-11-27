@@ -23,7 +23,7 @@ CREATE OR REPLACE PROCEDURE public.spImpuestoActualizar(
     p_product_ids JSONB DEFAULT '[]'::jsonb,
     p_target_tax_id INT DEFAULT NULL,
     p_is_active BOOLEAN DEFAULT true,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )
 LANGUAGE plpgsql

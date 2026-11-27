@@ -71,6 +71,11 @@ BEGIN
     -- ----------------------------------------------------
     -- FASE 1: PRE-VALIDACIONES OBLIGATORIAS (Síncrona sin modificar BD)
     -- ----------------------------------------------------
+    IF p_acting_user_id IS NULL OR p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public."User" WHERE id = p_acting_user_id) THEN
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la creación de la factura. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
     IF NULLIF(p_data->>'clientId', '') IS NULL THEN
         p_mensaje_resultado := 'ERROR: El campo Cliente es obligatorio.';
         RETURN;

@@ -43,10 +43,8 @@ export async function GET() {
 export async function POST(req: NextRequest) {
     try {
         const body = await req.json()
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        const branchId = body.branchId ? parseInt(body.branchId) : null
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);const branchId = body.branchId ? parseInt(body.branchId) : null
         const implantId = body.implantId ? parseInt(body.implantId) : null
 
         if (isSQLServerMode()) {
@@ -112,10 +110,8 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
     try {
         const body = await req.json()
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        const id = parseInt(body.id)
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);const id = parseInt(body.id)
         const branchId = body.branchId ? parseInt(body.branchId) : null
         const implantId = body.implantId ? parseInt(body.implantId) : null
 
@@ -184,10 +180,8 @@ export async function DELETE(req: NextRequest) {
             return NextResponse.json({ message: 'ID es requerido' }, { status: 400 })
         }
 
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        if (isSQLServerMode()) {
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);if (isSQLServerMode()) {
             let pool;
             try {
                 pool = await getSQLServerConnection();

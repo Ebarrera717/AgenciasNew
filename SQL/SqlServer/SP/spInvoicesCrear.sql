@@ -5,7 +5,7 @@ GO
 
 CREATE PROCEDURE dbo.spInvoicesCrear
     @p_data NVARCHAR(MAX),
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
     @p_invoice_id INT = NULL OUTPUT,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
 AS
@@ -39,9 +39,17 @@ BEGIN
         IF @date IS NULL SET @date = GETDATE();
         IF @dueDate IS NULL SET @dueDate = @date;
 
-        DECLARE @actingUserId INT = @p_acting_user_id;
+        DECLARE @actingUserId INT = COALESCE(@p_acting_user_id, TRY_CAST(JSON_VALUE(@p_data, '$.userId') AS INT));
         IF @actingUserId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @actingUserId)
             SET @actingUserId = NULL;
+
+        IF @actingUserId IS NULL
+        BEGIN
+            SET @p_invoice_id = 0;
+            SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario que ejecuta la creación de la factura. Por favor inicie sesión nuevamente.';
+            SELECT @p_invoice_id AS p_invoice_id, @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
 
         IF @clientId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[Client] WHERE id = @clientId)
             SET @clientId = NULL;

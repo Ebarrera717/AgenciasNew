@@ -5,7 +5,7 @@ GO
 
 CREATE PROCEDURE dbo.spInvoicesEliminar
     @p_id INT,
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
 AS
 BEGIN

@@ -79,16 +79,20 @@ DECLARE
     v_sub_pax_last TEXT;
     v_sub_pax_full TEXT;
 BEGIN
-    -- Resolución segura de p_acting_user_id para evitar violación de Quotation_userId_fkey
-    IF p_acting_user_id IS NOT NULL THEN
+    -- Resolución estricta de p_acting_user_id — PROHIBIDO asignar usuario por defecto
+    IF p_acting_user_id IS NOT NULL AND p_acting_user_id > 0 THEN
         SELECT id INTO v_acting_user_id FROM public."User" WHERE id = p_acting_user_id;
-        IF v_acting_user_id IS NULL AND NULLIF(p_data->>'userEmail', '') IS NOT NULL THEN
-            SELECT id INTO v_acting_user_id FROM public."User" WHERE UPPER(email) = UPPER(p_data->>'userEmail');
-        END IF;
+    END IF;
+    IF v_acting_user_id IS NULL AND NULLIF(p_data->>'userId', '') IS NOT NULL AND NULLIF(p_data->>'userId', '') ~ '^[0-9]+$' THEN
+        SELECT id INTO v_acting_user_id FROM public."User" WHERE id = NULLIF(p_data->>'userId', '')::INT LIMIT 1;
+    END IF;
+    IF v_acting_user_id IS NULL AND NULLIF(p_data->>'userEmail', '') IS NOT NULL THEN
+        SELECT id INTO v_acting_user_id FROM public."User" WHERE UPPER(TRIM(email)) = UPPER(TRIM(p_data->>'userEmail')) LIMIT 1;
     END IF;
 
     IF v_acting_user_id IS NULL THEN
-        SELECT id INTO v_acting_user_id FROM public."User" ORDER BY id ASC LIMIT 1;
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la operación. Por favor inicie sesión nuevamente.';
+        RETURN;
     END IF;
 
     -- Validaciones

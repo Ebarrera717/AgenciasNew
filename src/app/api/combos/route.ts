@@ -38,10 +38,8 @@ export async function POST(req: NextRequest) {
     try {
         const body = await req.json()
         const { code, name, cupos, currencyId, products } = body
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        if (isSQLServerMode()) {
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);if (isSQLServerMode()) {
             let pool;
             try {
                 pool = await getSQLServerConnection();

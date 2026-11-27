@@ -44,10 +44,8 @@ export async function POST(req: NextRequest) {
     try {
         const body = await req.json()
         const { code, name, exchangeRate, decimals } = body
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        if (!code || !name || exchangeRate === undefined) {
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);if (!code || !name || exchangeRate === undefined) {
             return NextResponse.json({ message: 'Código, nombre y tasa de cambio son requeridos' }, { status: 400 })
         }
 
@@ -122,10 +120,8 @@ export async function PUT(req: NextRequest) {
     try {
         const body = await req.json()
         const { id, code, name, exchangeRate, decimals } = body
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        if (!id || !code || !name || exchangeRate === undefined) {
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);if (!id || !code || !name || exchangeRate === undefined) {
             return NextResponse.json({ message: 'ID, código, nombre y tasa de cambio son requeridos' }, { status: 400 })
         }
 
@@ -204,10 +200,8 @@ export async function DELETE(req: NextRequest) {
     try {
         const { searchParams } = new URL(req.url)
         const id = searchParams.get('id')
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        if (!id) {
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);if (!id) {
             return NextResponse.json({ message: 'ID es requerido' }, { status: 400 })
         }
 

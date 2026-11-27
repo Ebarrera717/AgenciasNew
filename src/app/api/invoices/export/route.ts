@@ -18,7 +18,18 @@ function formatZeusConsecutive(rawMsg: string): string {
 export async function POST(req: NextRequest) {
     const traceCode = generateTraceCode();
     try {
-        const { ids, userId } = await req.json()
+        const body = await req.json()
+        const { ids } = body
+        const { requireActingUserId, MissingActingUserError } = await import('@/lib/acting-user')
+        let userId: number
+        try {
+            userId = await requireActingUserId(req, body)
+        } catch (err: any) {
+            if (err instanceof MissingActingUserError) {
+                return NextResponse.json({ success: false, message: err.message, traceCode }, { status: err.statusCode })
+            }
+            throw err
+        }
 
         const idArray: number[] = (Array.isArray(ids) ? ids : ids.toString().split(',')).map((id: any) => parseInt(String(id).trim(), 10)).filter((n: number) => !isNaN(n));
 
@@ -80,7 +91,7 @@ export async function POST(req: NextRequest) {
         if (isSQLServerMode()) {
             const sqlResult = await executeSQLServerProcedure('spExportInvoices', { 
                 Envoices_id: idsStr, 
-                User_id: userId ? Number(userId) : 0 
+                User_id: Number(userId) 
             });
             xmlStr = Array.isArray(sqlResult) && sqlResult.length > 0 
                 ? (sqlResult[0]?.mensaje_resultado || sqlResult[0]?.xml || '') 
@@ -88,7 +99,7 @@ export async function POST(req: NextRequest) {
         } else {
             const result = await executePostgresQuery(
                 `CALL spExportInvoices($1, $2, $3)`,
-                [idsStr, userId ? Number(userId) : 0, '']
+                [idsStr, Number(userId), '']
             );
             const row = result && result.length > 0 ? result[0] : null;
             xmlStr = (row?.mensaje_resultado || row?.p_mensaje_resultado || (row && typeof row === 'object' ? Object.values(row)[0] : '')) as string;

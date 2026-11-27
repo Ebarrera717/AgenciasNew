@@ -685,15 +685,26 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
             const endpoint = invoiceId ? `/api/invoices/${invoiceId}` : '/api/invoices';
             const method = invoiceId ? 'PUT' : 'POST';
             const loggedUser = JSON.parse(localStorage.getItem('user') || '{}');
-            console.log("PAYLOAD BEING SENT TO SERVER:", JSON.stringify(payload, null, 2));
+            if (!loggedUser?.id || Number(loggedUser.id) <= 0) {
+                alert('ERROR: No se pudo identificar el usuario en sesión. Por favor inicie sesión nuevamente.');
+                setSaving(false);
+                router.push('/login');
+                return false;
+            }
+            const fullPayload = {
+                ...payload,
+                userId: Number(loggedUser.id),
+                userEmail: loggedUser?.email || null
+            };
+            console.log("PAYLOAD BEING SENT TO SERVER:", JSON.stringify(fullPayload, null, 2));
 
             const res = await fetch(endpoint, {
                 method,
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-User-Id': loggedUser.id?.toString() || ''
+                    'X-User-Id': String(loggedUser.id)
                 },
-                body: JSON.stringify(payload)
+                body: JSON.stringify(fullPayload)
             })
 
             const result = await res.json()

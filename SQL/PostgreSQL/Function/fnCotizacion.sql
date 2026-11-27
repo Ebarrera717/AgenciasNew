@@ -65,10 +65,10 @@ BEGIN
                 'name', c.name,
                 'document', c.document
             ) ELSE jsonb_build_object('id', null, 'name', 'Cliente desconocido', 'document', '') END,
-            'seller', CASE WHEN s.id IS NOT NULL THEN jsonb_build_object('id', s.id, 'name', s.name) ELSE NULL END,
-            'branch', CASE WHEN b.id IS NOT NULL THEN jsonb_build_object('id', b.id, 'name', b.name) ELSE NULL END,
-            'implant', CASE WHEN imp.id IS NOT NULL THEN jsonb_build_object('id', imp.id, 'name', imp.name) ELSE NULL END,
-            'ticketPrinter', CASE WHEN tp.id IS NOT NULL THEN jsonb_build_object('id', tp.id, 'name', tp.name) ELSE NULL END,
+            'seller', CASE WHEN s.id IS NOT NULL THEN jsonb_build_object('id', s.id, 'name', s.name, 'code', s.code) ELSE NULL END,
+            'branch', CASE WHEN b.id IS NOT NULL THEN jsonb_build_object('id', b.id, 'name', b.name, 'code', b.code) ELSE NULL END,
+            'implant', CASE WHEN imp.id IS NOT NULL THEN jsonb_build_object('id', imp.id, 'name', imp.name, 'code', imp.code, 'branchId', imp."branchId") ELSE NULL END,
+            'ticketPrinter', CASE WHEN tp.id IS NOT NULL THEN jsonb_build_object('id', tp.id, 'name', tp.name, 'code', tp.code) ELSE NULL END,
             'user', CASE WHEN qu.id IS NOT NULL THEN jsonb_build_object('id', qu.id, 'name', qu.name) ELSE NULL END,
             'userName', COALESCE(qu.name, 'Sistema'),
             'combos', COALESCE((

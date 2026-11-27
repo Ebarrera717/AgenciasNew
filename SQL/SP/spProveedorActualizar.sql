@@ -21,7 +21,7 @@ CREATE OR REPLACE PROCEDURE public.spProveedorActualizar(
     p_airline_code TEXT,
     p_sigla TEXT,
     p_is_active BOOLEAN DEFAULT true,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )
 LANGUAGE plpgsql

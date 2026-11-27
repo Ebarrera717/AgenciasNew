@@ -49,6 +49,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
                     stateHistory: parseJson(row.stateHistoryJson) || []
                 };
             }
+        } else {
             const results: any[] = await prisma.$queryRawUnsafe(
                 `SELECT public.fnCotizacion($1::INT) as data`,
                 id

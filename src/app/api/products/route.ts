@@ -47,9 +47,8 @@ export async function POST(req: NextRequest) {
     try {
         const body = await req.json()
         const { code, type, description, basePrice, cost, billingConcept, serviceType, flightItinerary, classItinerary, airlineItinerary, ticketTypeId, mandatoryFields, taxIds, isActive } = body
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-        const isAct = isActive !== undefined ? isActive : (body.inactive !== undefined ? !body.inactive : true);
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);const isAct = isActive !== undefined ? isActive : (body.inactive !== undefined ? !body.inactive : true);
 
         const parsedTaxIds = taxIds ? (Array.isArray(taxIds) ? taxIds : JSON.parse(taxIds)) : [];
 
@@ -126,9 +125,8 @@ export async function PUT(req: NextRequest) {
     try {
         const body = await req.json()
         const { id, code, type, description, basePrice, cost, billingConcept, serviceType, flightItinerary, classItinerary, airlineItinerary, ticketTypeId, mandatoryFields, taxIds, isActive } = body
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-        const isAct = isActive !== undefined ? isActive : (body.inactive !== undefined ? !body.inactive : true);
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);const isAct = isActive !== undefined ? isActive : (body.inactive !== undefined ? !body.inactive : true);
 
         const parsedTaxIds = taxIds ? (Array.isArray(taxIds) ? taxIds : JSON.parse(taxIds)) : [];
 
@@ -208,10 +206,8 @@ export async function DELETE(req: NextRequest) {
         const url = new URL(req.url)
         const id = url.searchParams.get('id')
         if (!id) return NextResponse.json({ message: 'Missing ID' }, { status: 400 })
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        if (isSQLServerMode()) {
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);if (isSQLServerMode()) {
             let pool;
             try {
                 pool = await getSQLServerConnection();

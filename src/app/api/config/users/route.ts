@@ -110,8 +110,8 @@ async function checkIsUserSuperAdmin(userId: number): Promise<boolean> {
 export async function POST(req: NextRequest) {
     try {
         const body = await req.json()
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : undefined
+        const { extractStrictActingUserId } = await import('@/lib/acting-user')
+        const actingUserId = extractStrictActingUserId(req, body)
 
         const requesterRole = await getRequesterRole(req, actingUserId);
         const isRequesterSuperAdmin = isSuperAdminRole(requesterRole);
@@ -187,8 +187,8 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
     try {
         const body = await req.json()
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : undefined
+        const { extractStrictActingUserId } = await import('@/lib/acting-user')
+        const actingUserId = extractStrictActingUserId(req, body)
         const isAct = body.isActive !== undefined ? Boolean(body.isActive) : (body.inactive !== undefined ? !body.inactive : undefined);
 
         const requesterRole = await getRequesterRole(req, actingUserId);
@@ -294,8 +294,8 @@ export async function DELETE(req: NextRequest) {
     try {
         const { searchParams } = new URL(req.url)
         const id = searchParams.get('id')
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : undefined
+        const { extractStrictActingUserId } = await import('@/lib/acting-user')
+        const actingUserId = extractStrictActingUserId(req)
         if (!id) return NextResponse.json({ message: 'ID is required' }, { status: 400 })
 
         if (isSQLServerMode()) {

@@ -6,10 +6,8 @@ export async function PUT(req: NextRequest, context: any) {
     try {
         const body = await req.json()
         const { code, name, cupos, currencyId, products } = body
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        const urlId = req.nextUrl.pathname.split('/').pop();
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);const urlId = req.nextUrl.pathname.split('/').pop();
         let fallbackId = urlId;
         
         try {
@@ -95,10 +93,8 @@ export async function PUT(req: NextRequest, context: any) {
 
 export async function DELETE(req: NextRequest, context: any) {
     try {
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        const urlId = req.nextUrl.pathname.split('/').pop();
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);const urlId = req.nextUrl.pathname.split('/').pop();
         let fallbackId = urlId;
         
         try {

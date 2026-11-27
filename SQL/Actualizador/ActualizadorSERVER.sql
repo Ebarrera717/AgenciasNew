@@ -1,7 +1,7 @@
 -- ============================================================================
 -- AGENCIASNEW - SCRIPT DE ACTUALIZACIÓN IDEMPOTENTE PARA SQL SERVER
 -- Generado Automáticamente por deploy/sync_sqlserver_updater.js
--- Fecha de Generación: 2026-11-24T18:01:27.530Z
+-- Fecha de Generación: 2026-11-27T03:43:00.836Z
 -- Motor: Microsoft SQL Server 2016+ (T-SQL)
 -- ============================================================================
 
@@ -4268,6 +4268,70 @@ BEGIN
 END;
 GO
 
+-- Salvaguardas de DraftWork, QuotationStateHistory y Protección de Cotizaciones
+IF OBJECT_ID('dbo.DraftWork', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.[DraftWork] (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        userId INT NOT NULL,
+        module NVARCHAR(50) NOT NULL,
+        contextKey NVARCHAR(100) NOT NULL,
+        payload NVARCHAR(MAX) NOT NULL,
+        version INT DEFAULT 1 NOT NULL,
+        baseUpdatedAt DATETIME NULL,
+        createdAt DATETIME DEFAULT GETDATE() NOT NULL,
+        updatedAt DATETIME DEFAULT GETDATE() NOT NULL,
+        CONSTRAINT UQ_DraftWork_user_module_key UNIQUE (userId, module, contextKey)
+    );
+    CREATE INDEX IX_DraftWork_userId ON dbo.[DraftWork] (userId);
+END;
+GO
+
+IF OBJECT_ID('dbo.QuotationStateHistory', 'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('dbo.QuotationStateHistory') AND name = 'previousState')
+        ALTER TABLE dbo.[QuotationStateHistory] ADD previousState NVARCHAR(25) NULL;
+    IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('dbo.QuotationStateHistory') AND name = 'reason')
+        ALTER TABLE dbo.[QuotationStateHistory] ADD reason NVARCHAR(MAX) NULL;
+END;
+GO
+
+IF OBJECT_ID('dbo.QuotationState', 'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.[QuotationState] WHERE UPPER(LTRIM(RTRIM(code))) = 'ANULADA' OR UPPER(LTRIM(RTRIM(name))) = 'ANULADA')
+    BEGIN
+        INSERT INTO dbo.[QuotationState] (code, name, createdAt)
+        VALUES (N'Anulada', N'Anulada', GETDATE());
+    END;
+END;
+GO
+
+IF OBJECT_ID('dbo.Quotation', 'U') IS NOT NULL
+BEGIN
+    IF EXISTS (SELECT 1 FROM sys.triggers WHERE name = 'trg_prevent_quotation_delete')
+        DROP TRIGGER trg_prevent_quotation_delete;
+    EXEC('
+    CREATE TRIGGER trg_prevent_quotation_delete
+    ON dbo.[Quotation]
+    INSTEAD OF DELETE
+    AS
+    BEGIN
+        SET NOCOUNT ON;
+        IF SESSION_CONTEXT(N''korex_allow_quotation_delete'') = N''true''
+        BEGIN
+            DELETE q
+            FROM dbo.[Quotation] q
+            INNER JOIN deleted d ON q.id = d.id;
+            RETURN;
+        END;
+
+        RAISERROR (''OPERACIÓN PROHIBIDA: Las cotizaciones generadas y guardadas en Korex nunca pueden eliminarse físicamente de la base de datos. Utilice la función de Anulación.'', 16, 1);
+        ROLLBACK TRANSACTION;
+    END;
+    ');
+END;
+GO
+
 -- Safeguards para dbo.TransactionConsecutive
 IF OBJECT_ID('dbo.TransactionConsecutive', 'U') IS NOT NULL
 BEGIN
@@ -5527,7 +5591,7 @@ GO
 
 CREATE PROCEDURE dbo.spInvoicesCrear
     @p_data NVARCHAR(MAX),
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
     @p_invoice_id INT = NULL OUTPUT,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
 AS
@@ -5561,9 +5625,17 @@ BEGIN
         IF @date IS NULL SET @date = GETDATE();
         IF @dueDate IS NULL SET @dueDate = @date;
 
-        DECLARE @actingUserId INT = @p_acting_user_id;
+        DECLARE @actingUserId INT = COALESCE(@p_acting_user_id, TRY_CAST(JSON_VALUE(@p_data, '$.userId') AS INT));
         IF @actingUserId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @actingUserId)
             SET @actingUserId = NULL;
+
+        IF @actingUserId IS NULL
+        BEGIN
+            SET @p_invoice_id = 0;
+            SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario que ejecuta la creación de la factura. Por favor inicie sesión nuevamente.';
+            SELECT @p_invoice_id AS p_invoice_id, @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
 
         IF @clientId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[Client] WHERE id = @clientId)
             SET @clientId = NULL;
@@ -5812,7 +5884,7 @@ GO
 CREATE PROCEDURE dbo.spInvoicesActualizar
     @p_id INT,
     @p_data NVARCHAR(MAX),
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
 AS
 BEGIN
@@ -5848,9 +5920,16 @@ BEGIN
         IF @date IS NULL SET @date = GETDATE();
         IF @dueDate IS NULL SET @dueDate = @date;
 
-        DECLARE @actingUserId INT = @p_acting_user_id;
+        DECLARE @actingUserId INT = COALESCE(@p_acting_user_id, TRY_CAST(JSON_VALUE(@p_data, '$.userId') AS INT));
         IF @actingUserId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @actingUserId)
             SET @actingUserId = NULL;
+
+        IF @actingUserId IS NULL
+        BEGIN
+            SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario que ejecuta la actualización de la factura. Por favor inicie sesión nuevamente.';
+            SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
 
         IF @clientId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[Client] WHERE id = @clientId)
             SET @clientId = NULL;
@@ -6102,7 +6181,7 @@ GO
 
 CREATE PROCEDURE dbo.spInvoicesEliminar
     @p_id INT,
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
 AS
 BEGIN
@@ -6269,7 +6348,7 @@ GO
 
 CREATE PROCEDURE dbo.spPreCotizacionCrear
     @p_data NVARCHAR(MAX),
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
     @p_pre_quotation_id INT = NULL OUTPUT,
     @p_consecutivo INT = NULL OUTPUT,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
@@ -6296,9 +6375,18 @@ BEGIN
         DECLARE @endDate DATETIME2 = TRY_CAST(JSON_VALUE(@p_data, '$.endDate') AS DATETIME2);
         DECLARE @customFields NVARCHAR(MAX) = JSON_QUERY(@p_data, '$.customFields');
 
-        DECLARE @actingUserId INT = @p_acting_user_id;
+        DECLARE @actingUserId INT = COALESCE(@p_acting_user_id, TRY_CAST(JSON_VALUE(@p_data, '$.userId') AS INT));
         IF @actingUserId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @actingUserId)
             SET @actingUserId = NULL;
+
+        IF @actingUserId IS NULL
+        BEGIN
+            SET @p_pre_quotation_id = 0;
+            SET @p_consecutivo = 0;
+            SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario que crea la pre-cotización. Por favor inicie sesión nuevamente.';
+            SELECT 0 AS p_pre_quotation_id, 0 AS p_consecutivo, @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
 
         IF @clientId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[Client] WHERE id = @clientId)
             SET @clientId = NULL;
@@ -6354,7 +6442,7 @@ GO
 CREATE PROCEDURE dbo.spPreCotizacionConvertir
     @p_pre_quotation_id INT,
     @p_quotation_id INT = NULL,
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
     @p_notice_response NVARCHAR(MAX) = NULL,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
 AS
@@ -6372,6 +6460,13 @@ BEGIN
         DECLARE @actingUserId INT = @p_acting_user_id;
         IF @actingUserId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @actingUserId)
             SET @actingUserId = NULL;
+
+        IF @actingUserId IS NULL
+        BEGIN
+            SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario que ejecuta la operación en la pre-cotización. Por favor inicie sesión nuevamente.';
+            SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
 
         BEGIN TRANSACTION;
 
@@ -6889,7 +6984,7 @@ GO
 
 CREATE PROCEDURE dbo.spCotizacionCrear
     @p_data NVARCHAR(MAX),
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
     @p_quotation_id INT = NULL OUTPUT,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
 AS
@@ -6951,9 +7046,17 @@ BEGIN
             ORDER BY [id] ASC;
         END;
 
-        IF @actingUserId IS NULL AND @p_acting_user_id IS NOT NULL
+        IF @actingUserId IS NULL AND @p_acting_user_id IS NOT NULL AND @p_acting_user_id > 0
         BEGIN
             SELECT TOP 1 @actingUserId = [id] FROM dbo.[User] WHERE id = @p_acting_user_id;
+        END;
+
+        IF @actingUserId IS NULL
+        BEGIN
+            SET @p_quotation_id = 0;
+            SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario que ejecuta la operación. Por favor inicie sesión nuevamente.';
+            SELECT @p_quotation_id AS p_quotation_id, @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
         END;
 
         IF @clientId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[Client] WHERE id = @clientId)
@@ -7020,25 +7123,6 @@ BEGIN
                 END;
                 SET @sellerId = NULL;
             END;
-        END;
-
-        -- Si no vino usuario explícito en @p_data (o cayó en el fallback 1) y el Tiqueteador seleccionado corresponde a un Usuario del sistema, asignar ese Usuario creador
-        IF (@actingUserId IS NULL OR (@actingUserId = 1 AND NULLIF(LTRIM(RTRIM(JSON_VALUE(@p_data, '$.userId'))), '') IS NULL AND NULLIF(LTRIM(RTRIM(JSON_VALUE(@p_data, '$.userEmail'))), '') IS NULL))
-           AND @ticketPrinterId IS NOT NULL
-        BEGIN
-            DECLARE @tpUserId INT = NULL;
-            SELECT TOP 1 @tpUserId = u.[id]
-            FROM dbo.[TicketPrinter] tp
-            JOIN dbo.[User] u ON (
-                u.[ticketPrinterId] = tp.[id]
-                OR (NULLIF(LTRIM(RTRIM(tp.[email])), '') IS NOT NULL AND LOWER(LTRIM(RTRIM(u.[email]))) = LOWER(LTRIM(RTRIM(tp.[email]))))
-                OR (NULLIF(LTRIM(RTRIM(tp.[name])), '') IS NOT NULL AND UPPER(LTRIM(RTRIM(u.[name]))) = UPPER(LTRIM(RTRIM(tp.[name]))))
-            )
-            WHERE tp.[id] = @ticketPrinterId
-            ORDER BY u.[id] ASC;
-
-            IF @tpUserId IS NOT NULL
-                SET @actingUserId = @tpUserId;
         END;
 
         DECLARE @internalNum NVARCHAR(100) = NULL;
@@ -7382,7 +7466,7 @@ GO
 CREATE PROCEDURE dbo.spCotizacionActualizar
     @p_id INT,
     @p_data NVARCHAR(MAX),
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
 AS
 BEGIN
@@ -7435,9 +7519,24 @@ BEGIN
         DECLARE @manualDescription NVARCHAR(MAX) = JSON_VALUE(@p_data, '$.manualDescription');
         DECLARE @observations NVARCHAR(MAX) = JSON_VALUE(@p_data, '$.observations');
 
-        DECLARE @actingUserId INT = @p_acting_user_id;
+        DECLARE @actingUserId INT = COALESCE(@p_acting_user_id, TRY_CAST(JSON_VALUE(@p_data, '$.userId') AS INT));
         IF @actingUserId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @actingUserId)
             SET @actingUserId = NULL;
+
+        IF @actingUserId IS NULL AND NULLIF(LTRIM(RTRIM(JSON_VALUE(@p_data, '$.userEmail'))), '') IS NOT NULL
+        BEGIN
+            SELECT TOP 1 @actingUserId = [id]
+            FROM dbo.[User]
+            WHERE LOWER(LTRIM(RTRIM([email]))) = LOWER(LTRIM(RTRIM(JSON_VALUE(@p_data, '$.userEmail'))))
+            ORDER BY [id] ASC;
+        END;
+
+        IF @actingUserId IS NULL
+        BEGIN
+            SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario que ejecuta la operación. Por favor inicie sesión nuevamente.';
+            SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
 
         IF @clientId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[Client] WHERE id = @clientId)
             SET @clientId = NULL;
@@ -7869,7 +7968,7 @@ GO
 
 CREATE PROCEDURE dbo.spCotizacionDuplicar
     @p_quotation_id INT,
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
     @p_new_quotation_id INT = NULL OUTPUT,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
 AS
@@ -7888,6 +7987,14 @@ BEGIN
         DECLARE @userId INT = @p_acting_user_id;
         IF @userId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @userId)
             SET @userId = NULL;
+
+        IF @userId IS NULL
+        BEGIN
+            SET @p_new_quotation_id = 0;
+            SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario que ejecuta la duplicación. Por favor inicie sesión nuevamente.';
+            SELECT 0 AS p_new_quotation_id, @p_mensaje_resultado AS p_mensaje_resultado, NULL AS internalNumber;
+            RETURN;
+        END;
 
         DECLARE @branchId INT, @implantId INT, @origClientId INT, @origSellerId INT;
         SELECT @branchId = branchId, @implantId = implantId, @origClientId = clientId, @origSellerId = sellerId
@@ -7924,7 +8031,7 @@ BEGIN
             ISNULL(@internalNumber, N'TEMP'), GETDATE(), clientId, currency, exchangeRate,
             branchId, implantId, @dupSellerId, ticketPrinterId,
             baseCommissionable, commissionPercentage, chargesAndTaxes,
-            totalAmount, ISNULL(@userId, userId), N'NUEVO', CONCAT(N'Copia de cotización #', CAST(@p_quotation_id AS NVARCHAR(20))), GETDATE(),
+            totalAmount, @userId, N'NUEVO', CONCAT(N'Copia de cotización #', CAST(@p_quotation_id AS NVARCHAR(20))), GETDATE(),
             costoTotal, valorBase, utilidad, comisionTotalPercentage,
             comisionFreelancePercentage, comisionFreelanceValue,
             comisionPropiaPercentage, comisionPropiaValue, comisionUtilidadPercentage,
@@ -8045,42 +8152,109 @@ GO
 
 CREATE PROCEDURE dbo.spCotizacionEliminar
     @p_id INT,
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
+    @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @p_acting_user_id IS NULL OR @p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @p_acting_user_id)
+    BEGIN
+        SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario que ejecuta la eliminación. Por favor inicie sesión nuevamente.';
+        SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+        RETURN;
+    END;
+
+    -- REGLA 1 KOREX: CONSERVACIÓN PERMANENTE DE COTIZACIONES
+    -- Una cotización generada y guardada nunca podrá eliminarse físicamente de la base de datos.
+    SET @p_mensaje_resultado = N'ERROR: Operación no permitida. Las cotizaciones generadas y guardadas en Korex nunca pueden eliminarse físicamente de la base de datos. Utilice la función de Anulación.';
+    SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+    RETURN;
+END;
+GO
+
+-- 2.40.1. spCotizacionAnular
+IF OBJECT_ID('dbo.spCotizacionAnular', 'P') IS NOT NULL
+    DROP PROCEDURE dbo.spCotizacionAnular;
+GO
+
+CREATE PROCEDURE dbo.spCotizacionAnular
+    @p_quotation_id INT,
+    @p_motivo NVARCHAR(MAX),
+    @p_acting_user_id INT = NULL,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     BEGIN TRY
-        IF NOT EXISTS (SELECT 1 FROM dbo.[Quotation] WHERE id = @p_id)
+        IF @p_acting_user_id IS NULL OR @p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @p_acting_user_id)
         BEGIN
-            SET @p_mensaje_resultado = CONCAT(N'ERROR: Cotización no encontrada con ID ', @p_id);
+            SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario que ejecuta la anulación. Por favor inicie sesión nuevamente.';
             SELECT @p_mensaje_resultado AS p_mensaje_resultado;
             RETURN;
         END;
 
-        DECLARE @internalNumber NVARCHAR(100) = (SELECT internalNumber FROM dbo.[Quotation] WHERE id = @p_id);
+        IF @p_motivo IS NULL OR LTRIM(RTRIM(@p_motivo)) = ''
+        BEGIN
+            SET @p_mensaje_resultado = N'ERROR: Debe proporcionar obligatoriamente un motivo de anulación.';
+            SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
+
+        IF LEN(LTRIM(RTRIM(@p_motivo))) < 5
+        BEGIN
+            SET @p_mensaje_resultado = N'ERROR: El motivo de anulación debe contener al menos 5 caracteres descriptivos.';
+            SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.[Quotation] WHERE id = @p_quotation_id)
+        BEGIN
+            SET @p_mensaje_resultado = CONCAT(N'ERROR: Cotización no encontrada con ID ', @p_quotation_id);
+            SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
+
+        DECLARE @currentState NVARCHAR(50), @internalNumber NVARCHAR(100), @zeusInvoice NVARCHAR(100);
+        SELECT @currentState = [state], @internalNumber = internalNumber, @zeusInvoice = zeusInvoiceNumber
+        FROM dbo.[Quotation]
+        WHERE id = @p_quotation_id;
+
+        IF UPPER(LTRIM(RTRIM(ISNULL(@currentState, '')))) = 'ANULADA'
+        BEGIN
+            SET @p_mensaje_resultado = CONCAT(N'ERROR: La cotización ', @internalNumber, N' ya se encuentra en estado Anulada.');
+            SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
+
+        IF @zeusInvoice IS NOT NULL AND LTRIM(RTRIM(@zeusInvoice)) <> ''
+        BEGIN
+            SET @p_mensaje_resultado = CONCAT(N'ERROR: No se puede anular la cotización ', @internalNumber, N' porque tiene factura emitida en Zeus ERP (', @zeusInvoice, N'). Debe tramitar la anulación de la factura primero.');
+            SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
+
+        IF UPPER(LTRIM(RTRIM(ISNULL(@currentState, '')))) IN ('FACTURADO', 'FACTURADA')
+        BEGIN
+            SET @p_mensaje_resultado = CONCAT(N'ERROR: No se puede anular la cotización ', @internalNumber, N' porque se encuentra en estado Facturado. Debe tramitar primero la anulación de la factura correspondiente.');
+            SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
 
         BEGIN TRANSACTION;
 
-        DELETE FROM dbo.[QuotationProductTax] WHERE quotationProductId IN (SELECT id FROM dbo.[QuotationProduct] WHERE quotationId = @p_id);
-        DELETE FROM dbo.[QuotationProductPassenger] WHERE quotationProductId IN (SELECT id FROM dbo.[QuotationProduct] WHERE quotationId = @p_id);
-        DELETE FROM dbo.[QuotationProductVariable] WHERE quotationProductId IN (SELECT id FROM dbo.[QuotationProduct] WHERE quotationId = @p_id);
-        DELETE FROM dbo.[QuotationProductPayment] WHERE quotationProductId IN (SELECT id FROM dbo.[QuotationProduct] WHERE quotationId = @p_id);
-        DELETE FROM dbo.[QuotationProduct] WHERE quotationId = @p_id;
-        DELETE FROM dbo.[QuotationCombo] WHERE quotationId = @p_id;
-        IF OBJECT_ID('dbo.QuotationManualService', 'U') IS NOT NULL DELETE FROM dbo.[QuotationManualService] WHERE quotationId = @p_id;
-        DELETE FROM dbo.[QuotationStateHistory] WHERE quotationId = @p_id;
-        DELETE FROM dbo.[Quotation] WHERE id = @p_id;
+        UPDATE dbo.[Quotation]
+        SET [state] = N'Anulada',
+            [stateDescription] = LTRIM(RTRIM(@p_motivo)),
+            [stateUpdatedAt] = GETDATE()
+        WHERE id = @p_quotation_id;
 
-        IF NOT EXISTS (SELECT 1 FROM dbo.[Quotation])
-        BEGIN
-            DBCC CHECKIDENT ('dbo.[Quotation]', RESEED, 0);
-        END;
+        INSERT INTO dbo.[QuotationStateHistory] (quotationId, [state], previousState, reason, [description], createdAt, userId)
+        VALUES (@p_quotation_id, N'Anulada', ISNULL(@currentState, N'Nuevo'), LTRIM(RTRIM(@p_motivo)), CONCAT(N'ANULACIÓN: ', LTRIM(RTRIM(@p_motivo))), GETDATE(), @p_acting_user_id);
 
         COMMIT TRANSACTION;
 
-        SET @p_mensaje_resultado = CONCAT(N'SUCCESS: Cotización ', ISNULL(@internalNumber, CAST(@p_id AS NVARCHAR(20))), N' eliminada con éxito.');
+        SET @p_mensaje_resultado = CONCAT(N'SUCCESS: Cotización ', @internalNumber, N' anulada correctamente.');
         SELECT @p_mensaje_resultado AS p_mensaje_resultado;
     END TRY
     BEGIN CATCH
@@ -8100,12 +8274,19 @@ CREATE PROCEDURE dbo.spCotizacionActualizarEstadoManual
     @p_id INT,
     @p_state NVARCHAR(50),
     @p_description NVARCHAR(MAX) = NULL,
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
 AS
 BEGIN
     SET NOCOUNT ON;
     BEGIN TRY
+        IF @p_acting_user_id IS NULL OR @p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @p_acting_user_id)
+        BEGIN
+            SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario que ejecuta el cambio de estado. Por favor inicie sesión nuevamente.';
+            SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
+
         IF NOT EXISTS (SELECT 1 FROM dbo.[Quotation] WHERE id = @p_id)
         BEGIN
             SET @p_mensaje_resultado = CONCAT(N'ERROR: Cotización ', @p_id, N' no existe.');
@@ -8113,14 +8294,16 @@ BEGIN
             RETURN;
         END;
 
+        DECLARE @currentState NVARCHAR(50) = (SELECT [state] FROM dbo.[Quotation] WHERE id = @p_id);
+
         UPDATE dbo.[Quotation]
         SET [state] = @p_state,
             [stateDescription] = ISNULL(@p_description, [stateDescription]),
             [stateUpdatedAt] = GETDATE()
         WHERE id = @p_id;
 
-        INSERT INTO dbo.[QuotationStateHistory] (quotationId, [state], [description], createdAt, userId)
-        VALUES (@p_id, @p_state, ISNULL(@p_description, CONCAT(N'Cambio de estado a ', @p_state)), GETDATE(), @p_acting_user_id);
+        INSERT INTO dbo.[QuotationStateHistory] (quotationId, [state], previousState, reason, [description], createdAt, userId)
+        VALUES (@p_id, @p_state, ISNULL(@currentState, N'Nuevo'), @p_description, ISNULL(@p_description, CONCAT(N'Cambio de estado a ', @p_state)), GETDATE(), @p_acting_user_id);
 
         SET @p_mensaje_resultado = CONCAT(N'SUCCESS: Estado de cotización #', @p_id, N' actualizado a ', @p_state);
         SELECT @p_mensaje_resultado AS p_mensaje_resultado;
@@ -8194,6 +8377,134 @@ END;
 GO
 
 -- ============================================================================
+
+-- ============================================================================
+-- SPs DE GESTIÓN DE BORRADORES Y RECUPERACIÓN DE SESIÓN (SQL SERVER)
+-- ============================================================================
+
+-- 2.43. spBorradorGuardar
+IF OBJECT_ID('dbo.spBorradorGuardar', 'P') IS NOT NULL
+    DROP PROCEDURE dbo.spBorradorGuardar;
+GO
+
+CREATE PROCEDURE dbo.spBorradorGuardar
+    @p_user_id INT,
+    @p_module NVARCHAR(50),
+    @p_context_key NVARCHAR(100),
+    @p_payload NVARCHAR(MAX),
+    @p_base_updated_at DATETIME = NULL,
+    @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    BEGIN TRY
+        IF @p_user_id IS NULL OR @p_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @p_user_id)
+        BEGIN
+            SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario para guardar el borrador.';
+            SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
+
+        DECLARE @cleanModule NVARCHAR(50) = LOWER(LTRIM(RTRIM(ISNULL(@p_module, ''))));
+        DECLARE @cleanKey NVARCHAR(100) = LTRIM(RTRIM(ISNULL(@p_context_key, 'new')));
+
+        IF @cleanModule = ''
+        BEGIN
+            SET @p_mensaje_resultado = N'ERROR: El módulo es obligatorio para guardar el borrador.';
+            SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
+
+        IF @p_payload IS NULL
+        BEGIN
+            SET @p_mensaje_resultado = N'ERROR: El contenido del borrador es inválido o nulo.';
+            SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
+
+        IF EXISTS (SELECT 1 FROM dbo.[DraftWork] WHERE userId = @p_user_id AND module = @cleanModule AND contextKey = @cleanKey)
+        BEGIN
+            UPDATE dbo.[DraftWork]
+            SET payload = @p_payload,
+                version = version + 1,
+                baseUpdatedAt = ISNULL(@p_base_updated_at, baseUpdatedAt),
+                updatedAt = GETDATE()
+            WHERE userId = @p_user_id AND module = @cleanModule AND contextKey = @cleanKey;
+        END
+        ELSE
+        BEGIN
+            INSERT INTO dbo.[DraftWork] (userId, module, contextKey, payload, version, baseUpdatedAt, createdAt, updatedAt)
+            VALUES (@p_user_id, @cleanModule, @cleanKey, @p_payload, 1, @p_base_updated_at, GETDATE(), GETDATE());
+        END;
+
+        SET @p_mensaje_resultado = N'SUCCESS: Borrador guardado correctamente.';
+        SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+    END TRY
+    BEGIN CATCH
+        SET @p_mensaje_resultado = CONCAT(N'ERROR: ', ERROR_MESSAGE());
+        SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+    END CATCH;
+END;
+GO
+
+-- 2.44. spBorradorDescartar
+IF OBJECT_ID('dbo.spBorradorDescartar', 'P') IS NOT NULL
+    DROP PROCEDURE dbo.spBorradorDescartar;
+GO
+
+CREATE PROCEDURE dbo.spBorradorDescartar
+    @p_user_id INT,
+    @p_module NVARCHAR(50),
+    @p_context_key NVARCHAR(100),
+    @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    BEGIN TRY
+        IF @p_user_id IS NULL OR @p_user_id <= 0
+        BEGIN
+            SET @p_mensaje_resultado = N'ERROR: Usuario inválido.';
+            SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
+
+        DECLARE @cleanModule NVARCHAR(50) = LOWER(LTRIM(RTRIM(ISNULL(@p_module, ''))));
+        DECLARE @cleanKey NVARCHAR(100) = LTRIM(RTRIM(ISNULL(@p_context_key, 'new')));
+
+        DELETE FROM dbo.[DraftWork]
+        WHERE userId = @p_user_id AND module = @cleanModule AND contextKey = @cleanKey;
+
+        SET @p_mensaje_resultado = N'SUCCESS: Borrador descartado correctamente.';
+        SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+    END TRY
+    BEGIN CATCH
+        SET @p_mensaje_resultado = CONCAT(N'ERROR: ', ERROR_MESSAGE());
+        SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+    END CATCH;
+END;
+GO
+
+-- 2.45. spBorradorObtener
+IF OBJECT_ID('dbo.spBorradorObtener', 'P') IS NOT NULL
+    DROP PROCEDURE dbo.spBorradorObtener;
+GO
+
+CREATE PROCEDURE dbo.spBorradorObtener
+    @p_user_id INT,
+    @p_module NVARCHAR(50),
+    @p_context_key NVARCHAR(100)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @cleanModule NVARCHAR(50) = LOWER(LTRIM(RTRIM(ISNULL(@p_module, ''))));
+    DECLARE @cleanKey NVARCHAR(100) = LTRIM(RTRIM(ISNULL(@p_context_key, 'new')));
+
+    SELECT id, userId, module, contextKey, payload, version, baseUpdatedAt, createdAt, updatedAt
+    FROM dbo.[DraftWork]
+    WHERE userId = @p_user_id AND module = @cleanModule AND contextKey = @cleanKey;
+END;
+GO
+
 -- SECCIÓN 3: PROCEDIMIENTOS ALMACENADOS DE INTEGRACIÓN ERP (ZEUS / STANDALONE)
 -- ============================================================================
 

@@ -2,19 +2,19 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { isSQLServerMode } from '@/lib/sqlserver'
 import { generateTraceCode, recordTraceEvent } from '@/lib/traceability'
+import { requireActingUserId, MissingActingUserError } from '@/lib/acting-user'
 
 export const dynamic = 'force-dynamic'
 
 export async function POST(req: NextRequest) {
     const startTime = Date.now()
     const traceCode = generateTraceCode()
-    let actingUserId = 1
+    let actingUserId: number | null = null
 
     try {
         const body = await req.json()
         console.log("POST INVOICE BODY:", JSON.stringify(body, null, 2));
-        const userIdHeader = req.headers.get('X-User-Id')
-        actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
+        actingUserId = await requireActingUserId(req, body)
 
         await recordTraceEvent({
             code: traceCode,
@@ -173,6 +173,9 @@ export async function POST(req: NextRequest) {
         }
         return NextResponse.json({ message: finalMessage, invoice, autoExportResult })
     } catch (error: any) {
+        if (error instanceof MissingActingUserError) {
+            return NextResponse.json({ message: error.message }, { status: error.statusCode })
+        }
         console.error('Error saving invoice (POST):', error)
         await recordTraceEvent({
             code: traceCode,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { isSQLServerMode } from '@/lib/sqlserver'
+import { requireActingUserId, MissingActingUserError } from '@/lib/acting-user'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,8 +16,9 @@ export async function POST(
             return NextResponse.json({ message: 'ID de cotización inválido' }, { status: 400 })
         }
 
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
+        let body: any = null
+        try { body = await req.json() } catch (e) {}
+        const actingUserId = await requireActingUserId(req, body)
 
         let newQuotationId: number | null = null;
         let message: string = '';
@@ -72,6 +74,9 @@ export async function POST(
             internalNumber
         })
     } catch (error: any) {
+        if (error instanceof MissingActingUserError) {
+            return NextResponse.json({ message: error.message }, { status: error.statusCode })
+        }
         console.error('Error duplicando cotización (POST):', error)
         return NextResponse.json({
             message: 'Error al duplicar la cotización: ' + (error.message || 'Error desconocido')

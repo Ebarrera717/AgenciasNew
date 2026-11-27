@@ -13,10 +13,8 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ message: 'No se subió ningún archivo' }, { status: 400 })
         }
 
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        const buffer = await file.arrayBuffer()
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);const buffer = await file.arrayBuffer()
         const workbook = XLSX.read(buffer, { type: 'buffer' })
         const sheetName = workbook.SheetNames[0]
         const sheet = workbook.Sheets[sheetName]

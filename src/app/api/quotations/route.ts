@@ -1,20 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { isSQLServerMode } from '@/lib/sqlserver'
-import { Pool } from 'pg'
+import { requireActingUserId, MissingActingUserError } from '@/lib/acting-user'
 
 export const dynamic = 'force-dynamic'
 
 export async function POST(req: NextRequest) {
     try {
         const body = await req.json()
-        const rawUserId = req.headers.get('X-User-Id') || req.cookies.get('korex_user_id')?.value || body?.userId
-        const parsedUserId = rawUserId ? parseInt(String(rawUserId), 10) : NaN
-        const actingUserId = !isNaN(parsedUserId) && parsedUserId > 0 ? parsedUserId : null
+        const actingUserId = await requireActingUserId(req, body)
         const cookieEmail = req.cookies.get('korex_user_email')?.value
         if (!body.userEmail && cookieEmail) {
             body.userEmail = cookieEmail
         }
+        body.userId = actingUserId
 
         let dbQuotationId: number | null = null;
         let message: string = '';
@@ -75,6 +74,9 @@ export async function POST(req: NextRequest) {
         const finalMessage = message && message !== '' ? message : 'SUCCESS: Cotización creada correctamente con ID ' + dbQuotationId;
         return NextResponse.json({ message: finalMessage, quotation })
     } catch (error: any) {
+        if (error instanceof MissingActingUserError) {
+            return NextResponse.json({ message: error.message }, { status: error.statusCode })
+        }
         console.error('Error saving quotation (POST):', error)
         return NextResponse.json({ message: 'Error al guardar la cotización: ' + (error.message || 'Error desconocido') }, { status: 500 })
     }

@@ -7,7 +7,22 @@ import { generateTraceCode, recordTraceEvent } from '@/lib/traceability';
 export async function POST(req: NextRequest) {
     const traceCode = generateTraceCode();
     try {
-        const { quotationId, consecutive, userId } = await req.json();
+        const body = await req.json();
+        const { quotationId, consecutive } = body;
+        const { requireActingUserId, MissingActingUserError } = await import('@/lib/acting-user');
+        let userId: number;
+        try {
+            userId = await requireActingUserId(req, body);
+        } catch (err: any) {
+            if (err instanceof MissingActingUserError) {
+                return NextResponse.json({
+                    success: false,
+                    message: err.message,
+                    traceCode
+                }, { status: err.statusCode });
+            }
+            throw err;
+        }
 
         if (!quotationId && !consecutive) {
             return NextResponse.json({

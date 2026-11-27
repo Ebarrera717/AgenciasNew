@@ -36,13 +36,15 @@ BEGIN
         RETURN;
     END IF;
 
-    -- Obtener userId válido garantizado para evitar NOT NULL / FK violations
-    SELECT COALESCE(
-        (SELECT id FROM public."User" WHERE id = p_acting_user_id LIMIT 1),
-        (SELECT "userId" FROM public."PreQuotation" WHERE id = p_pre_quotation_id),
-        (SELECT id FROM public."User" ORDER BY id ASC LIMIT 1),
-        1
-    ) INTO v_acting_user_id;
+    -- Validar estrictamente que p_acting_user_id exista en la tabla User (PROHIBIDO asignar usuario por defecto)
+    IF p_acting_user_id IS NOT NULL AND p_acting_user_id > 0 THEN
+        SELECT id INTO v_acting_user_id FROM public."User" WHERE id = p_acting_user_id LIMIT 1;
+    END IF;
+
+    IF v_acting_user_id IS NULL THEN
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la operación en la pre-cotización. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
 
     v_is_convert := (p_quotation_id IS NOT NULL AND p_quotation_id > 0);
 

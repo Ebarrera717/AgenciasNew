@@ -35,6 +35,7 @@ model User {
   preQuotationHistories                           PreQuotationStateHistory[]
   quotations                                      Quotation[]
   stateHistories                                  QuotationStateHistory[]
+  draftWorks                                      DraftWork[]
   logs                                            SystemLog[]
   branch                                          Branch?                    @relation(fields: [branchId], references: [id])
   implant                                         Implant?                   @relation(fields: [implantId], references: [id])
@@ -1032,17 +1033,36 @@ model QuotationState {
 }
 
 model QuotationStateHistory {
-  id          Int       @id @default(autoincrement())
-  quotationId Int
-  state       String    @db.VarChar(25)
-  description String?
-  createdAt   DateTime  @default(now()) @db.Timestamp(6)
-  userId      Int?
-  metadata    Json?
-  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
-  user        User?     @relation(fields: [userId], references: [id])
+  id            Int       @id @default(autoincrement())
+  quotationId   Int
+  state         String    @db.VarChar(25)
+  previousState String?   @db.VarChar(25)
+  reason        String?
+  description   String?
+  createdAt     DateTime  @default(now()) @db.Timestamp(6)
+  userId        Int?
+  metadata      Json?
+  quotation     Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  user          User?     @relation(fields: [userId], references: [id])
 
   @@index([quotationId])
+}
+
+model DraftWork {
+  id            Int       @id @default(autoincrement())
+  userId        Int
+  module        String    @db.VarChar(50)
+  contextKey    String    @db.VarChar(100)
+  payload       Json
+  version       Int       @default(1)
+  baseUpdatedAt DateTime? @db.Timestamp(6)
+  createdAt     DateTime  @default(now()) @db.Timestamp(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @db.Timestamp(6)
+
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, module, contextKey])
+  @@index([userId])
 }
 
 model FormatCellCustomization {

@@ -11,6 +11,8 @@ import {
     Download,
     Edit,
     Trash2,
+    Ban,
+    AlertTriangle,
     Printer,
     Receipt,
     Copy,
@@ -76,6 +78,9 @@ export default function QuotationsListPage() {
 
     // Modal de Cambio de Estado
     const [selectedQuotationForState, setSelectedQuotationForState] = useState<any | null>(null)
+    const [selectedQuotationForAnular, setSelectedQuotationForAnular] = useState<any | null>(null)
+    const [anularMotivo, setAnularMotivo] = useState('')
+    const [anulando, setAnulando] = useState(false)
     const [newState, setNewState] = useState('')
     const [stateDescription, setStateDescription] = useState('')
     const [savingState, setSavingState] = useState(false)
@@ -238,16 +243,22 @@ export default function QuotationsListPage() {
         if (!selectedQuotationForState || !newState) return
         setSavingState(true)
         try {
-            const loggedUser = JSON.parse(localStorage.getItem('user') || '{"id": 1}');
+            const loggedUser = JSON.parse(localStorage.getItem('user') || '{}');
+            if (!loggedUser?.id || Number(loggedUser.id) <= 0) {
+                alert('ERROR: No se pudo identificar el usuario en sesión. Por favor inicie sesión nuevamente.');
+                router.push('/login');
+                return;
+            }
             const res = await fetch(`/api/quotations/${selectedQuotationForState.id}/state`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-User-Id': loggedUser.id?.toString() || ''
+                    'X-User-Id': String(loggedUser.id)
                 },
                 body: JSON.stringify({
                     state: newState,
-                    description: stateDescription
+                    description: stateDescription,
+                    userId: Number(loggedUser.id)
                 })
             })
             const result = await res.json()
@@ -270,12 +281,20 @@ export default function QuotationsListPage() {
         setExportingXmlId(q.id)
         try {
             const user = JSON.parse(localStorage.getItem('user') || '{}');
+            if (!user?.id || Number(user.id) <= 0) {
+                alert('ERROR: No se pudo identificar el usuario en sesión. Por favor inicie sesión nuevamente.');
+                router.push('/login');
+                return;
+            }
             const res = await fetch('/api/quotations/export', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-User-Id': String(user.id)
+                },
                 body: JSON.stringify({
                     ids: [q.id],
-                    userId: user.id || 1,
+                    userId: Number(user.id),
                     exportType: 'QUOTATION'
                 })
             });
@@ -421,12 +440,20 @@ export default function QuotationsListPage() {
 
         try {
             const user = JSON.parse(localStorage.getItem('user') || '{}');
+            if (!user?.id || Number(user.id) <= 0) {
+                alert('ERROR: No se pudo identificar el usuario en sesión. Por favor inicie sesión nuevamente.');
+                router.push('/login');
+                return;
+            }
             const res = await fetch('/api/quotations/export', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-User-Id': String(user.id)
+                },
                 body: JSON.stringify({
                     ids: selectedIds,
-                    userId: user.id || 1,
+                    userId: Number(user.id),
                     exportType: 'QUOTATION'
                 })
             });
@@ -519,26 +546,52 @@ export default function QuotationsListPage() {
         }
     }
 
-    const handleDelete = async (id: number) => {
-        if (!confirm('¿Estás seguro de que deseas eliminar esta cotización? Esta acción no se puede deshacer.')) return;
-        try {
-            const res = await fetch(`/api/quotations/${id}`, {
-                method: 'DELETE',
-                headers: {
-                    'X-User-Id': JSON.parse(localStorage.getItem('user') || '{}').id?.toString() || ''
-                }
-            });
-            if (res.ok) {
-                setQuotations(quotations.filter(q => q.id !== id));
-            } else {
-                const error = await res.json();
-                alert(`Error: ${error.message}`);
-            }
-        } catch (error) {
-            console.error('Error deleting quotation:', error);
-            alert('Ocurrió un error al eliminar la cotización.');
+    const handleConfirmAnular = async () => {
+        if (!selectedQuotationForAnular) return;
+        const motivoTrim = anularMotivo.trim();
+        if (!motivoTrim) {
+            alert('Debe suministrar obligatoriamente un motivo de anulación.');
+            return;
         }
-    }
+        if (motivoTrim.length < 5) {
+            alert('El motivo de anulación debe contener al menos 5 caracteres.');
+            return;
+        }
+
+        try {
+            setAnulando(true);
+            const user = JSON.parse(localStorage.getItem('user') || '{}');
+            if (!user?.id || Number(user.id) <= 0) {
+                alert('ERROR: No se pudo identificar el usuario en sesión. Por favor inicie sesión nuevamente.');
+                router.push('/login');
+                return;
+            }
+
+            const res = await fetch(`/api/quotations/${selectedQuotationForAnular.id}/anular`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-User-Id': String(user.id)
+                },
+                body: JSON.stringify({ motivo: motivoTrim })
+            });
+
+            const data = await res.json();
+            if (res.ok && data.success) {
+                alert(`✅ ${data.message || 'Cotización anulada con éxito'}`);
+                setSelectedQuotationForAnular(null);
+                setAnularMotivo('');
+                fetchQuotations();
+            } else {
+                alert(`❌ Error al anular: ${data.message || data.error || 'No fue posible anular la cotización'}`);
+            }
+        } catch (err: any) {
+            console.error('Error al anular cotización:', err);
+            alert('Ocurrió un error de red al intentar anular la cotización.');
+        } finally {
+            setAnulando(false);
+        }
+    };
 
     const handleDeleteFromZeus = async (q: any) => {
         const consecDisplay = q.internalNumber || q.id;
@@ -549,13 +602,21 @@ export default function QuotationsListPage() {
         setDeletingZeusId(q.id);
         try {
             const user = JSON.parse(localStorage.getItem('user') || '{}');
+            if (!user?.id || Number(user.id) <= 0) {
+                alert('ERROR: No se pudo identificar el usuario en sesión. Por favor inicie sesión nuevamente.');
+                router.push('/login');
+                return;
+            }
             const res = await fetch('/api/quotations/zeus-delete', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-User-Id': String(user.id)
+                },
                 body: JSON.stringify({
                     quotationId: q.id,
                     consecutive: q.internalNumber || String(q.id),
-                    userId: user.id
+                    userId: Number(user.id)
                 })
             });
 
@@ -598,12 +659,18 @@ export default function QuotationsListPage() {
         setDuplicatingId(id);
         try {
             const user = JSON.parse(localStorage.getItem('user') || '{}');
+            if (!user?.id || Number(user.id) <= 0) {
+                alert('ERROR: No se pudo identificar el usuario en sesión. Por favor inicie sesión nuevamente.');
+                router.push('/login');
+                return;
+            }
             const res = await fetch(`/api/quotations/${id}/duplicate`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-User-Id': user.id?.toString() || '1'
-                }
+                    'X-User-Id': String(user.id)
+                },
+                body: JSON.stringify({ userId: Number(user.id) })
             });
             const data = await res.json();
             if (res.ok && data.newQuotationId) {
@@ -1251,17 +1318,20 @@ export default function QuotationsListPage() {
 
                                                             <div className="h-px bg-zinc-100 dark:bg-zinc-800/80 my-1" />
 
-                                                            {/* 8. Eliminar */}
+                                                            {/* 8. Anular Cotización (Prohibido eliminar físicamente) */}
                                                             <button
                                                                 onClick={(e) => {
                                                                     e.stopPropagation();
                                                                     setActiveMenuId(null);
-                                                                    handleDelete(q.id);
+                                                                    setSelectedQuotationForAnular(q);
+                                                                    setAnularMotivo('');
                                                                 }}
-                                                                className="w-full px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-all flex items-center gap-2.5 cursor-pointer"
+                                                                disabled={String(q.state || '').toUpperCase() === 'ANULADA'}
+                                                                className="w-full px-3 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-xl transition-all flex items-center gap-2.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                                                title={String(q.state || '').toUpperCase() === 'ANULADA' ? 'Esta cotización ya se encuentra anulada' : 'Anular formalmente esta cotización conservando trazabilidad'}
                                                             >
-                                                                <Trash2 className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
-                                                                <span>Eliminar Cotización</span>
+                                                                <Ban className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                                                                <span>Anular Cotización</span>
                                                             </button>
                                                          </motion.div>
                                                              );
@@ -1513,6 +1583,76 @@ export default function QuotationsListPage() {
                                     className="px-4 h-10 bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 rounded-xl text-xs font-bold"
                                 >
                                     Cerrar
+                                </button>
+                            </div>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
+
+            
+            {/* Modal de Anulación Obligatoria de Cotización */}
+            <AnimatePresence>
+                {selectedQuotationForAnular && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.95 }}
+                            className="bg-white dark:bg-zinc-900 rounded-3xl p-6 max-w-md w-full shadow-2xl border border-rose-200 dark:border-rose-950/40 space-y-4"
+                        >
+                            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
+                                <h3 className="text-base font-bold text-rose-700 dark:text-rose-400 flex items-center gap-2">
+                                    <Ban className="w-5 h-5 text-rose-600" />
+                                    Anular Cotización #{selectedQuotationForAnular.internalNumber || selectedQuotationForAnular.id}
+                                </h3>
+                                <button
+                                    onClick={() => setSelectedQuotationForAnular(null)}
+                                    className="p-1 rounded-full text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                                >
+                                    <X className="w-5 h-5" />
+                                </button>
+                            </div>
+
+                            <div className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 rounded-2xl p-3.5 text-xs text-rose-800 dark:text-rose-300 space-y-1.5">
+                                <p className="font-semibold flex items-center gap-1.5">
+                                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                                    Conservación permanente de registros
+                                </p>
+                                <p className="text-[11px] leading-relaxed text-rose-700 dark:text-rose-400">
+                                    Esta cotización <strong>permanecerá permanentemente</strong> en la base de datos y en el historial. Su estado pasará a <strong>Anulada</strong> y quedará registrado su usuario, fecha y el motivo expuesto.
+                                </p>
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <label className="block text-xs font-bold text-zinc-600 dark:text-zinc-300 uppercase tracking-wide">
+                                    Motivo obligatorio de anulación <span className="text-rose-500">*</span>
+                                </label>
+                                <textarea
+                                    value={anularMotivo}
+                                    onChange={(e) => setAnularMotivo(e.target.value)}
+                                    placeholder="Indique con claridad la razón por la cual se anula la cotización..."
+                                    rows={3}
+                                    className="w-full p-3 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl text-xs font-medium text-zinc-800 dark:text-zinc-200 outline-none focus:ring-2 focus:ring-rose-500 resize-none"
+                                />
+                                <span className="text-[10px] text-zinc-400 dark:text-zinc-500">Mínimo 5 caracteres explicativos requeridos.</span>
+                            </div>
+
+                            <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+                                <button
+                                    onClick={() => setSelectedQuotationForAnular(null)}
+                                    disabled={anulando}
+                                    className="px-4 h-10 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-bold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50"
+                                >
+                                    Cancelar
+                                </button>
+                                <button
+                                    onClick={handleConfirmAnular}
+                                    disabled={anulando || anularMotivo.trim().length < 5}
+                                    className="px-5 h-10 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-md shadow-rose-600/20 flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                                >
+                                    {anulando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Ban className="w-4 h-4" />}
+                                    Confirmar Anulación
                                 </button>
                             </div>
                         </motion.div>

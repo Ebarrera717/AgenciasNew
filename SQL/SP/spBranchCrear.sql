@@ -23,7 +23,7 @@ CREATE OR REPLACE PROCEDURE public.spBranchCrear(
     p_invoice_template_config JSONB DEFAULT NULL,
     p_invoice_html_template TEXT DEFAULT NULL,
     p_is_active BOOLEAN DEFAULT true,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_branch_id INT DEFAULT 0,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )

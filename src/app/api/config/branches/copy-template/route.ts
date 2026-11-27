@@ -14,10 +14,8 @@ export const dynamic = 'force-dynamic'
 export async function POST(req: NextRequest) {
     try {
         const { sourceBranchId, targetBranchId } = await req.json()
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        if (!sourceBranchId || !targetBranchId) {
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);if (!sourceBranchId || !targetBranchId) {
             return NextResponse.json({ message: 'sourceBranchId y targetBranchId son requeridos' }, { status: 400 })
         }
         if (sourceBranchId === targetBranchId) {

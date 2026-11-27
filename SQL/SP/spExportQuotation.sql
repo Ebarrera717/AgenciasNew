@@ -40,17 +40,16 @@ BEGIN
         RETURN;
     END IF;
 
-    -- 2. Validación de usuario
+    -- 2. Validación estricta de usuario (PROHIBIDO asignar usuario por defecto)
+    IF User_id IS NULL OR User_id <= 0 THEN
+        mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la exportación. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
     SELECT "name" INTO v_nombre_usuario FROM public."User" WHERE id = User_id;
     IF NOT FOUND THEN
-        SELECT "name", id INTO v_nombre_usuario, User_id FROM public."User" WHERE "isActive" = true ORDER BY id ASC LIMIT 1;
-        IF NOT FOUND THEN
-            SELECT "name", id INTO v_nombre_usuario, User_id FROM public."User" ORDER BY id ASC LIMIT 1;
-            IF NOT FOUND THEN
-                mensaje_resultado := 'ERROR: No existen usuarios registrados en el sistema.';
-                RETURN;
-            END IF;
-        END IF;
+        mensaje_resultado := 'ERROR: El usuario que ejecuta la exportación no existe en el sistema. Por favor inicie sesión nuevamente.';
+        RETURN;
     END IF;
 
     -- 3. Crear Tablas Temporales (ESQUEMA COMPLETO)

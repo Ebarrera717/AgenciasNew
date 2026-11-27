@@ -75,8 +75,8 @@ export async function POST(req: Request) {
             }
         }
 
-        const userId = req.headers.get('X-User-Id') || '1'
-        await prisma.$executeRawUnsafe(
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const userId = String(extractStrictActingUserId(req));await prisma.$executeRawUnsafe(
             `CALL public."spEquivalencesInterfacesCrear"($1, $2, $3, $4, $5, $6, $7)`,
             Number(id_interfaces), Number(id_master), cd_maestro, cd_codigo, cd_codigoInte || '', Number(userId), null
         )
@@ -158,8 +158,8 @@ export async function DELETE(req: Request) {
             }
         }
 
-        const userId = req.headers.get('X-User-Id') || '1'
-        await prisma.$executeRawUnsafe(`CALL public."spEquivalencesInterfacesEliminar"($1, $2, $3)`, Number(id), Number(userId), null)
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const userId = String(extractStrictActingUserId(req));await prisma.$executeRawUnsafe(`CALL public."spEquivalencesInterfacesEliminar"($1, $2, $3)`, Number(id), Number(userId), null)
         return NextResponse.json({ success: true })
     } catch (error: any) {
         return NextResponse.json({ message: error.message }, { status: 500 })

@@ -6,7 +6,7 @@ GO
 CREATE PROCEDURE dbo.spPreCotizacionConvertir
     @p_pre_quotation_id INT,
     @p_quotation_id INT = NULL,
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
     @p_notice_response NVARCHAR(MAX) = NULL,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
 AS
@@ -24,6 +24,13 @@ BEGIN
         DECLARE @actingUserId INT = @p_acting_user_id;
         IF @actingUserId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @actingUserId)
             SET @actingUserId = NULL;
+
+        IF @actingUserId IS NULL
+        BEGIN
+            SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario que ejecuta la operación en la pre-cotización. Por favor inicie sesión nuevamente.';
+            SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
 
         BEGIN TRANSACTION;
 

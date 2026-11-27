@@ -97,8 +97,16 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
 
         const body = await request.json()
         const { state, description } = body
-        const userIdHeader = request.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
+        const { requireActingUserId, MissingActingUserError } = await import('@/lib/acting-user')
+        let actingUserId: number
+        try {
+            actingUserId = await requireActingUserId(request, body)
+        } catch (err: any) {
+            if (err instanceof MissingActingUserError) {
+                return NextResponse.json({ message: err.message }, { status: err.statusCode })
+            }
+            throw err
+        }
 
         let message = '';
         if (isSQLServerMode()) {

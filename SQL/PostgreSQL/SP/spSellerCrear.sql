@@ -16,7 +16,7 @@ CREATE OR REPLACE PROCEDURE public.spSellerCrear(
     p_name TEXT,
     p_email TEXT,
     p_is_active BOOLEAN DEFAULT true,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_seller_id INT DEFAULT 0,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )

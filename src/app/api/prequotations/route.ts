@@ -38,8 +38,16 @@ export async function POST(req: NextRequest) {
     console.log('[PREQUOTATION_POST_DEBUG] Entering POST /api/prequotations. isSQLServerMode():', isSQLServerMode());
     try {
         const body = await req.json();
-        const userIdHeader = req.headers.get('X-User-Id');
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : (body.userId || 1);
+        const { requireActingUserId, MissingActingUserError } = await import('@/lib/acting-user');
+        let actingUserId: number;
+        try {
+            actingUserId = await requireActingUserId(req, body);
+        } catch (err: any) {
+            if (err instanceof MissingActingUserError) {
+                return NextResponse.json({ message: err.message }, { status: err.statusCode });
+            }
+            throw err;
+        }
 
         let preQuotationId: number | null = null;
         let consecutivo: number | null = null;
@@ -83,8 +91,16 @@ export async function PUT(req: NextRequest) {
     try {
         const body = await req.json();
         const { preQuotationId, quotationId, noticeResponse } = body;
-        const userIdHeader = req.headers.get('X-User-Id');
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : (body.userId || 1);
+        const { requireActingUserId, MissingActingUserError } = await import('@/lib/acting-user');
+        let actingUserId: number;
+        try {
+            actingUserId = await requireActingUserId(req, body);
+        } catch (err: any) {
+            if (err instanceof MissingActingUserError) {
+                return NextResponse.json({ message: err.message }, { status: err.statusCode });
+            }
+            throw err;
+        }
 
         if (!preQuotationId) {
             return NextResponse.json({ message: 'ID de pre-cotización requerido' }, { status: 400 });
@@ -110,6 +126,10 @@ export async function PUT(req: NextRequest) {
                 noticeResponse ? String(noticeResponse) : null
             );
             message = results[0]?.p_mensaje_resultado || 'Pre-Cotización actualizada correctamente';
+        }
+
+        if (message.startsWith('ERROR')) {
+            return NextResponse.json({ message }, { status: 400 });
         }
 
         return NextResponse.json({ message });

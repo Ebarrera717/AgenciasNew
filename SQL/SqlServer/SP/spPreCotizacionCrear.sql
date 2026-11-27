@@ -5,7 +5,7 @@ GO
 
 CREATE PROCEDURE dbo.spPreCotizacionCrear
     @p_data NVARCHAR(MAX),
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
     @p_pre_quotation_id INT = NULL OUTPUT,
     @p_consecutivo INT = NULL OUTPUT,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
@@ -32,9 +32,18 @@ BEGIN
         DECLARE @endDate DATETIME2 = TRY_CAST(JSON_VALUE(@p_data, '$.endDate') AS DATETIME2);
         DECLARE @customFields NVARCHAR(MAX) = JSON_QUERY(@p_data, '$.customFields');
 
-        DECLARE @actingUserId INT = @p_acting_user_id;
+        DECLARE @actingUserId INT = COALESCE(@p_acting_user_id, TRY_CAST(JSON_VALUE(@p_data, '$.userId') AS INT));
         IF @actingUserId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @actingUserId)
             SET @actingUserId = NULL;
+
+        IF @actingUserId IS NULL
+        BEGIN
+            SET @p_pre_quotation_id = 0;
+            SET @p_consecutivo = 0;
+            SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario que crea la pre-cotización. Por favor inicie sesión nuevamente.';
+            SELECT 0 AS p_pre_quotation_id, 0 AS p_consecutivo, @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
 
         IF @clientId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[Client] WHERE id = @clientId)
             SET @clientId = NULL;

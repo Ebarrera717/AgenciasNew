@@ -13,7 +13,7 @@ END $$;
 
 CREATE OR REPLACE PROCEDURE public.spImpuestoEliminar(
     p_id INT,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )
 LANGUAGE plpgsql

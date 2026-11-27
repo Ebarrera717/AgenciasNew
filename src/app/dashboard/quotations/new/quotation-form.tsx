@@ -16,6 +16,8 @@ import ManualServicesModal, { ManualServiceItem } from './ManualServicesModal'
 import QuotationHistoryDetailModal from '../QuotationHistoryDetailModal'
 import ZeusServiceTypeField, { ZeusServiceTypeItem, ZeusServiceTypeValidation } from '@/components/ZeusServiceTypeField'
 import { useUnsavedChanges, preventImplicitFormSubmit } from '@/context/UnsavedChangesContext'
+import { useDraftManager } from '@/hooks/useDraftManager'
+import DraftRecoveryBanner from '@/components/DraftRecoveryBanner'
 
 
 interface QuotationFormData {
@@ -154,15 +156,22 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
                 if (stored) userObj = JSON.parse(stored)
             } catch (e) {}
 
+            if (!userObj?.id || Number(userObj.id) <= 0) {
+                alert('ERROR: No se pudo identificar el usuario en sesión. Por favor inicie sesión nuevamente.')
+                router.push('/login')
+                return
+            }
+
             const res = await fetch('/api/prequotations', {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-User-Id': userObj?.id?.toString() || '1'
+                    'X-User-Id': String(userObj.id)
                 },
                 body: JSON.stringify({
                     preQuotationId: Number(preQuotationId),
-                    noticeResponse: noticeResponse.trim()
+                    noticeResponse: noticeResponse.trim(),
+                    userId: Number(userObj.id)
                 })
             })
             const resData = await res.json()
@@ -177,6 +186,8 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
 
     const [data, setData] = useState<any>(null)
     const [originalState, setOriginalState] = useState('Nuevo')
+
+
     const [formData, setFormData] = useState<QuotationFormData>({
         clientId: '',
         branchId: '',
@@ -276,6 +287,23 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
     }, [validateClientSeller, formData.clientId]);
 
     const [saving, setSaving] = useState(false)
+
+    const {
+        hasDraft,
+        draftData,
+        draftUpdatedAt,
+        isSavingDraft,
+        lastSavedTime,
+        restoreDraft,
+        discardDraft,
+        clearDraftOnSaved
+    } = useDraftManager({
+        module: 'quotation',
+        contextKey: quotationId ? String(quotationId) : 'new',
+        formData,
+        baseUpdatedAt: (formData as any)?.updatedAt || null,
+        isSaving: saving
+    })
     const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false)
     const [isGlobalPaymentOpen, setIsGlobalPaymentOpen] = useState(false)
     const [isManualServicesModalOpen, setIsManualServicesModalOpen] = useState(false)
@@ -322,9 +350,17 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
         setDeletingZeus(true);
         try {
             const user = JSON.parse(localStorage.getItem('user') || '{}');
+            if (!user?.id || Number(user.id) <= 0) {
+                alert('ERROR: No se pudo identificar el usuario en sesión. Por favor inicie sesión nuevamente.');
+                router.push('/login');
+                return;
+            }
             const res = await fetch('/api/quotations/zeus-delete', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-User-Id': String(user.id)
+                },
                 body: JSON.stringify({
                     quotationId: parseInt(quotationId),
                     consecutive: formData.internalNumber || quotationId,
@@ -506,9 +542,18 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
             const endpoint = quotationId ? `/api/quotations/${quotationId}` : '/api/quotations';
             const method = quotationId ? 'PUT' : 'POST';
             const loggedUser = JSON.parse(localStorage.getItem('user') || '{}');
+            if (!loggedUser?.id || Number(loggedUser.id) <= 0) {
+                alert('ERROR: No se pudo identificar el usuario en sesión. Por favor inicie sesión nuevamente.');
+                setSaving(false);
+                if (printWindow) {
+                    try { printWindow.close(); } catch (e) {}
+                }
+                router.push('/login');
+                return false;
+            }
             const fullPayload = {
                 ...payload,
-                userId: loggedUser?.id || null,
+                userId: Number(loggedUser.id),
                 userEmail: loggedUser?.email || null
             };
 
@@ -584,6 +629,7 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
             }
 
             clearUnsavedState();
+            await clearDraftOnSaved();
 
             if (downloadPdf && printWindow) {
                 try {
@@ -1006,13 +1052,21 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
                             }]
                         }
                         setStateHistoryList(histList)
+                        const mergeMasterItem = (list: any[] = [], item: any) => {
+                            if (!item || item.id == null) return list;
+                            const existing = list.find((x: any) => String(x.id) === String(item.id));
+                            if (existing) {
+                                return list.map((x: any) => String(x.id) === String(item.id) ? { ...item, ...x, name: x.name || item.name, code: x.code || item.code, branchId: x.branchId ?? item.branchId } : x);
+                            }
+                            return [...list, item];
+                        };
                         setData((prev: any) => ({
                             ...prev,
-                            clients: qData.client ? [...(prev?.clients || []).filter((c: any) => String(c.id) !== String(qData.client.id)), qData.client] : prev?.clients,
-                            sellers: qData.seller ? [...(prev?.sellers || []).filter((s: any) => String(s.id) !== String(qData.seller.id)), qData.seller] : prev?.sellers,
-                            branches: qData.branch ? [...(prev?.branches || []).filter((b: any) => String(b.id) !== String(qData.branch.id)), qData.branch] : prev?.branches,
-                            implants: qData.implant ? [...(prev?.implants || []).filter((i: any) => String(i.id) !== String(qData.implant.id)), qData.implant] : prev?.implants,
-                            ticketPrinters: qData.ticketPrinter ? [...(prev?.ticketPrinters || []).filter((t: any) => String(t.id) !== String(qData.ticketPrinter.id)), qData.ticketPrinter] : prev?.ticketPrinters
+                            clients: mergeMasterItem(prev?.clients, qData.client),
+                            sellers: mergeMasterItem(prev?.sellers, qData.seller),
+                            branches: mergeMasterItem(prev?.branches, qData.branch),
+                            implants: mergeMasterItem(prev?.implants, qData.implant),
+                            ticketPrinters: mergeMasterItem(prev?.ticketPrinters, qData.ticketPrinter)
                         }));
                         setFormData({
                             clientId: qData.clientId?.toString() || '',
@@ -1411,6 +1465,19 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
 
     return (
         <form onSubmit={handleSave} onKeyDown={preventImplicitFormSubmit} className="max-w-6xl mx-auto space-y-8 pb-20">
+            <DraftRecoveryBanner
+                hasDraft={hasDraft}
+                draftUpdatedAt={draftUpdatedAt}
+                isSavingDraft={isSavingDraft}
+                lastSavedTime={lastSavedTime}
+                onRestore={() => {
+                    const restored = restoreDraft();
+                    if (restored) {
+                        setFormData(restored);
+                    }
+                }}
+                onDiscard={discardDraft}
+            />
             
             {/* Banner de Aviso Prominente de Pre-Cotización */}
             {preQuotationId && (
@@ -1670,10 +1737,15 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
                                 <div className="space-y-2">
                                     <label className="text-sm font-semibold text-zinc-500">Implant</label>
                                     <SearchSelect
-                                        options={data.implants.filter((i: any) => i.branchId?.toString() === formData.branchId)}
+                                        options={(data.implants || []).filter((i: any) =>
+                                            !formData.branchId ||
+                                            !i.branchId ||
+                                            i.branchId?.toString() === formData.branchId?.toString() ||
+                                            (formData.implantId && i.id?.toString() === formData.implantId?.toString())
+                                        )}
                                         value={formData.implantId}
                                         onChange={(val) => setFormData({ ...formData, implantId: val })}
-                                        disabled={!formData.branchId}
+                                        disabled={!formData.branchId && (data.implants || []).length === 0}
                                         placeholder="Sel. Implant"
                                         secondaryKey="code"
                                     />

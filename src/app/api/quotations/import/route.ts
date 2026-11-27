@@ -114,8 +114,16 @@ export function buildExcelPassengersString(row: any): string {
 export async function POST(req: NextRequest) {
     const startTime = Date.now();
     const traceCode = generateTraceCode();
-    const userIdHeader = req.headers.get('X-User-Id');
-    const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1;
+    const { requireActingUserId, MissingActingUserError } = await import('@/lib/acting-user');
+    let actingUserId: number;
+    try {
+        actingUserId = await requireActingUserId(req);
+    } catch (err: any) {
+        if (err instanceof MissingActingUserError) {
+            return NextResponse.json({ message: err.message }, { status: err.statusCode });
+        }
+        throw err;
+    }
 
     try {
         const rows = await req.json()
@@ -675,7 +683,7 @@ export async function POST(req: NextRequest) {
         });
         
         // Registrar error catastrófico en auditoría
-        await registerLog(userIdHeader ? parseInt(userIdHeader) : 1, 'QUOTATION', 'IMPORT_CRITICAL_ERROR', error.message, { stack: error.stack });
+        await registerLog(actingUserId, 'QUOTATION', 'IMPORT_CRITICAL_ERROR', error.message, { stack: error.stack });
 
         return NextResponse.json({ 
             message: `Error durante la importación: ${error.message}`, 

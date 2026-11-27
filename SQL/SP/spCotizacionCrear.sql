@@ -81,8 +81,8 @@ DECLARE
     v_sub_pax_last TEXT;
     v_sub_pax_full TEXT;
 BEGIN
-    -- Resolución segura y determinista del usuario creador (Elaborado por)
-    IF NULLIF(p_data->>'userId', '') IS NOT NULL THEN
+    -- Resolución estricta del usuario creador (Elaborado por) — PROHIBIDO asignar usuario por defecto
+    IF NULLIF(p_data->>'userId', '') IS NOT NULL AND NULLIF(p_data->>'userId', '') ~ '^[0-9]+$' THEN
         SELECT id INTO v_acting_user_id FROM public."User" WHERE id = NULLIF(p_data->>'userId', '')::INT LIMIT 1;
     END IF;
 
@@ -90,32 +90,13 @@ BEGIN
         SELECT id INTO v_acting_user_id FROM public."User" WHERE LOWER(TRIM(email)) = LOWER(TRIM(p_data->>'userEmail')) LIMIT 1;
     END IF;
 
-    IF v_acting_user_id IS NULL AND p_acting_user_id IS NOT NULL THEN
+    IF v_acting_user_id IS NULL AND p_acting_user_id IS NOT NULL AND p_acting_user_id > 0 THEN
         SELECT id INTO v_acting_user_id FROM public."User" WHERE id = p_acting_user_id LIMIT 1;
     END IF;
 
-    -- Si no vino usuario explícito en p_data (o cayó en el fallback 1 por sesión no enviada) y el Tiqueteador seleccionado corresponde a un Usuario del sistema, asignar ese Usuario creador
-    IF (v_acting_user_id IS NULL OR (v_acting_user_id = 1 AND NULLIF(p_data->>'userId', '') IS NULL AND NULLIF(p_data->>'userEmail', '') IS NULL))
-       AND (NULLIF(p_data->>'ticketPrinterId', '') IS NOT NULL OR NULLIF(p_data->>'ticketPrinterCode', '') IS NOT NULL) THEN
-        SELECT u.id INTO v_tp_user_id
-        FROM public."TicketPrinter" tp
-        JOIN public."User" u ON (
-            u."ticketPrinterId" = tp.id
-            OR (NULLIF(TRIM(tp.email), '') IS NOT NULL AND LOWER(TRIM(u.email)) = LOWER(TRIM(tp.email)))
-            OR (NULLIF(TRIM(tp.name), '') IS NOT NULL AND UPPER(TRIM(u.name)) = UPPER(TRIM(tp.name)))
-        )
-        WHERE tp.id = NULLIF(p_data->>'ticketPrinterId', '')::INT
-           OR (tp.code IS NOT NULL AND UPPER(tp.code) = UPPER(p_data->>'ticketPrinterCode'))
-        ORDER BY u.id ASC
-        LIMIT 1;
-
-        IF v_tp_user_id IS NOT NULL THEN
-            v_acting_user_id := v_tp_user_id;
-        END IF;
-    END IF;
-
     IF v_acting_user_id IS NULL THEN
-        SELECT id INTO v_acting_user_id FROM public."User" ORDER BY id ASC LIMIT 1;
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la operación. Por favor inicie sesión nuevamente.';
+        RETURN;
     END IF;
 
     -- Validaciones

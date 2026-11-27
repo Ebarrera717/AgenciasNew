@@ -6,7 +6,7 @@ GO
 CREATE PROCEDURE dbo.spInvoicesActualizar
     @p_id INT,
     @p_data NVARCHAR(MAX),
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
 AS
 BEGIN
@@ -42,9 +42,16 @@ BEGIN
         IF @date IS NULL SET @date = GETDATE();
         IF @dueDate IS NULL SET @dueDate = @date;
 
-        DECLARE @actingUserId INT = @p_acting_user_id;
+        DECLARE @actingUserId INT = COALESCE(@p_acting_user_id, TRY_CAST(JSON_VALUE(@p_data, '$.userId') AS INT));
         IF @actingUserId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @actingUserId)
             SET @actingUserId = NULL;
+
+        IF @actingUserId IS NULL
+        BEGIN
+            SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario que ejecuta la actualización de la factura. Por favor inicie sesión nuevamente.';
+            SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
+        END;
 
         IF @clientId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[Client] WHERE id = @clientId)
             SET @clientId = NULL;

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { isSQLServerMode, getSQLServerConnection, executeSQLServerProcedure } from '@/lib/sqlserver'
+import { requireActingUserId, MissingActingUserError } from '@/lib/acting-user'
 
 export const dynamic = 'force-dynamic'
 
@@ -184,13 +185,12 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
         if (isNaN(id)) return NextResponse.json({ message: 'ID inválido' }, { status: 400 })
 
         const body = await request.json()
-        const rawUserId = request.headers.get('X-User-Id') || request.cookies.get('korex_user_id')?.value || body?.userId
-        const parsedUserId = rawUserId ? parseInt(String(rawUserId), 10) : NaN
-        const actingUserId = !isNaN(parsedUserId) && parsedUserId > 0 ? parsedUserId : null
+        const actingUserId = await requireActingUserId(request, body)
         const cookieEmail = request.cookies.get('korex_user_email')?.value
         if (!body.userEmail && cookieEmail) {
             body.userEmail = cookieEmail
         }
+        body.userId = actingUserId
 
         let message: string = '';
         if (isSQLServerMode()) {
@@ -228,62 +228,26 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
         let autoExportResult = null;
         try {
             const { autoExportQuotationToZeusERP } = await import('@/lib/zeus-auto-export');
-            autoExportResult = await autoExportQuotationToZeusERP(id, actingUserId ?? undefined);
+            autoExportResult = await autoExportQuotationToZeusERP(id, actingUserId);
         } catch (expErr: any) {
             console.warn('[AUTO_EXPORT] Auto-export to Zeus ERP warning on update:', expErr?.message);
         }
 
         return NextResponse.json({ message: message || 'Cotización actualizada', quotation: { id }, autoExportResult })
     } catch (error: any) {
+        if (error instanceof MissingActingUserError) {
+            return NextResponse.json({ message: error.message }, { status: error.statusCode })
+        }
         console.error('Error updating quotation (PUT):', error)
         return NextResponse.json({ message: 'Error al actualizar la cotización: ' + (error.message || 'Error desconocido') }, { status: 500 })
     }
 }
 
 export async function DELETE(req: NextRequest, context: { params: Promise<{ id: string }> }) {
-    try {
-        const { id: paramId } = await context.params
-        const id = parseInt(paramId)
-        if (isNaN(id)) {
-            return NextResponse.json({ message: 'ID de cotización inválido' }, { status: 400 })
-        }
-
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        let message: string = '';
-        if (isSQLServerMode()) {
-            const results = await executeSQLServerProcedure('spCotizacionEliminar', {
-                p_id: id,
-                p_acting_user_id: actingUserId
-            });
-            message = Array.isArray(results) ? results[0]?.p_mensaje_resultado || '' : '';
-        } else {
-            const results: any[] = await prisma.$queryRawUnsafe(
-                `CALL public.spCotizacionEliminar($1::INT, $2::INT, $3::TEXT)`,
-                id,
-                actingUserId,
-                '' // p_mensaje_resultado
-            );
-            message = results[0]?.p_mensaje_resultado || '';
-        }
-        if (message.startsWith('ERROR')) {
-            throw new Error(message)
-        }
-
-        import('@/lib/logger').then(({ logSystemEvent }) => {
-            logSystemEvent({
-                userId: actingUserId,
-                action: 'DELETE',
-                module: 'QUOTATION',
-                description: `Cotización ${id} eliminada (SP). ${message}`,
-                metadata: { id }
-            });
-        });
-
-        return NextResponse.json({ message: message || 'Cotización eliminada con éxito' })
-    } catch (error: any) {
-        console.error('Error deleting quotation:', error)
-        return NextResponse.json({ message: 'Error al eliminar la cotización: ' + (error.message || 'Error desconocido') }, { status: 500 })
-    }
+    // REGLA 1 KOREX: CONSERVACIÓN PERMANENTE DE COTIZACIONES
+    // Una cotización que haya sido generada y guardada en Korex nunca podrá eliminarse físicamente.
+    return NextResponse.json({
+        error: 'Operación no permitida: Las cotizaciones generadas y guardadas en Korex nunca pueden eliminarse físicamente de la base de datos. Si requiere dejarla sin efecto, debe utilizar la opción de Anulación.',
+        message: 'Operación no permitida: Las cotizaciones en Korex no pueden ser eliminadas físicamente. Utilice la función de Anulación.'
+    }, { status: 405 });
 }

@@ -5,7 +5,7 @@ GO
 
 CREATE PROCEDURE dbo.spCotizacionCrear
     @p_data NVARCHAR(MAX),
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
     @p_quotation_id INT = NULL OUTPUT,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
 AS
@@ -67,9 +67,17 @@ BEGIN
             ORDER BY [id] ASC;
         END;
 
-        IF @actingUserId IS NULL AND @p_acting_user_id IS NOT NULL
+        IF @actingUserId IS NULL AND @p_acting_user_id IS NOT NULL AND @p_acting_user_id > 0
         BEGIN
             SELECT TOP 1 @actingUserId = [id] FROM dbo.[User] WHERE id = @p_acting_user_id;
+        END;
+
+        IF @actingUserId IS NULL
+        BEGIN
+            SET @p_quotation_id = 0;
+            SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario que ejecuta la operación. Por favor inicie sesión nuevamente.';
+            SELECT @p_quotation_id AS p_quotation_id, @p_mensaje_resultado AS p_mensaje_resultado;
+            RETURN;
         END;
 
         IF @clientId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[Client] WHERE id = @clientId)
@@ -136,25 +144,6 @@ BEGIN
                 END;
                 SET @sellerId = NULL;
             END;
-        END;
-
-        -- Si no vino usuario explícito en @p_data (o cayó en el fallback 1) y el Tiqueteador seleccionado corresponde a un Usuario del sistema, asignar ese Usuario creador
-        IF (@actingUserId IS NULL OR (@actingUserId = 1 AND NULLIF(LTRIM(RTRIM(JSON_VALUE(@p_data, '$.userId'))), '') IS NULL AND NULLIF(LTRIM(RTRIM(JSON_VALUE(@p_data, '$.userEmail'))), '') IS NULL))
-           AND @ticketPrinterId IS NOT NULL
-        BEGIN
-            DECLARE @tpUserId INT = NULL;
-            SELECT TOP 1 @tpUserId = u.[id]
-            FROM dbo.[TicketPrinter] tp
-            JOIN dbo.[User] u ON (
-                u.[ticketPrinterId] = tp.[id]
-                OR (NULLIF(LTRIM(RTRIM(tp.[email])), '') IS NOT NULL AND LOWER(LTRIM(RTRIM(u.[email]))) = LOWER(LTRIM(RTRIM(tp.[email]))))
-                OR (NULLIF(LTRIM(RTRIM(tp.[name])), '') IS NOT NULL AND UPPER(LTRIM(RTRIM(u.[name]))) = UPPER(LTRIM(RTRIM(tp.[name]))))
-            )
-            WHERE tp.[id] = @ticketPrinterId
-            ORDER BY u.[id] ASC;
-
-            IF @tpUserId IS NOT NULL
-                SET @actingUserId = @tpUserId;
         END;
 
         DECLARE @internalNum NVARCHAR(100) = NULL;

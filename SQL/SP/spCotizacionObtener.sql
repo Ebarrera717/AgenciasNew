@@ -93,7 +93,7 @@ BEGIN
             FOR JSON PATH, WITHOUT_ARRAY_WRAPPER
         ) AS [branchJson],
         (
-            SELECT imp.[id], imp.[name], imp.[code]
+            SELECT imp.[id], imp.[name], imp.[code], imp.[branchId]
             FROM dbo.[Implant] imp
             WHERE imp.[id] = q.[implantId]
             FOR JSON PATH, WITHOUT_ARRAY_WRAPPER

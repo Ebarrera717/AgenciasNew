@@ -39,13 +39,14 @@ BEGIN
         RETURN;
     END IF;
 
-    -- Validar si p_acting_user_id existe en la tabla User, de lo contrario usar el de la cotización origen
-    IF p_acting_user_id IS NOT NULL THEN
+    -- Validar estrictamente que p_acting_user_id exista en la tabla User (PROHIBIDO usar usuario por defecto)
+    IF p_acting_user_id IS NOT NULL AND p_acting_user_id > 0 THEN
         SELECT id INTO v_user_id FROM public."User" WHERE id = p_acting_user_id;
     END IF;
 
     IF v_user_id IS NULL THEN
-        v_user_id := v_orig_quotation."userId";
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la duplicación. Por favor inicie sesión nuevamente.';
+        RETURN;
     END IF;
 
     -- Validar parámetro ValidarVendedorAsociadoClienteCotizaciones

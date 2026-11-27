@@ -165,8 +165,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
 export async function PUT(request: NextRequest, context: { params: Promise<{ id: string }> }) {
     const startTime = Date.now()
     const { generateTraceCode, recordTraceEvent } = await import('@/lib/traceability')
+    const { requireActingUserId, MissingActingUserError } = await import('@/lib/acting-user')
     const traceCode = generateTraceCode()
-    let actingUserId = 1
+    let actingUserId: number | null = null
     let id = 0
 
     try {
@@ -176,8 +177,14 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
 
         const body = await request.json()
         console.log("PUT INVOICE BODY:", JSON.stringify(body, null, 2));
-        const userIdHeader = request.headers.get('X-User-Id')
-        actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
+        try {
+            actingUserId = await requireActingUserId(request, body)
+        } catch (err: any) {
+            if (err instanceof MissingActingUserError) {
+                return NextResponse.json({ message: err.message }, { status: err.statusCode })
+            }
+            throw err
+        }
 
         await recordTraceEvent({
             code: traceCode,

@@ -6,6 +6,7 @@ import { LayoutDashboard, Users, FileText, ShoppingCart, Settings, LogOut, Searc
 import { useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { UnsavedChangesProvider, useUnsavedChanges } from '@/context/UnsavedChangesContext'
+import SessionRecoveryModal from '@/components/SessionRecoveryModal'
 
 interface MenuItemData {
     id: number
@@ -82,6 +83,30 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     }
 
     useEffect(() => {
+        try {
+            const rawUser = localStorage.getItem('user')
+            if (rawUser) {
+                const parsed = JSON.parse(rawUser)
+                if (parsed && parsed.id && Number(parsed.id) > 0) {
+                    document.cookie = `korex_user_id=${encodeURIComponent(String(parsed.id))}; path=/; max-age=${60 * 60 * 24 * 30}; SameSite=Lax`
+                    if (parsed.email) {
+                        document.cookie = `korex_user_email=${encodeURIComponent(String(parsed.email))}; path=/; max-age=${60 * 60 * 24 * 30}; SameSite=Lax`
+                    }
+                } else {
+                    router.replace('/login')
+                    return
+                }
+            } else {
+                const match = document.cookie.match(/(?:^|;\s*)korex_user_id=([^;]*)/)
+                if (!match || !match[1]) {
+                    router.replace('/login')
+                    return
+                }
+            }
+        } catch (e) {
+            router.replace('/login')
+            return
+        }
         checkLicenseStatus()
         loadMenuData()
         loadDbInfo()
@@ -92,7 +117,14 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     }, [])
 
     const handleLogout = () => {
-        confirmNavigation(() => router.push('/login'))
+        confirmNavigation(() => {
+            try {
+                localStorage.removeItem('user')
+                document.cookie = 'korex_user_id=; path=/; max-age=0; SameSite=Lax'
+                document.cookie = 'korex_user_email=; path=/; max-age=0; SameSite=Lax'
+            } catch (e) {}
+            router.push('/login')
+        })
     }
 
     const defaultMenuItems: MenuItemData[] = [
@@ -259,6 +291,9 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
             <div className="flex-1 overflow-auto">
                 {children}
             </div>
+
+            {/* Modal Global de Recuperación de Sesión */}
+            <SessionRecoveryModal />
         </div>
     )
 }

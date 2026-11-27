@@ -5,7 +5,7 @@ GO
 
 CREATE PROCEDURE dbo.spCotizacionDuplicar
     @p_quotation_id INT,
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
     @p_new_quotation_id INT = NULL OUTPUT,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
 AS
@@ -24,6 +24,14 @@ BEGIN
         DECLARE @userId INT = @p_acting_user_id;
         IF @userId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @userId)
             SET @userId = NULL;
+
+        IF @userId IS NULL
+        BEGIN
+            SET @p_new_quotation_id = 0;
+            SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario que ejecuta la duplicación. Por favor inicie sesión nuevamente.';
+            SELECT 0 AS p_new_quotation_id, @p_mensaje_resultado AS p_mensaje_resultado, NULL AS internalNumber;
+            RETURN;
+        END;
 
         DECLARE @branchId INT, @implantId INT, @origClientId INT, @origSellerId INT;
         SELECT @branchId = branchId, @implantId = implantId, @origClientId = clientId, @origSellerId = sellerId
@@ -60,7 +68,7 @@ BEGIN
             ISNULL(@internalNumber, N'TEMP'), GETDATE(), clientId, currency, exchangeRate,
             branchId, implantId, @dupSellerId, ticketPrinterId,
             baseCommissionable, commissionPercentage, chargesAndTaxes,
-            totalAmount, ISNULL(@userId, userId), N'NUEVO', CONCAT(N'Copia de cotización #', CAST(@p_quotation_id AS NVARCHAR(20))), GETDATE(),
+            totalAmount, @userId, N'NUEVO', CONCAT(N'Copia de cotización #', CAST(@p_quotation_id AS NVARCHAR(20))), GETDATE(),
             costoTotal, valorBase, utilidad, comisionTotalPercentage,
             comisionFreelancePercentage, comisionFreelanceValue,
             comisionPropiaPercentage, comisionPropiaValue, comisionUtilidadPercentage,

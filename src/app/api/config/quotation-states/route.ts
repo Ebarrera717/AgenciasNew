@@ -92,9 +92,8 @@ export async function POST(req: NextRequest) {
     try {
         const body = await req.json()
         const { code, name, color } = body
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-        const isActive = body.isActive !== undefined ? Boolean(body.isActive) : true
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);const isActive = body.isActive !== undefined ? Boolean(body.isActive) : true
 
         if (!code || code.trim() === '') {
             return NextResponse.json({ message: 'El código es obligatorio' }, { status: 400 })
@@ -217,10 +216,8 @@ export async function PUT(req: NextRequest) {
     try {
         const body = await req.json()
         const { id, code, name, color } = body
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        if (!id) return NextResponse.json({ message: 'Missing ID' }, { status: 400 })
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);if (!id) return NextResponse.json({ message: 'Missing ID' }, { status: 400 })
         if (!code || code.trim() === '') {
             return NextResponse.json({ message: 'El código es obligatorio' }, { status: 400 })
         }
@@ -307,10 +304,8 @@ export async function DELETE(req: NextRequest) {
         const url = new URL(req.url)
         const id = url.searchParams.get('id')
         if (!id) return NextResponse.json({ message: 'Missing ID' }, { status: 400 })
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-
-        if (isSQLServerMode()) {
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);if (isSQLServerMode()) {
             let pool;
             try {
                 pool = await getSQLServerConnection();

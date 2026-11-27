@@ -5,48 +5,22 @@ GO
 
 CREATE PROCEDURE dbo.spCotizacionEliminar
     @p_id INT,
-    @p_acting_user_id INT = 1,
+    @p_acting_user_id INT = NULL,
     @p_mensaje_resultado NVARCHAR(MAX) = NULL OUTPUT
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET XACT_ABORT ON;
-    BEGIN TRY
-        IF NOT EXISTS (SELECT 1 FROM dbo.[Quotation] WHERE id = @p_id)
-        BEGIN
-            SET @p_mensaje_resultado = CONCAT(N'ERROR: Cotización no encontrada con ID ', @p_id);
-            SELECT @p_mensaje_resultado AS p_mensaje_resultado;
-            RETURN;
-        END;
-
-        DECLARE @internalNumber NVARCHAR(100) = (SELECT internalNumber FROM dbo.[Quotation] WHERE id = @p_id);
-
-        BEGIN TRANSACTION;
-
-        DELETE FROM dbo.[QuotationProductTax] WHERE quotationProductId IN (SELECT id FROM dbo.[QuotationProduct] WHERE quotationId = @p_id);
-        DELETE FROM dbo.[QuotationProductPassenger] WHERE quotationProductId IN (SELECT id FROM dbo.[QuotationProduct] WHERE quotationId = @p_id);
-        DELETE FROM dbo.[QuotationProductVariable] WHERE quotationProductId IN (SELECT id FROM dbo.[QuotationProduct] WHERE quotationId = @p_id);
-        DELETE FROM dbo.[QuotationProductPayment] WHERE quotationProductId IN (SELECT id FROM dbo.[QuotationProduct] WHERE quotationId = @p_id);
-        DELETE FROM dbo.[QuotationProduct] WHERE quotationId = @p_id;
-        DELETE FROM dbo.[QuotationCombo] WHERE quotationId = @p_id;
-        IF OBJECT_ID('dbo.QuotationManualService', 'U') IS NOT NULL DELETE FROM dbo.[QuotationManualService] WHERE quotationId = @p_id;
-        DELETE FROM dbo.[QuotationStateHistory] WHERE quotationId = @p_id;
-        DELETE FROM dbo.[Quotation] WHERE id = @p_id;
-
-        IF NOT EXISTS (SELECT 1 FROM dbo.[Quotation])
-        BEGIN
-            DBCC CHECKIDENT ('dbo.[Quotation]', RESEED, 0);
-        END;
-
-        COMMIT TRANSACTION;
-
-        SET @p_mensaje_resultado = CONCAT(N'SUCCESS: Cotización ', ISNULL(@internalNumber, CAST(@p_id AS NVARCHAR(20))), N' eliminada con éxito.');
+    IF @p_acting_user_id IS NULL OR @p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE id = @p_acting_user_id)
+    BEGIN
+        SET @p_mensaje_resultado = N'ERROR: No se pudo identificar el usuario que ejecuta la eliminación. Por favor inicie sesión nuevamente.';
         SELECT @p_mensaje_resultado AS p_mensaje_resultado;
-    END TRY
-    BEGIN CATCH
-        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
-        SET @p_mensaje_resultado = CONCAT(N'ERROR: ', ERROR_MESSAGE());
-        SELECT @p_mensaje_resultado AS p_mensaje_resultado;
-    END CATCH;
+        RETURN;
+    END;
+
+    -- REGLA 1 KOREX: CONSERVACIÓN PERMANENTE DE COTIZACIONES
+    -- Una cotización generada y guardada nunca podrá eliminarse físicamente de la base de datos.
+    SET @p_mensaje_resultado = N'ERROR: Operación no permitida. Las cotizaciones generadas y guardadas en Korex nunca pueden eliminarse físicamente de la base de datos. Utilice la función de Anulación.';
+    SELECT @p_mensaje_resultado AS p_mensaje_resultado;
+    RETURN;
 END;
 GO

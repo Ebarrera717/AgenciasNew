@@ -24,6 +24,11 @@ DECLARE
     v_resolved_state TEXT;
 BEGIN
     -- Validaciones
+    IF p_acting_user_id IS NULL OR p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public."User" WHERE id = p_acting_user_id) THEN
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta el cambio de estado. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
     IF p_state IS NULL OR TRIM(p_state) = '' THEN
         p_mensaje_resultado := 'ERROR: El estado es obligatorio.';
         RETURN;
@@ -45,6 +50,12 @@ BEGIN
         v_resolved_state := TRIM(p_state);
     END IF;
 
+    DECLARE
+        v_current_state TEXT;
+    BEGIN
+        SELECT "state" INTO v_current_state FROM public."Quotation" WHERE id = p_quotation_id;
+    END;
+
     UPDATE public."Quotation" SET
         "state" = v_resolved_state,
         "stateDescription" = p_description,
@@ -52,8 +63,23 @@ BEGIN
     WHERE id = p_quotation_id;
 
     -- Insertar historial de estado
-    INSERT INTO public."QuotationStateHistory" ("quotationId", "state", "description", "createdAt", "userId")
-    VALUES (p_quotation_id, v_resolved_state, p_description, CURRENT_TIMESTAMP, p_acting_user_id);
+    INSERT INTO public."QuotationStateHistory" (
+        "quotationId", 
+        "state", 
+        "previousState",
+        "reason",
+        "description", 
+        "createdAt", 
+        "userId"
+    ) VALUES (
+        p_quotation_id, 
+        v_resolved_state, 
+        COALESCE(v_current_state, 'Nuevo'),
+        p_description,
+        p_description, 
+        CURRENT_TIMESTAMP, 
+        p_acting_user_id
+    );
 
     p_mensaje_resultado := 'SUCCESS: Estado de cotización actualizado correctamente.';
 

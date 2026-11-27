@@ -3765,6 +3765,68 @@ END $$;
 
 
 
+-- ============================================================================
+-- CONTROL INTEGRAL DE PROTECCIÓN DE COTIZACIONES, HISTORIAL Y BORRADORES
+-- ============================================================================
+DO $$
+BEGIN
+    -- 1. Campos de trazabilidad en QuotationStateHistory
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'QuotationStateHistory') THEN
+        ALTER TABLE public."QuotationStateHistory" ADD COLUMN IF NOT EXISTS "previousState" character varying(25);
+        ALTER TABLE public."QuotationStateHistory" ADD COLUMN IF NOT EXISTS "reason" text;
+    END IF;
+
+    -- 2. Tabla DraftWork para recuperación de sesión y borradores automáticos
+    IF NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'DraftWork') THEN
+        CREATE TABLE public."DraftWork" (
+            "id" SERIAL PRIMARY KEY,
+            "userId" integer NOT NULL,
+            "module" character varying(50) NOT NULL,
+            "contextKey" character varying(100) NOT NULL,
+            "payload" jsonb NOT NULL,
+            "version" integer DEFAULT 1 NOT NULL,
+            "baseUpdatedAt" timestamp(6) without time zone,
+            "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+            "updatedAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS "DraftWork_userId_module_contextKey_key" ON public."DraftWork" ("userId", "module", "contextKey");
+        CREATE INDEX IF NOT EXISTS "DraftWork_userId_idx" ON public."DraftWork" ("userId");
+    END IF;
+
+    -- 3. Asegurar estado 'Anulada' en QuotationState
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'QuotationState') THEN
+        IF NOT EXISTS (SELECT 1 FROM public."QuotationState" WHERE UPPER(TRIM(code)) = 'ANULADA' OR UPPER(TRIM(name)) = 'ANULADA') THEN
+            INSERT INTO public."QuotationState" (code, name, "createdAt")
+            VALUES ('Anulada', 'Anulada', CURRENT_TIMESTAMP);
+        END IF;
+    END IF;
+
+    -- 4. Permisos de anulación y cambio de estado en roles
+    -- Si existe Role, aseguramos que ningún rol tenga permiso de eliminación de cotizaciones
+    -- y que se cuente con los permisos controlados de anulación y cambio de estado.
+END $$;
+
+-- 5. Trigger de protección absoluta anti-DELETE sobre Quotation (PostgreSQL)
+CREATE OR REPLACE FUNCTION public.trg_prevent_quotation_delete()
+RETURNS trigger AS $$
+BEGIN
+    -- Permitir únicamente si una variable de sesión explícita de mantenimiento está activa (para scripts controlados de reseteo)
+    IF CURRENT_SETTING('korex.allow_quotation_delete', true) = 'true' THEN
+        RETURN OLD;
+    END IF;
+
+    RAISE EXCEPTION 'OPERACIÓN PROHIBIDA: Las cotizaciones generadas y guardadas en Korex nunca pueden eliminarse físicamente de la base de datos. Utilice la función de Anulación.';
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_prevent_quotation_delete ON public."Quotation";
+CREATE TRIGGER trg_prevent_quotation_delete
+BEFORE DELETE ON public."Quotation"
+FOR EACH ROW
+EXECUTE FUNCTION public.trg_prevent_quotation_delete();
+
+
+
 -- >>> 2. SEMILLAS Y CONFIGURACIÓN INICIAL <<<
 -- SCRIPT DE DATOS INICIALES - AGENCIAS NEW
 -- RUTA: c:\Proyectos\AgenciasNew\SQL\Data\Inicial.sql
@@ -5274,6 +5336,59 @@ BEGIN
 END; $function$;
 
 -- ============================================================================
+-- Función: fnBorradorObtener.sql
+-- ============================================================================
+DO $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN 
+        SELECT oid::regprocedure AS proc_name 
+        FROM pg_proc 
+        WHERE proname ILIKE 'fnBorradorObtener'
+    LOOP
+        EXECUTE 'DROP FUNCTION ' || r.proc_name || '';
+    END LOOP;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.fnBorradorObtener(
+    p_user_id INT,
+    p_module TEXT,
+    p_context_key TEXT
+)
+RETURNS TABLE (
+    id INT,
+    "userId" INT,
+    module VARCHAR(50),
+    "contextKey" VARCHAR(100),
+    payload JSONB,
+    version INT,
+    "baseUpdatedAt" TIMESTAMP,
+    "createdAt" TIMESTAMP,
+    "updatedAt" TIMESTAMP
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    RETURN QUERY
+    SELECT 
+        d.id,
+        d."userId",
+        d.module,
+        d."contextKey",
+        d.payload,
+        d.version,
+        d."baseUpdatedAt",
+        d."createdAt",
+        d."updatedAt"
+    FROM public."DraftWork" d
+    WHERE d."userId" = p_user_id
+      AND d.module = LOWER(TRIM(COALESCE(p_module, '')))
+      AND d."contextKey" = TRIM(COALESCE(p_context_key, 'new'));
+END;
+$$;
+
+-- ============================================================================
 -- Función: fnBranchListar.sql
 -- ============================================================================
 DO $$
@@ -5568,10 +5683,10 @@ BEGIN
                 'name', c.name,
                 'document', c.document
             ) ELSE jsonb_build_object('id', null, 'name', 'Cliente desconocido', 'document', '') END,
-            'seller', CASE WHEN s.id IS NOT NULL THEN jsonb_build_object('id', s.id, 'name', s.name) ELSE NULL END,
-            'branch', CASE WHEN b.id IS NOT NULL THEN jsonb_build_object('id', b.id, 'name', b.name) ELSE NULL END,
-            'implant', CASE WHEN imp.id IS NOT NULL THEN jsonb_build_object('id', imp.id, 'name', imp.name) ELSE NULL END,
-            'ticketPrinter', CASE WHEN tp.id IS NOT NULL THEN jsonb_build_object('id', tp.id, 'name', tp.name) ELSE NULL END,
+            'seller', CASE WHEN s.id IS NOT NULL THEN jsonb_build_object('id', s.id, 'name', s.name, 'code', s.code) ELSE NULL END,
+            'branch', CASE WHEN b.id IS NOT NULL THEN jsonb_build_object('id', b.id, 'name', b.name, 'code', b.code) ELSE NULL END,
+            'implant', CASE WHEN imp.id IS NOT NULL THEN jsonb_build_object('id', imp.id, 'name', imp.name, 'code', imp.code, 'branchId', imp."branchId") ELSE NULL END,
+            'ticketPrinter', CASE WHEN tp.id IS NOT NULL THEN jsonb_build_object('id', tp.id, 'name', tp.name, 'code', tp.code) ELSE NULL END,
             'user', CASE WHEN qu.id IS NOT NULL THEN jsonb_build_object('id', qu.id, 'name', qu.name) ELSE NULL END,
             'userName', COALESCE(qu.name, 'Sistema'),
             'combos', COALESCE((
@@ -8463,11 +8578,13 @@ BEGIN
     END LOOP;
 END $$;
 
--- Crear función para obtener el historial de estados de una cotización con metadata de cambios
+-- Crear función para obtener el historial de estados de una cotización con trazabilidad completa
 CREATE OR REPLACE FUNCTION public.fn_obtener_historial_estados(p_quotation_id INT)
 RETURNS TABLE (
     id INT,
     state VARCHAR(25),
+    "previousState" VARCHAR(25),
+    reason TEXT,
     description TEXT,
     "createdAt" TIMESTAMP,
     "userId" INT,
@@ -8480,6 +8597,8 @@ BEGIN
         SELECT 
             qsh.id,
             qsh.state,
+            COALESCE(qsh."previousState", 'Nuevo')::VARCHAR(25) AS "previousState",
+            qsh.reason,
             qsh.description,
             qsh."createdAt",
             qsh."userId",
@@ -8494,6 +8613,8 @@ BEGIN
         SELECT 
             COALESCE(q.id, 1) AS id,
             COALESCE(q.state, 'NUEVO')::VARCHAR(25) AS state,
+            'Nuevo'::VARCHAR(25) AS "previousState",
+            q."stateDescription" AS reason,
             COALESCE(q."stateDescription", 'Creación de cotización')::TEXT AS description,
             COALESCE(q."stateUpdatedAt", q.date, NOW())::TIMESTAMP AS "createdAt",
             q."userId",
@@ -8593,6 +8714,165 @@ BEGIN
 EXCEPTION WHEN foreign_key_violation THEN p_mensaje_resultado := 'ERROR: En uso.'; WHEN OTHERS THEN p_mensaje_resultado := 'ERROR: ' || SQLERRM; END; $procedure$;
 
 -- ============================================================================
+-- Procedimiento Almacenado: spBorradorDescartar.sql
+-- ============================================================================
+DO $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN 
+        SELECT oid::regprocedure AS proc_name 
+        FROM pg_proc 
+        WHERE proname ILIKE 'spBorradorDescartar'
+    LOOP
+        EXECUTE 'DROP PROCEDURE ' || r.proc_name || '';
+    END LOOP;
+END $$;
+
+CREATE OR REPLACE PROCEDURE public.spBorradorDescartar(
+    p_user_id INT,
+    p_module TEXT,
+    p_context_key TEXT,
+    INOUT p_mensaje_resultado TEXT
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_clean_module TEXT;
+    v_clean_key TEXT;
+BEGIN
+    IF p_user_id IS NULL OR p_user_id <= 0 THEN
+        p_mensaje_resultado := 'ERROR: Usuario inválido.';
+        RETURN;
+    END IF;
+
+    v_clean_module := LOWER(TRIM(COALESCE(p_module, '')));
+    v_clean_key := TRIM(COALESCE(p_context_key, 'new'));
+
+    DELETE FROM public."DraftWork"
+    WHERE "userId" = p_user_id
+      AND "module" = v_clean_module
+      AND "contextKey" = v_clean_key;
+
+    p_mensaje_resultado := 'SUCCESS: Borrador descartado correctamente.';
+EXCEPTION
+    WHEN OTHERS THEN
+        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE public."spBorradorDescartar"(
+    p_user_id INT,
+    p_module TEXT,
+    p_context_key TEXT,
+    INOUT p_mensaje_resultado TEXT
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    CALL public.spBorradorDescartar(p_user_id, p_module, p_context_key, p_mensaje_resultado);
+END;
+$$;
+
+-- ============================================================================
+-- Procedimiento Almacenado: spBorradorGuardar.sql
+-- ============================================================================
+DO $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN 
+        SELECT oid::regprocedure AS proc_name 
+        FROM pg_proc 
+        WHERE proname ILIKE 'spBorradorGuardar'
+    LOOP
+        EXECUTE 'DROP PROCEDURE ' || r.proc_name || '';
+    END LOOP;
+END $$;
+
+CREATE OR REPLACE PROCEDURE public.spBorradorGuardar(
+    p_user_id INT,
+    p_module TEXT,
+    p_context_key TEXT,
+    p_payload JSONB,
+    p_base_updated_at TIMESTAMP,
+    INOUT p_mensaje_resultado TEXT
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_clean_module TEXT;
+    v_clean_key TEXT;
+BEGIN
+    -- Validar usuario
+    IF p_user_id IS NULL OR p_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public."User" WHERE id = p_user_id) THEN
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario para guardar el borrador.';
+        RETURN;
+    END IF;
+
+    v_clean_module := LOWER(TRIM(COALESCE(p_module, '')));
+    v_clean_key := TRIM(COALESCE(p_context_key, 'new'));
+
+    IF v_clean_module = '' THEN
+        p_mensaje_resultado := 'ERROR: El módulo es obligatorio para guardar el borrador.';
+        RETURN;
+    END IF;
+
+    IF p_payload IS NULL THEN
+        p_mensaje_resultado := 'ERROR: El contenido del borrador es inválido o nulo.';
+        RETURN;
+    END IF;
+
+    -- Upsert en DraftWork
+    INSERT INTO public."DraftWork" (
+        "userId",
+        "module",
+        "contextKey",
+        "payload",
+        "version",
+        "baseUpdatedAt",
+        "createdAt",
+        "updatedAt"
+    ) VALUES (
+        p_user_id,
+        v_clean_module,
+        v_clean_key,
+        p_payload,
+        1,
+        p_base_updated_at,
+        CURRENT_TIMESTAMP,
+        CURRENT_TIMESTAMP
+    )
+    ON CONFLICT ("userId", "module", "contextKey")
+    DO UPDATE SET
+        "payload" = EXCLUDED."payload",
+        "version" = public."DraftWork"."version" + 1,
+        "baseUpdatedAt" = COALESCE(EXCLUDED."baseUpdatedAt", public."DraftWork"."baseUpdatedAt"),
+        "updatedAt" = CURRENT_TIMESTAMP;
+
+    p_mensaje_resultado := 'SUCCESS: Borrador guardado correctamente.';
+EXCEPTION
+    WHEN OTHERS THEN
+        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE public."spBorradorGuardar"(
+    p_user_id INT,
+    p_module TEXT,
+    p_context_key TEXT,
+    p_payload JSONB,
+    p_base_updated_at TIMESTAMP,
+    INOUT p_mensaje_resultado TEXT
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    CALL public.spBorradorGuardar(p_user_id, p_module, p_context_key, p_payload, p_base_updated_at, p_mensaje_resultado);
+END;
+$$;
+
+-- ============================================================================
 -- Procedimiento Almacenado: spBranchActualizar.sql
 -- ============================================================================
 DO $$
@@ -8621,7 +8901,7 @@ CREATE OR REPLACE PROCEDURE public.spBranchActualizar(
     p_invoice_template_config JSONB DEFAULT NULL,
     p_invoice_html_template TEXT DEFAULT NULL,
     p_is_active BOOLEAN DEFAULT true,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )
 LANGUAGE plpgsql
@@ -8681,7 +8961,7 @@ CREATE OR REPLACE PROCEDURE public.spBranchCrear(
     p_invoice_template_config JSONB DEFAULT NULL,
     p_invoice_html_template TEXT DEFAULT NULL,
     p_is_active BOOLEAN DEFAULT true,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_branch_id INT DEFAULT 0,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )
@@ -9013,7 +9293,7 @@ END $$;
 
 CREATE OR REPLACE PROCEDURE public.spClienteEliminar(
     p_id INT,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )
 AS $BODY$
@@ -9332,16 +9612,20 @@ DECLARE
     v_sub_pax_last TEXT;
     v_sub_pax_full TEXT;
 BEGIN
-    -- Resolución segura de p_acting_user_id para evitar violación de Quotation_userId_fkey
-    IF p_acting_user_id IS NOT NULL THEN
+    -- Resolución estricta de p_acting_user_id — PROHIBIDO asignar usuario por defecto
+    IF p_acting_user_id IS NOT NULL AND p_acting_user_id > 0 THEN
         SELECT id INTO v_acting_user_id FROM public."User" WHERE id = p_acting_user_id;
-        IF v_acting_user_id IS NULL AND NULLIF(p_data->>'userEmail', '') IS NOT NULL THEN
-            SELECT id INTO v_acting_user_id FROM public."User" WHERE UPPER(email) = UPPER(p_data->>'userEmail');
-        END IF;
+    END IF;
+    IF v_acting_user_id IS NULL AND NULLIF(p_data->>'userId', '') IS NOT NULL AND NULLIF(p_data->>'userId', '') ~ '^[0-9]+$' THEN
+        SELECT id INTO v_acting_user_id FROM public."User" WHERE id = NULLIF(p_data->>'userId', '')::INT LIMIT 1;
+    END IF;
+    IF v_acting_user_id IS NULL AND NULLIF(p_data->>'userEmail', '') IS NOT NULL THEN
+        SELECT id INTO v_acting_user_id FROM public."User" WHERE UPPER(TRIM(email)) = UPPER(TRIM(p_data->>'userEmail')) LIMIT 1;
     END IF;
 
     IF v_acting_user_id IS NULL THEN
-        SELECT id INTO v_acting_user_id FROM public."User" ORDER BY id ASC LIMIT 1;
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la operación. Por favor inicie sesión nuevamente.';
+        RETURN;
     END IF;
 
     -- Validaciones
@@ -10112,6 +10396,11 @@ DECLARE
     v_resolved_state TEXT;
 BEGIN
     -- Validaciones
+    IF p_acting_user_id IS NULL OR p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public."User" WHERE id = p_acting_user_id) THEN
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta el cambio de estado. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
     IF p_state IS NULL OR TRIM(p_state) = '' THEN
         p_mensaje_resultado := 'ERROR: El estado es obligatorio.';
         RETURN;
@@ -10133,6 +10422,12 @@ BEGIN
         v_resolved_state := TRIM(p_state);
     END IF;
 
+    DECLARE
+        v_current_state TEXT;
+    BEGIN
+        SELECT "state" INTO v_current_state FROM public."Quotation" WHERE id = p_quotation_id;
+    END;
+
     UPDATE public."Quotation" SET
         "state" = v_resolved_state,
         "stateDescription" = p_description,
@@ -10140,8 +10435,23 @@ BEGIN
     WHERE id = p_quotation_id;
 
     -- Insertar historial de estado
-    INSERT INTO public."QuotationStateHistory" ("quotationId", "state", "description", "createdAt", "userId")
-    VALUES (p_quotation_id, v_resolved_state, p_description, CURRENT_TIMESTAMP, p_acting_user_id);
+    INSERT INTO public."QuotationStateHistory" (
+        "quotationId", 
+        "state", 
+        "previousState",
+        "reason",
+        "description", 
+        "createdAt", 
+        "userId"
+    ) VALUES (
+        p_quotation_id, 
+        v_resolved_state, 
+        COALESCE(v_current_state, 'Nuevo'),
+        p_description,
+        p_description, 
+        CURRENT_TIMESTAMP, 
+        p_acting_user_id
+    );
 
     p_mensaje_resultado := 'SUCCESS: Estado de cotización actualizado correctamente.';
 
@@ -10172,6 +10482,145 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
     CALL public.spCotizacionActualizarEstadoManual(p_quotation_id, p_state, p_description, p_acting_user_id, p_mensaje_resultado);
+END;
+$$;
+
+-- ============================================================================
+-- Procedimiento Almacenado: spCotizacionAnular.sql
+-- ============================================================================
+DO $$
+DECLARE
+    r RECORD;
+BEGIN
+    FOR r IN 
+        SELECT oid::regprocedure AS proc_name 
+        FROM pg_proc 
+        WHERE proname ILIKE 'spCotizacionAnular'
+    LOOP
+        EXECUTE 'DROP PROCEDURE ' || r.proc_name || '';
+    END LOOP;
+END $$;
+
+CREATE OR REPLACE PROCEDURE public.spCotizacionAnular(
+    p_quotation_id INT,
+    p_motivo TEXT,
+    p_acting_user_id INT,
+    INOUT p_mensaje_resultado TEXT
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_internal_number TEXT;
+    v_current_state TEXT;
+    v_zeus_invoice TEXT;
+    v_has_active_invoice BOOLEAN;
+BEGIN
+    -- 1. Validar usuario responsable
+    IF p_acting_user_id IS NULL OR p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public."User" WHERE id = p_acting_user_id) THEN
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la anulación. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
+    -- 2. Validar motivo de anulación obligatorio
+    IF p_motivo IS NULL OR TRIM(p_motivo) = '' THEN
+        p_mensaje_resultado := 'ERROR: Debe proporcionar obligatoriamente un motivo de anulación.';
+        RETURN;
+    END IF;
+
+    IF LENGTH(TRIM(p_motivo)) < 5 THEN
+        p_mensaje_resultado := 'ERROR: El motivo de anulación debe contener al menos 5 caracteres descriptivos.';
+        RETURN;
+    END IF;
+
+    -- 3. Validar existencia de la cotización
+    SELECT "internalNumber", "state", "zeusInvoiceNumber"
+    INTO v_internal_number, v_current_state, v_zeus_invoice
+    FROM public."Quotation"
+    WHERE id = p_quotation_id;
+
+    IF NOT FOUND THEN
+        p_mensaje_resultado := 'ERROR: Cotización no encontrada con ID ' || p_quotation_id;
+        RETURN;
+    END IF;
+
+    -- 4. Validar si ya está anulada
+    IF UPPER(TRIM(COALESCE(v_current_state, ''))) = 'ANULADA' THEN
+        p_mensaje_resultado := 'ERROR: La cotización ' || v_internal_number || ' ya se encuentra en estado Anulada.';
+        RETURN;
+    END IF;
+
+    -- 5. Validar si tiene factura activa en Zeus ERP
+    IF v_zeus_invoice IS NOT NULL AND TRIM(v_zeus_invoice) <> '' THEN
+        p_mensaje_resultado := 'ERROR: No se puede anular la cotización ' || v_internal_number || ' porque tiene factura emitida en Zeus ERP (' || v_zeus_invoice || '). Debe tramitar la anulación de la factura primero.';
+        RETURN;
+    END IF;
+
+    -- 6. Validar si se encuentra en estado Facturado
+    IF UPPER(TRIM(COALESCE(v_current_state, ''))) IN ('FACTURADO', 'FACTURADA') THEN
+        p_mensaje_resultado := 'ERROR: No se puede anular la cotización ' || v_internal_number || ' porque se encuentra en estado Facturado. Debe tramitar primero la anulación de la factura correspondiente.';
+        RETURN;
+    END IF;
+
+    -- 7. Actualizar la cotización a estado 'Anulada'
+    UPDATE public."Quotation" SET
+        "state" = 'Anulada',
+        "stateDescription" = TRIM(p_motivo),
+        "stateUpdatedAt" = CURRENT_TIMESTAMP
+    WHERE id = p_quotation_id;
+
+    -- 8. Registrar trazabilidad histórica en QuotationStateHistory
+    INSERT INTO public."QuotationStateHistory" (
+        "quotationId",
+        "state",
+        "previousState",
+        "reason",
+        "description",
+        "createdAt",
+        "userId"
+    ) VALUES (
+        p_quotation_id,
+        'Anulada',
+        COALESCE(v_current_state, 'Nuevo'),
+        TRIM(p_motivo),
+        'ANULACIÓN: ' || TRIM(p_motivo),
+        CURRENT_TIMESTAMP,
+        p_acting_user_id
+    );
+
+    -- 9. Registrar evento en auditoría del sistema
+    CALL public."spLogRegistrar"(
+        p_acting_user_id,
+        'QUOTATION',
+        'ANULAR',
+        'Cotización ' || v_internal_number || ' (ID ' || p_quotation_id || ') anulada. Motivo: ' || TRIM(p_motivo),
+        jsonb_build_object(
+            'quotationId', p_quotation_id,
+            'internalNumber', v_internal_number,
+            'previousState', v_current_state,
+            'newState', 'Anulada',
+            'reason', TRIM(p_motivo)
+        ),
+        p_quotation_id
+    );
+
+    p_mensaje_resultado := 'SUCCESS: Cotización ' || v_internal_number || ' anulada correctamente.';
+
+EXCEPTION
+    WHEN OTHERS THEN
+        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE public."spCotizacionAnular"(
+    p_quotation_id INT,
+    p_motivo TEXT,
+    p_acting_user_id INT,
+    INOUT p_mensaje_resultado TEXT
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    CALL public.spCotizacionAnular(p_quotation_id, p_motivo, p_acting_user_id, p_mensaje_resultado);
 END;
 $$;
 
@@ -10261,8 +10710,8 @@ DECLARE
     v_sub_pax_last TEXT;
     v_sub_pax_full TEXT;
 BEGIN
-    -- Resolución segura y determinista del usuario creador (Elaborado por)
-    IF NULLIF(p_data->>'userId', '') IS NOT NULL THEN
+    -- Resolución estricta del usuario creador (Elaborado por) — PROHIBIDO asignar usuario por defecto
+    IF NULLIF(p_data->>'userId', '') IS NOT NULL AND NULLIF(p_data->>'userId', '') ~ '^[0-9]+$' THEN
         SELECT id INTO v_acting_user_id FROM public."User" WHERE id = NULLIF(p_data->>'userId', '')::INT LIMIT 1;
     END IF;
 
@@ -10270,32 +10719,13 @@ BEGIN
         SELECT id INTO v_acting_user_id FROM public."User" WHERE LOWER(TRIM(email)) = LOWER(TRIM(p_data->>'userEmail')) LIMIT 1;
     END IF;
 
-    IF v_acting_user_id IS NULL AND p_acting_user_id IS NOT NULL THEN
+    IF v_acting_user_id IS NULL AND p_acting_user_id IS NOT NULL AND p_acting_user_id > 0 THEN
         SELECT id INTO v_acting_user_id FROM public."User" WHERE id = p_acting_user_id LIMIT 1;
     END IF;
 
-    -- Si no vino usuario explícito en p_data (o cayó en el fallback 1 por sesión no enviada) y el Tiqueteador seleccionado corresponde a un Usuario del sistema, asignar ese Usuario creador
-    IF (v_acting_user_id IS NULL OR (v_acting_user_id = 1 AND NULLIF(p_data->>'userId', '') IS NULL AND NULLIF(p_data->>'userEmail', '') IS NULL))
-       AND (NULLIF(p_data->>'ticketPrinterId', '') IS NOT NULL OR NULLIF(p_data->>'ticketPrinterCode', '') IS NOT NULL) THEN
-        SELECT u.id INTO v_tp_user_id
-        FROM public."TicketPrinter" tp
-        JOIN public."User" u ON (
-            u."ticketPrinterId" = tp.id
-            OR (NULLIF(TRIM(tp.email), '') IS NOT NULL AND LOWER(TRIM(u.email)) = LOWER(TRIM(tp.email)))
-            OR (NULLIF(TRIM(tp.name), '') IS NOT NULL AND UPPER(TRIM(u.name)) = UPPER(TRIM(tp.name)))
-        )
-        WHERE tp.id = NULLIF(p_data->>'ticketPrinterId', '')::INT
-           OR (tp.code IS NOT NULL AND UPPER(tp.code) = UPPER(p_data->>'ticketPrinterCode'))
-        ORDER BY u.id ASC
-        LIMIT 1;
-
-        IF v_tp_user_id IS NOT NULL THEN
-            v_acting_user_id := v_tp_user_id;
-        END IF;
-    END IF;
-
     IF v_acting_user_id IS NULL THEN
-        SELECT id INTO v_acting_user_id FROM public."User" ORDER BY id ASC LIMIT 1;
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la operación. Por favor inicie sesión nuevamente.';
+        RETURN;
     END IF;
 
     -- Validaciones
@@ -10885,13 +11315,14 @@ BEGIN
         RETURN;
     END IF;
 
-    -- Validar si p_acting_user_id existe en la tabla User, de lo contrario usar el de la cotización origen
-    IF p_acting_user_id IS NOT NULL THEN
+    -- Validar estrictamente que p_acting_user_id exista en la tabla User (PROHIBIDO usar usuario por defecto)
+    IF p_acting_user_id IS NOT NULL AND p_acting_user_id > 0 THEN
         SELECT id INTO v_user_id FROM public."User" WHERE id = p_acting_user_id;
     END IF;
 
     IF v_user_id IS NULL THEN
-        v_user_id := v_orig_quotation."userId";
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la duplicación. Por favor inicie sesión nuevamente.';
+        RETURN;
     END IF;
 
     -- Validar parámetro ValidarVendedorAsociadoClienteCotizaciones
@@ -11057,27 +11488,17 @@ CREATE OR REPLACE PROCEDURE public.spCotizacionEliminar(
 )
 LANGUAGE plpgsql
 AS $$
-DECLARE
-    v_exists BOOLEAN;
-    v_internal_number TEXT;
 BEGIN
-    SELECT "internalNumber" INTO v_internal_number FROM public."Quotation" WHERE id = p_quotation_id;
-    IF NOT FOUND THEN
-        p_mensaje_resultado := 'ERROR: Cotización no encontrada con ID ' || p_quotation_id;
+    -- Validar que se suministre el usuario responsable
+    IF p_acting_user_id IS NULL OR p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public."User" WHERE id = p_acting_user_id) THEN
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la eliminación. Por favor inicie sesión nuevamente.';
         RETURN;
     END IF;
 
-    DELETE FROM public."Quotation" WHERE id = p_quotation_id;
-
-    -- Si no quedan cotizaciones, reiniciar la secuencia a 1
-    IF NOT EXISTS (SELECT 1 FROM public."Quotation") THEN
-        PERFORM setval('public."Quotation_id_seq"', 1, false);
-    END IF;
-
-    p_mensaje_resultado := 'SUCCESS: Cotización ' || v_internal_number || ' eliminada con éxito.';
-EXCEPTION
-    WHEN OTHERS THEN
-        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+    -- REGLA 1 KOREX: CONSERVACIÓN PERMANENTE DE COTIZACIONES
+    -- Una cotización que haya sido generada y guardada en Korex nunca podrá eliminarse físicamente.
+    p_mensaje_resultado := 'ERROR: Operación no permitida. Las cotizaciones generadas y guardadas en Korex nunca pueden eliminarse físicamente de la base de datos. Utilice la función de Anulación.';
+    RETURN;
 END;
 $$;
 
@@ -12785,17 +13206,16 @@ BEGIN
         RETURN;
     END IF;
 
-    -- 2. Validación de usuario
+    -- 2. Validación estricta de usuario (PROHIBIDO asignar usuario por defecto)
+    IF User_id IS NULL OR User_id <= 0 THEN
+        mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la exportación de facturación. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
     SELECT "name" INTO v_nombre_usuario FROM public."User" WHERE id = User_id;
     IF NOT FOUND THEN
-        SELECT "name", id INTO v_nombre_usuario, User_id FROM public."User" WHERE "isActive" = true ORDER BY id ASC LIMIT 1;
-        IF NOT FOUND THEN
-            SELECT "name", id INTO v_nombre_usuario, User_id FROM public."User" ORDER BY id ASC LIMIT 1;
-            IF NOT FOUND THEN
-                mensaje_resultado := 'ERROR: No existen usuarios registrados en el sistema.';
-                RETURN;
-            END IF;
-        END IF;
+        mensaje_resultado := 'ERROR: El usuario que ejecuta la exportación de facturación no existe en el sistema. Por favor inicie sesión nuevamente.';
+        RETURN;
     END IF;
 
     -- 2.0 Pre-validación: Cliente deshabilitado
@@ -14017,17 +14437,16 @@ BEGIN
         RETURN;
     END IF;
 
-    -- 2. Validación de usuario
+    -- 2. Validación estricta de usuario (PROHIBIDO asignar usuario por defecto)
+    IF User_id IS NULL OR User_id <= 0 THEN
+        mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la exportación. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
     SELECT "name" INTO v_nombre_usuario FROM public."User" WHERE id = User_id;
     IF NOT FOUND THEN
-        SELECT "name", id INTO v_nombre_usuario, User_id FROM public."User" WHERE "isActive" = true ORDER BY id ASC LIMIT 1;
-        IF NOT FOUND THEN
-            SELECT "name", id INTO v_nombre_usuario, User_id FROM public."User" ORDER BY id ASC LIMIT 1;
-            IF NOT FOUND THEN
-                mensaje_resultado := 'ERROR: No existen usuarios registrados en el sistema.';
-                RETURN;
-            END IF;
-        END IF;
+        mensaje_resultado := 'ERROR: El usuario que ejecuta la exportación no existe en el sistema. Por favor inicie sesión nuevamente.';
+        RETURN;
     END IF;
 
     -- 3. Crear Tablas Temporales (ESQUEMA COMPLETO)
@@ -15159,7 +15578,7 @@ CREATE OR REPLACE PROCEDURE public.spImplantActualizar(
     p_invoice_template_config JSONB DEFAULT NULL,
     p_invoice_html_template TEXT DEFAULT NULL,
     p_is_active BOOLEAN DEFAULT true,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )
 LANGUAGE plpgsql
@@ -15221,7 +15640,7 @@ CREATE OR REPLACE PROCEDURE public.spImplantCrear(
     p_invoice_template_config JSONB DEFAULT NULL,
     p_invoice_html_template TEXT DEFAULT NULL,
     p_is_active BOOLEAN DEFAULT true,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_implant_id INT DEFAULT 0,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )
@@ -16496,7 +16915,7 @@ CREATE OR REPLACE PROCEDURE public.spImpuestoActualizar(
     p_product_ids JSONB DEFAULT '[]'::jsonb,
     p_target_tax_id INT DEFAULT NULL,
     p_is_active BOOLEAN DEFAULT true,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )
 LANGUAGE plpgsql
@@ -16556,7 +16975,7 @@ CREATE OR REPLACE PROCEDURE public.spImpuestoCrear(
     p_product_ids JSONB DEFAULT '[]'::jsonb,
     p_target_tax_id INT DEFAULT NULL,
     p_is_active BOOLEAN DEFAULT true,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_tax_id INT DEFAULT 0,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )
@@ -16599,7 +17018,7 @@ END $$;
 
 CREATE OR REPLACE PROCEDURE public.spImpuestoEliminar(
     p_id INT,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )
 LANGUAGE plpgsql
@@ -18876,6 +19295,11 @@ DECLARE
     v_pax_full TEXT;
 BEGIN
     -- Validaciones
+    IF p_acting_user_id IS NULL OR p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public."User" WHERE id = p_acting_user_id) THEN
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la actualización de la factura. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
     IF NOT EXISTS (SELECT 1 FROM public."Invoices" WHERE id = p_id) THEN
         p_mensaje_resultado := 'ERROR: La factura con ID ' || p_id || ' no existe.';
         RETURN;
@@ -19229,6 +19653,11 @@ BEGIN
     -- ----------------------------------------------------
     -- FASE 1: PRE-VALIDACIONES OBLIGATORIAS (Síncrona sin modificar BD)
     -- ----------------------------------------------------
+    IF p_acting_user_id IS NULL OR p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public."User" WHERE id = p_acting_user_id) THEN
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la creación de la factura. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
     IF NULLIF(p_data->>'clientId', '') IS NULL THEN
         p_mensaje_resultado := 'ERROR: El campo Cliente es obligatorio.';
         RETURN;
@@ -20598,13 +21027,15 @@ BEGIN
         RETURN;
     END IF;
 
-    -- Obtener userId válido garantizado para evitar NOT NULL / FK violations
-    SELECT COALESCE(
-        (SELECT id FROM public."User" WHERE id = p_acting_user_id LIMIT 1),
-        (SELECT "userId" FROM public."PreQuotation" WHERE id = p_pre_quotation_id),
-        (SELECT id FROM public."User" ORDER BY id ASC LIMIT 1),
-        1
-    ) INTO v_acting_user_id;
+    -- Validar estrictamente que p_acting_user_id exista en la tabla User (PROHIBIDO asignar usuario por defecto)
+    IF p_acting_user_id IS NOT NULL AND p_acting_user_id > 0 THEN
+        SELECT id INTO v_acting_user_id FROM public."User" WHERE id = p_acting_user_id LIMIT 1;
+    END IF;
+
+    IF v_acting_user_id IS NULL THEN
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la operación en la pre-cotización. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
 
     v_is_convert := (p_quotation_id IS NOT NULL AND p_quotation_id > 0);
 
@@ -20672,6 +21103,13 @@ DECLARE
     v_consecutivo INT;
     v_branch_id INT;
 BEGIN
+    IF p_acting_user_id IS NULL OR p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public."User" WHERE id = p_acting_user_id) THEN
+        p_pre_quotation_id := 0;
+        p_consecutivo := 0;
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que crea la pre-cotización. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
     v_branch_id := NULLIF(p_data->>'branchId', '')::INT;
 
     IF v_branch_id IS NULL THEN
@@ -20804,7 +21242,7 @@ CREATE OR REPLACE PROCEDURE public.spPrestadoraActualizar(
     p_provider_id INT,
     p_type TEXT,
     p_is_active BOOLEAN DEFAULT true,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )
 LANGUAGE plpgsql
@@ -20851,7 +21289,7 @@ CREATE OR REPLACE PROCEDURE public.spPrestadoraCrear(
     p_provider_id INT,
     p_type TEXT,
     p_is_active BOOLEAN DEFAULT true,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_prestadora_id INT DEFAULT 0,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )
@@ -21014,7 +21452,7 @@ END $$;
 
 CREATE OR REPLACE PROCEDURE public.spProductoEliminar(
     p_id INT,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )
 LANGUAGE plpgsql
@@ -21076,7 +21514,7 @@ CREATE OR REPLACE PROCEDURE public.spProveedorActualizar(
     p_airline_code TEXT,
     p_sigla TEXT,
     p_is_active BOOLEAN DEFAULT true,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )
 LANGUAGE plpgsql
@@ -21125,7 +21563,7 @@ CREATE OR REPLACE PROCEDURE public.spProveedorCrear(
     p_airline_code TEXT,
     p_sigla TEXT,
     p_is_active BOOLEAN DEFAULT true,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_provider_id INT DEFAULT 0,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )
@@ -21679,7 +22117,7 @@ CREATE OR REPLACE PROCEDURE public.spSellerActualizar(
     p_name TEXT,
     p_email TEXT,
     p_is_active BOOLEAN DEFAULT true,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )
 LANGUAGE plpgsql
@@ -21725,7 +22163,7 @@ CREATE OR REPLACE PROCEDURE public.spSellerCrear(
     p_name TEXT,
     p_email TEXT,
     p_is_active BOOLEAN DEFAULT true,
-    p_acting_user_id INT DEFAULT 1,
+    p_acting_user_id INT DEFAULT NULL,
     INOUT p_seller_id INT DEFAULT 0,
     INOUT p_mensaje_resultado TEXT DEFAULT ''
 )

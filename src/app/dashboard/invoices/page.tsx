@@ -351,13 +351,21 @@ export default function InvoicesListPage() {
 
         setIsExporting(true);
         try {
-            const loggedUser = JSON.parse(localStorage.getItem('user') || '{"id": 1}');
+            const loggedUser = JSON.parse(localStorage.getItem('user') || '{}');
+            if (!loggedUser?.id || Number(loggedUser.id) <= 0) {
+                alert('ERROR: No se pudo identificar el usuario en sesión. Por favor inicie sesión nuevamente.');
+                router.push('/login');
+                return;
+            }
             const res = await fetch('/api/invoices/export', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-User-Id': String(loggedUser.id)
+                },
                 body: JSON.stringify({
                     ids: selectedIds,
-                    userId: loggedUser.id
+                    userId: Number(loggedUser.id)
                 })
             });
 
@@ -385,13 +393,21 @@ export default function InvoicesListPage() {
 
     const handleExportXml = async (q: any) => {
         try {
-            const loggedUser = JSON.parse(localStorage.getItem('user') || '{"id": 1}');
+            const loggedUser = JSON.parse(localStorage.getItem('user') || '{}');
+            if (!loggedUser?.id || Number(loggedUser.id) <= 0) {
+                alert('ERROR: No se pudo identificar el usuario en sesión. Por favor inicie sesión nuevamente.');
+                router.push('/login');
+                return;
+            }
             const res = await fetch('/api/invoices/export', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-User-Id': String(loggedUser.id)
+                },
                 body: JSON.stringify({
                     ids: [q.id],
-                    userId: loggedUser.id
+                    userId: Number(loggedUser.id)
                 })
             });
 

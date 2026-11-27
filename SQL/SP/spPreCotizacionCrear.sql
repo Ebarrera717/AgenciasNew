@@ -29,6 +29,13 @@ DECLARE
     v_consecutivo INT;
     v_branch_id INT;
 BEGIN
+    IF p_acting_user_id IS NULL OR p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public."User" WHERE id = p_acting_user_id) THEN
+        p_pre_quotation_id := 0;
+        p_consecutivo := 0;
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que crea la pre-cotización. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
     v_branch_id := NULLIF(p_data->>'branchId', '')::INT;
 
     IF v_branch_id IS NULL THEN

@@ -134,10 +134,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
     try {
         const { code, name, value } = await req.json()
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-        
-        let processedValue = value || '';
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);let processedValue = value || '';
         if (code === 'ClaveSQLServer') {
             const encActive = await isPasswordEncryptionActive();
             if (encActive && processedValue && !isEncrypted(processedValue)) {
@@ -210,10 +208,8 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
     try {
         const { id, code, name, value } = await req.json()
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-        
-        let processedValue = value || '';
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);let processedValue = value || '';
         if (code === 'ClaveSQLServer') {
             const encActive = await isPasswordEncryptionActive();
             if (encActive && processedValue && !isEncrypted(processedValue)) {
@@ -287,10 +283,8 @@ export async function DELETE(req: NextRequest) {
     try {
         const url = new URL(req.url)
         const id = url.searchParams.get('id')
-        const userIdHeader = req.headers.get('X-User-Id')
-        const actingUserId = userIdHeader ? parseInt(userIdHeader) : 1
-        
-        if (!id) return NextResponse.json({ message: 'Missing ID' }, { status: 400 })
+        const { extractStrictActingUserId } = await import('@/lib/acting-user');
+        const actingUserId = extractStrictActingUserId(req);if (!id) return NextResponse.json({ message: 'Missing ID' }, { status: 400 })
 
         if (isSQLServerMode()) {
             let pool;
