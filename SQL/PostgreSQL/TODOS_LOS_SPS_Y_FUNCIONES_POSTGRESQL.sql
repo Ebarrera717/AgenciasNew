@@ -333,6 +333,107 @@ END;
 $$;
 
 -- ============================================================================
+-- Función: fnComisionResolverRegla.sql
+-- ============================================================================
+-- ============================================================================
+-- Función: fnComisionResolverRegla
+-- Resuelve la regla de comisión aplicable según jerarquía de 5 niveles y vigencia
+-- ============================================================================
+DO $$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc WHERE proname = 'fncomisionresolverregla' AND pronamespace = 'public'::regnamespace
+    LOOP
+        EXECUTE 'DROP FUNCTION IF EXISTS ' || r.sig || ' CASCADE';
+    END LOOP;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.fnComisionResolverRegla(
+    p_sale_date TIMESTAMP,
+    p_seller_id INTEGER DEFAULT NULL,
+    p_classification_id INTEGER DEFAULT NULL,
+    p_airline_code VARCHAR DEFAULT NULL,
+    p_airline_nationality VARCHAR DEFAULT NULL,
+    p_zeus_concept_code VARCHAR DEFAULT NULL,
+    p_korex_product_id INTEGER DEFAULT NULL,
+    p_service_category VARCHAR DEFAULT NULL,
+    p_origin_country VARCHAR DEFAULT NULL,
+    p_origin_city VARCHAR DEFAULT NULL,
+    p_destination_city VARCHAR DEFAULT NULL,
+    p_route_pattern VARCHAR DEFAULT NULL,
+    p_fare_class VARCHAR DEFAULT NULL
+)
+RETURNS TABLE (
+    rule_id INTEGER,
+    rule_name VARCHAR,
+    priority_level INTEGER,
+    commission_percent DOUBLE PRECISION,
+    liquidation_policy VARCHAR
+) AS $$
+DECLARE
+    v_rule RECORD;
+BEGIN
+    SELECT
+        cr."id",
+        cr."name",
+        cr."priorityLevel",
+        cr."commissionPercent",
+        cr."liquidationPolicy"
+    INTO v_rule
+    FROM public."CommissionRule" cr
+    WHERE cr."isActive" = true
+      AND cr."validFrom" <= p_sale_date
+      AND (cr."validTo" IS NULL OR cr."validTo" >= p_sale_date)
+      AND (
+          (cr."priorityLevel" = 1 AND cr."sellerId" = p_seller_id)
+          OR (cr."priorityLevel" = 2 AND cr."sellerId" = p_seller_id)
+          OR (cr."priorityLevel" = 3 AND cr."classificationId" = p_classification_id)
+          OR (cr."priorityLevel" = 4 AND cr."classificationId" = p_classification_id)
+          OR (cr."priorityLevel" = 5 AND cr."sellerId" IS NULL AND cr."classificationId" IS NULL)
+      )
+      AND (cr."airlineCode" IS NULL OR TRIM(cr."airlineCode") = '' OR UPPER(TRIM(cr."airlineCode")) = UPPER(TRIM(COALESCE(p_airline_code, ''))))
+      AND (cr."airlineNationality" IS NULL OR TRIM(cr."airlineNationality") = '' OR UPPER(TRIM(cr."airlineNationality")) = 'TODAS' OR UPPER(TRIM(cr."airlineNationality")) = UPPER(TRIM(COALESCE(p_airline_nationality, ''))))
+      AND (cr."zeusConceptCode" IS NULL OR TRIM(cr."zeusConceptCode") = '' OR UPPER(TRIM(cr."zeusConceptCode")) = UPPER(TRIM(COALESCE(p_zeus_concept_code, ''))))
+      AND (cr."korexProductId" IS NULL OR cr."korexProductId" = p_korex_product_id)
+      AND (cr."serviceCategory" IS NULL OR TRIM(cr."serviceCategory") = '' OR UPPER(TRIM(cr."serviceCategory")) = 'TODAS' OR UPPER(TRIM(cr."serviceCategory")) = UPPER(TRIM(COALESCE(p_service_category, ''))))
+      AND (cr."originCountry" IS NULL OR TRIM(cr."originCountry") = '' OR UPPER(TRIM(cr."originCountry")) = UPPER(TRIM(COALESCE(p_origin_country, ''))))
+      AND (cr."originCity" IS NULL OR TRIM(cr."originCity") = '' OR UPPER(TRIM(cr."originCity")) = UPPER(TRIM(COALESCE(p_origin_city, ''))))
+      AND (cr."destinationCity" IS NULL OR TRIM(cr."destinationCity") = '' OR UPPER(TRIM(cr."destinationCity")) = UPPER(TRIM(COALESCE(p_destination_city, ''))))
+      AND (cr."routePattern" IS NULL OR TRIM(cr."routePattern") = '' OR UPPER(TRIM(cr."routePattern")) = UPPER(TRIM(COALESCE(p_route_pattern, ''))))
+      AND (cr."fareClass" IS NULL OR TRIM(cr."fareClass") = '' OR UPPER(TRIM(cr."fareClass")) = 'TODAS' OR UPPER(TRIM(cr."fareClass")) = UPPER(TRIM(COALESCE(p_fare_class, ''))))
+    ORDER BY
+        cr."priorityLevel" ASC,
+        -- Desempate por mayor especificidad dentro del mismo nivel
+        (
+            (CASE WHEN cr."airlineCode" IS NOT NULL AND TRIM(cr."airlineCode") <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr."routePattern" IS NOT NULL AND TRIM(cr."routePattern") <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr."originCity" IS NOT NULL AND TRIM(cr."originCity") <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr."destinationCity" IS NOT NULL AND TRIM(cr."destinationCity") <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr."fareClass" IS NOT NULL AND TRIM(cr."fareClass") <> '' AND UPPER(TRIM(cr."fareClass")) <> 'TODAS' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr."zeusConceptCode" IS NOT NULL AND TRIM(cr."zeusConceptCode") <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr."korexProductId" IS NOT NULL THEN 1 ELSE 0 END) +
+            (CASE WHEN cr."serviceCategory" IS NOT NULL AND TRIM(cr."serviceCategory") <> '' AND UPPER(TRIM(cr."serviceCategory")) <> 'TODAS' THEN 1 ELSE 0 END)
+        ) DESC,
+        cr."id" DESC
+    LIMIT 1;
+
+    IF FOUND THEN
+        -- Regla general de origen (Sección 4.2): si es regla general nivel 5 sin excepción explícita de origen y el origen no es Colombia -> 0%
+        IF v_rule."priorityLevel" = 5 AND p_origin_country IS NOT NULL AND TRIM(p_origin_country) <> '' AND UPPER(TRIM(p_origin_country)) <> 'COLOMBIA' THEN
+            RETURN QUERY SELECT v_rule."id", v_rule."name"::VARCHAR, v_rule."priorityLevel", 0::DOUBLE PRECISION, v_rule."liquidationPolicy"::VARCHAR;
+            RETURN;
+        END IF;
+
+        RETURN QUERY SELECT v_rule."id", v_rule."name"::VARCHAR, v_rule."priorityLevel", v_rule."commissionPercent"::DOUBLE PRECISION, v_rule."liquidationPolicy"::VARCHAR;
+        RETURN;
+    END IF;
+
+    -- Sin regla válida para la fecha de venta -> comisión 0
+    RETURN QUERY SELECT NULL::INTEGER, NULL::VARCHAR, NULL::INTEGER, 0::DOUBLE PRECISION, 'ONLY_PAID'::VARCHAR;
+END;
+$$ LANGUAGE plpgsql;
+
+-- ============================================================================
 -- Función: fnCotizacion.sql
 -- ============================================================================
 DO $$
@@ -4244,6 +4345,441 @@ EXCEPTION
     WHEN OTHERS THEN
         p_mensaje_resultado := 'ERROR: ' || SQLERRM;
         ROLLBACK;
+END;
+$$;
+
+-- ============================================================================
+-- Procedimiento Almacenado: spComisionAjustar.sql
+-- ============================================================================
+-- ============================================================================
+-- Procedimiento: spComisionAjustar
+-- Permite ajustar porcentaje o valor de un detalle de liquidación activa con trazabilidad
+-- ============================================================================
+DO $$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc WHERE proname = 'spcomisionajustar' AND pronamespace = 'public'::regnamespace
+    LOOP
+        EXECUTE 'DROP PROCEDURE IF EXISTS ' || r.sig || ' CASCADE';
+    END LOOP;
+END $$;
+
+CREATE OR REPLACE PROCEDURE public.spComisionAjustar(
+    p_user_id INTEGER,
+    p_liquidation_detail_id INTEGER,
+    p_new_percent DOUBLE PRECISION,
+    p_new_amount DOUBLE PRECISION,
+    p_reason TEXT
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_det RECORD;
+    v_liq RECORD;
+    v_new_total DOUBLE PRECISION;
+BEGIN
+    IF p_user_id IS NULL OR p_user_id <= 0 THEN
+        RAISE EXCEPTION 'AUDITORÍA ESTRICTA: Se requiere un usuario autenticado válido para ajustar liquidaciones.';
+    END IF;
+
+    IF p_reason IS NULL OR LENGTH(TRIM(p_reason)) < 5 THEN
+        RAISE EXCEPTION 'VALIDACIÓN: El motivo del ajuste es obligatorio (mínimo 5 caracteres).';
+    END IF;
+
+    SELECT * INTO v_det FROM public."CommissionLiquidationDetail" WHERE "id" = p_liquidation_detail_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'ERROR: Detalle de liquidación % no encontrado.', p_liquidation_detail_id;
+    END IF;
+
+    SELECT * INTO v_liq FROM public."CommissionLiquidation" WHERE "id" = v_det."liquidationId" FOR UPDATE;
+    IF v_liq."status" <> 'ACTIVA' THEN
+        RAISE EXCEPTION 'BLOQUEO: No se puede modificar una liquidación en estado %.', v_liq."status";
+    END IF;
+
+    IF COALESCE(v_liq."totalPaid", 0) > 0 THEN
+        RAISE EXCEPTION 'BLOQUEO: La liquidación % ya tiene pagos registrados. Utilice reversión o ajuste de pago.', v_liq."liquidationNumber";
+    END IF;
+
+    INSERT INTO public."CommissionLiquidationAdjustment" (
+        "liquidationId", "liquidationDetailId", "previousPercent", "newPercent",
+        "previousAmount", "newAmount", "reason", "userId", "createdAt"
+    ) VALUES (
+        v_det."liquidationId", v_det."id", v_det."appliedPercent", p_new_percent,
+        v_det."commissionAmount", p_new_amount, p_reason, p_user_id, CURRENT_TIMESTAMP
+    );
+
+    UPDATE public."CommissionLiquidationDetail"
+    SET "originalPercent" = COALESCE("originalPercent", "appliedPercent"),
+        "originalAmount" = COALESCE("originalAmount", "commissionAmount"),
+        "appliedPercent" = p_new_percent,
+        "commissionAmount" = p_new_amount,
+        "adjustmentReason" = p_reason,
+        "adjustedBy" = p_user_id,
+        "adjustedAt" = CURRENT_TIMESTAMP
+    WHERE "id" = p_liquidation_detail_id;
+
+    UPDATE public."CommissionOperation"
+    SET "appliedPercent" = p_new_percent,
+        "commissionAmount" = p_new_amount,
+        "updatedAt" = CURRENT_TIMESTAMP
+    WHERE "id" = v_det."operationId";
+
+    SELECT COALESCE(SUM("commissionAmount"), 0) INTO v_new_total
+    FROM public."CommissionLiquidationDetail"
+    WHERE "liquidationId" = v_det."liquidationId";
+
+    UPDATE public."CommissionLiquidation"
+    SET "totalCommission" = v_new_total,
+        "pendingPayment" = GREATEST(0, v_new_total - COALESCE("totalPaid", 0)),
+        "isZeroLiquidation" = (v_new_total <= 0),
+        "updatedAt" = CURRENT_TIMESTAMP
+    WHERE "id" = v_det."liquidationId";
+
+    INSERT INTO public."CommissionAuditLog" ("userId", "operation", "entityType", "entityId", "previousValues", "newValues", "reason", "createdAt")
+    VALUES (
+        p_user_id,
+        'AJUSTE_LIQUIDACION',
+        'CommissionLiquidationDetail',
+        v_det."id"::TEXT,
+        jsonb_build_object('percent', v_det."appliedPercent", 'amount', v_det."commissionAmount"),
+        jsonb_build_object('percent', p_new_percent, 'amount', p_new_amount, 'newLiquidationTotal', v_new_total),
+        p_reason,
+        CURRENT_TIMESTAMP
+    );
+END;
+$$;
+
+-- ============================================================================
+-- Procedimiento Almacenado: spComisionLiquidar.sql
+-- ============================================================================
+-- ============================================================================
+-- Procedimiento: spComisionLiquidar
+-- Genera un documento independiente de liquidación (con valor o en cero)
+-- ============================================================================
+DO $$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc WHERE proname = 'spcomisionliquidar' AND pronamespace = 'public'::regnamespace
+    LOOP
+        EXECUTE 'DROP PROCEDURE IF EXISTS ' || r.sig || ' CASCADE';
+    END LOOP;
+END $$;
+
+CREATE OR REPLACE PROCEDURE public.spComisionLiquidar(
+    p_user_id INTEGER,
+    p_source_system VARCHAR,
+    p_seller_id INTEGER,
+    p_seller_code VARCHAR,
+    p_seller_name VARCHAR,
+    p_period_type VARCHAR,
+    p_period_start TIMESTAMP,
+    p_period_end TIMESTAMP,
+    p_period_label VARCHAR,
+    p_operation_ids_csv TEXT,
+    p_is_zero BOOLEAN DEFAULT FALSE,
+    p_zero_reason TEXT DEFAULT NULL,
+    p_observations TEXT DEFAULT NULL,
+    p_parent_liquidation_id INTEGER DEFAULT NULL,
+    INOUT p_liquidation_id INTEGER DEFAULT NULL,
+    INOUT p_liquidation_number VARCHAR DEFAULT NULL
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_op_ids INTEGER[];
+    v_op RECORD;
+    v_global_policy VARCHAR := 'ONLY_PAID';
+    v_rule_policy VARCHAR;
+    v_total_fare DOUBLE PRECISION := 0;
+    v_total_comm DOUBLE PRECISION := 0;
+    v_seq INTEGER;
+    v_eff_percent DOUBLE PRECISION;
+    v_eff_comm DOUBLE PRECISION;
+BEGIN
+    IF p_user_id IS NULL OR p_user_id <= 0 THEN
+        RAISE EXCEPTION 'AUDITORÍA ESTRICTA: Se requiere un usuario autenticado válido para liquidar comisiones.';
+    END IF;
+
+    IF p_is_zero = TRUE AND (p_zero_reason IS NULL OR LENGTH(TRIM(p_zero_reason)) < 5) THEN
+        RAISE EXCEPTION 'VALIDACIÓN: La liquidación en cero requiere un motivo obligatorio (mínimo 5 caracteres).';
+    END IF;
+
+    SELECT string_to_array(p_operation_ids_csv, ',')::INTEGER[] INTO v_op_ids;
+    IF v_op_ids IS NULL OR array_length(v_op_ids, 1) IS NULL OR array_length(v_op_ids, 1) = 0 THEN
+        RAISE EXCEPTION 'VALIDACIÓN: Debe seleccionar al menos una operación para liquidar.';
+    END IF;
+
+    SELECT COALESCE("value", 'ONLY_PAID') INTO v_global_policy
+    FROM public."SystemParameter"
+    WHERE "code" = 'ComisionesPoliticaCartera'
+    LIMIT 1;
+
+    -- Validar operaciones antes de liquidar
+    FOR v_op IN
+        SELECT * FROM public."CommissionOperation"
+        WHERE "id" = ANY(v_op_ids)
+        FOR UPDATE
+    LOOP
+        IF v_op."liquidationStatus" IN ('LIQUIDADA_VALOR', 'LIQUIDADA_CERO') THEN
+            RAISE EXCEPTION 'BLOQUEO DE DUPLICIDAD: La operación % (Factura %) ya fue liquidada (%). Debe reversar la liquidación original antes de volver a liquidar.', v_op."id", v_op."invoiceNumber", v_op."liquidationStatus";
+        END IF;
+
+        IF v_op."appliedRuleId" IS NOT NULL THEN
+            SELECT "liquidationPolicy" INTO v_rule_policy FROM public."CommissionRule" WHERE "id" = v_op."appliedRuleId";
+        ELSE
+            v_rule_policy := v_global_policy;
+        END IF;
+
+        IF COALESCE(v_rule_policy, v_global_policy) = 'ONLY_PAID' AND v_op."portfolioStatus" <> 'PAGADA' AND p_is_zero = FALSE THEN
+            RAISE EXCEPTION 'POLÍTICA DE CARTERA: La factura % se encuentra En Cartera y la regla vigente exige pago total antes de liquidar.', v_op."invoiceNumber";
+        END IF;
+
+        v_total_fare := v_total_fare + COALESCE(v_op."fareAmount", 0);
+        IF p_is_zero = FALSE THEN
+            v_total_comm := v_total_comm + COALESCE(v_op."commissionAmount", 0);
+        END IF;
+    END LOOP;
+
+    SELECT COALESCE(MAX("id"), 0) + 1 INTO v_seq FROM public."CommissionLiquidation";
+    p_liquidation_number := 'LIQ-' || TO_CHAR(CURRENT_TIMESTAMP, 'YYYYMMDD') || '-' || LPAD(v_seq::TEXT, 5, '0');
+
+    INSERT INTO public."CommissionLiquidation" (
+        "liquidationNumber", "sourceSystem", "sellerId", "sellerCode", "sellerName",
+        "periodType", "periodStart", "periodEnd", "periodLabel",
+        "status", "isZeroLiquidation", "zeroReason", "observations",
+        "totalFare", "totalCommission", "totalPaid", "pendingPayment", "paymentStatus",
+        "parentLiquidationId", "createdBy", "createdAt", "updatedAt"
+    ) VALUES (
+        p_liquidation_number, COALESCE(p_source_system, 'ZEUS'), p_seller_id, p_seller_code, COALESCE(p_seller_name, 'VENDEDOR'),
+        COALESCE(p_period_type, 'MENSUAL'), p_period_start, p_period_end, p_period_label,
+        'ACTIVA', p_is_zero, p_zero_reason, p_observations,
+        v_total_fare, v_total_comm, 0, v_total_comm,
+        CASE WHEN p_is_zero = TRUE OR v_total_comm <= 0 THEN 'NO_APLICA' ELSE 'PENDIENTE' END,
+        p_parent_liquidation_id, p_user_id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+    ) RETURNING "id" INTO p_liquidation_id;
+
+    FOR v_op IN SELECT * FROM public."CommissionOperation" WHERE "id" = ANY(v_op_ids)
+    LOOP
+        v_eff_percent := CASE WHEN p_is_zero = TRUE THEN 0 ELSE COALESCE(v_op."appliedPercent", 0) END;
+        v_eff_comm := CASE WHEN p_is_zero = TRUE THEN 0 ELSE COALESCE(v_op."commissionAmount", 0) END;
+
+        INSERT INTO public."CommissionLiquidationDetail" (
+            "liquidationId", "operationId", "invoiceNumber", "ticketOrService", "sellerCode",
+            "providerName", "serviceCategory", "fareAmount", "appliedRuleId", "appliedPercent", "commissionAmount", "createdAt"
+        ) VALUES (
+            p_liquidation_id, v_op."id", v_op."invoiceNumber", v_op."ticketOrService", v_op."sellerCode",
+            v_op."providerName", v_op."serviceCategory", COALESCE(v_op."fareAmount", 0), v_op."appliedRuleId", v_eff_percent, v_eff_comm, CURRENT_TIMESTAMP
+        );
+
+        UPDATE public."CommissionOperation"
+        SET "liquidationStatus" = CASE WHEN p_is_zero = TRUE THEN 'LIQUIDADA_CERO' ELSE 'LIQUIDADA_VALOR' END,
+            "liquidationPeriod" = p_period_label,
+            "paymentStatus" = CASE WHEN p_is_zero = TRUE OR v_eff_comm <= 0 THEN 'NO_APLICA' ELSE 'PENDIENTE' END,
+            "updatedAt" = CURRENT_TIMESTAMP
+        WHERE "id" = v_op."id";
+    END LOOP;
+
+    INSERT INTO public."CommissionAuditLog" ("userId", "operation", "entityType", "entityId", "newValues", "reason", "createdAt")
+    VALUES (
+        p_user_id,
+        CASE WHEN p_is_zero = TRUE THEN 'LIQUIDACION_CERO' ELSE 'LIQUIDACION_VALOR' END,
+        'CommissionLiquidation',
+        p_liquidation_number,
+        jsonb_build_object('liquidationId', p_liquidation_id, 'totalCommission', v_total_comm, 'periodLabel', p_period_label, 'operationIds', p_operation_ids_csv),
+        p_zero_reason,
+        CURRENT_TIMESTAMP
+    );
+END;
+$$;
+
+-- ============================================================================
+-- Procedimiento Almacenado: spComisionPagoRegistrar.sql
+-- ============================================================================
+-- ============================================================================
+-- Procedimiento: spComisionPagoRegistrar
+-- Registra pagos totales o parciales independientes a vendedores
+-- ============================================================================
+DO $$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc WHERE proname = 'spcomisionpagoregistrar' AND pronamespace = 'public'::regnamespace
+    LOOP
+        EXECUTE 'DROP PROCEDURE IF EXISTS ' || r.sig || ' CASCADE';
+    END LOOP;
+END $$;
+
+CREATE OR REPLACE PROCEDURE public.spComisionPagoRegistrar(
+    p_user_id INTEGER,
+    p_liquidation_id INTEGER,
+    p_payment_date TIMESTAMP,
+    p_amount DOUBLE PRECISION,
+    p_payment_method VARCHAR,
+    p_reference VARCHAR DEFAULT NULL,
+    p_notes TEXT DEFAULT NULL,
+    p_is_adjustment BOOLEAN DEFAULT FALSE,
+    INOUT p_payment_id INTEGER DEFAULT NULL,
+    INOUT p_payment_number VARCHAR DEFAULT NULL
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_liq RECORD;
+    v_new_paid DOUBLE PRECISION;
+    v_new_pending DOUBLE PRECISION;
+    v_new_status VARCHAR;
+    v_seq INTEGER;
+BEGIN
+    IF p_user_id IS NULL OR p_user_id <= 0 THEN
+        RAISE EXCEPTION 'AUDITORÍA ESTRICTA: Se requiere un usuario autenticado válido para registrar pagos.';
+    END IF;
+
+    IF p_amount IS NULL OR p_amount <= 0 THEN
+        RAISE EXCEPTION 'VALIDACIÓN: El valor del pago debe ser mayor a cero.';
+    END IF;
+
+    SELECT * INTO v_liq FROM public."CommissionLiquidation" WHERE "id" = p_liquidation_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'ERROR: Liquidación % no encontrada.', p_liquidation_id;
+    END IF;
+
+    IF v_liq."status" <> 'ACTIVA' THEN
+        RAISE EXCEPTION 'ERROR: No se pueden registrar pagos sobre una liquidación en estado %.', v_liq."status";
+    END IF;
+
+    IF v_liq."isZeroLiquidation" = TRUE THEN
+        RAISE EXCEPTION 'ERROR: Una liquidación en cero no admite pagos.';
+    END IF;
+
+    IF p_is_adjustment = FALSE AND p_amount > (COALESCE(v_liq."pendingPayment", 0) + 0.01) THEN
+        RAISE EXCEPTION 'SOBREPAGO BLOQUEADO: El valor a pagar ($%) supera el saldo pendiente ($%).', p_amount, v_liq."pendingPayment";
+    END IF;
+
+    SELECT COALESCE(MAX("id"), 0) + 1 INTO v_seq FROM public."CommissionPayment";
+    p_payment_number := 'PAY-' || TO_CHAR(CURRENT_TIMESTAMP, 'YYYYMMDD') || '-' || LPAD(v_seq::TEXT, 5, '0');
+
+    INSERT INTO public."CommissionPayment" (
+        "paymentNumber", "liquidationId", "sellerId", "sellerCode", "paymentDate",
+        "amount", "paymentMethod", "reference", "notes", "isAdjustment", "createdBy", "createdAt"
+    ) VALUES (
+        p_payment_number, p_liquidation_id, v_liq."sellerId", v_liq."sellerCode", COALESCE(p_payment_date, CURRENT_TIMESTAMP),
+        p_amount, COALESCE(p_payment_method, 'TRANSFERENCIA'), p_reference, p_notes, p_is_adjustment, p_user_id, CURRENT_TIMESTAMP
+    ) RETURNING "id" INTO p_payment_id;
+
+    v_new_paid := COALESCE(v_liq."totalPaid", 0) + p_amount;
+    v_new_pending := GREATEST(0, COALESCE(v_liq."totalCommission", 0) - v_new_paid);
+    v_new_status := CASE WHEN v_new_pending <= 0.01 THEN 'PAGADA' ELSE 'PAGO_PARCIAL' END;
+
+    UPDATE public."CommissionLiquidation"
+    SET "totalPaid" = v_new_paid,
+        "pendingPayment" = v_new_pending,
+        "paymentStatus" = v_new_status,
+        "updatedAt" = CURRENT_TIMESTAMP
+    WHERE "id" = p_liquidation_id;
+
+    UPDATE public."CommissionOperation" op
+    SET "paymentStatus" = v_new_status,
+        "updatedAt" = CURRENT_TIMESTAMP
+    FROM public."CommissionLiquidationDetail" det
+    WHERE det."liquidationId" = p_liquidation_id
+      AND det."operationId" = op."id";
+
+    INSERT INTO public."CommissionAuditLog" ("userId", "operation", "entityType", "entityId", "previousValues", "newValues", "reason", "createdAt")
+    VALUES (
+        p_user_id,
+        'PAGO_COMISION',
+        'CommissionPayment',
+        p_payment_number,
+        jsonb_build_object('totalPaid', v_liq."totalPaid", 'pendingPayment', v_liq."pendingPayment"),
+        jsonb_build_object('amount', p_amount, 'newPaid', v_new_paid, 'newPending', v_new_pending, 'paymentStatus', v_new_status),
+        p_notes,
+        CURRENT_TIMESTAMP
+    );
+END;
+$$;
+
+-- ============================================================================
+-- Procedimiento Almacenado: spComisionReversar.sql
+-- ============================================================================
+-- ============================================================================
+-- Procedimiento: spComisionReversar
+-- Reversa una liquidación activa mediante documento independiente y habilita operaciones
+-- ============================================================================
+DO $$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc WHERE proname = 'spcomisionreversar' AND pronamespace = 'public'::regnamespace
+    LOOP
+        EXECUTE 'DROP PROCEDURE IF EXISTS ' || r.sig || ' CASCADE';
+    END LOOP;
+END $$;
+
+CREATE OR REPLACE PROCEDURE public.spComisionReversar(
+    p_user_id INTEGER,
+    p_authorized_by INTEGER,
+    p_liquidation_id INTEGER,
+    p_reason TEXT,
+    INOUT p_reversal_id INTEGER DEFAULT NULL,
+    INOUT p_reversal_number VARCHAR DEFAULT NULL
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_liq RECORD;
+    v_seq INTEGER;
+BEGIN
+    IF p_user_id IS NULL OR p_user_id <= 0 OR p_authorized_by IS NULL OR p_authorized_by <= 0 THEN
+        RAISE EXCEPTION 'AUDITORÍA ESTRICTA: Se requiere usuario ejecutor y usuario autorizador válidos para reversar.';
+    END IF;
+
+    IF p_reason IS NULL OR LENGTH(TRIM(p_reason)) < 5 THEN
+        RAISE EXCEPTION 'VALIDACIÓN: El motivo de reversión es obligatorio (mínimo 5 caracteres).';
+    END IF;
+
+    SELECT * INTO v_liq FROM public."CommissionLiquidation" WHERE "id" = p_liquidation_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'ERROR: Liquidación % no encontrada.', p_liquidation_id;
+    END IF;
+
+    IF v_liq."status" <> 'ACTIVA' THEN
+        RAISE EXCEPTION 'ERROR: La liquidación % ya se encuentra en estado %.', v_liq."liquidationNumber", v_liq."status";
+    END IF;
+
+    IF COALESCE(v_liq."totalPaid", 0) > 0 THEN
+        RAISE EXCEPTION 'BLOQUEO: La liquidación % tiene pagos registrados ($%). No puede reversarse directamente.', v_liq."liquidationNumber", v_liq."totalPaid";
+    END IF;
+
+    SELECT COALESCE(MAX("id"), 0) + 1 INTO v_seq FROM public."CommissionReversal";
+    p_reversal_number := 'REV-' || TO_CHAR(CURRENT_TIMESTAMP, 'YYYYMMDD') || '-' || LPAD(v_seq::TEXT, 5, '0');
+
+    INSERT INTO public."CommissionReversal" ("reversalNumber", "liquidationId", "reason", "authorizedBy", "createdBy", "createdAt")
+    VALUES (p_reversal_number, p_liquidation_id, p_reason, p_authorized_by, p_user_id, CURRENT_TIMESTAMP)
+    RETURNING "id" INTO p_reversal_id;
+
+    UPDATE public."CommissionLiquidation"
+    SET "status" = 'REVERSADA',
+        "reversalId" = p_reversal_id,
+        "updatedAt" = CURRENT_TIMESTAMP
+    WHERE "id" = p_liquidation_id;
+
+    UPDATE public."CommissionOperation" op
+    SET "liquidationStatus" = 'REVERSADA',
+        "paymentStatus" = 'NO_APLICA',
+        "updatedAt" = CURRENT_TIMESTAMP
+    FROM public."CommissionLiquidationDetail" det
+    WHERE det."liquidationId" = p_liquidation_id
+      AND det."operationId" = op."id";
+
+    INSERT INTO public."CommissionAuditLog" ("userId", "operation", "entityType", "entityId", "previousValues", "newValues", "reason", "createdAt")
+    VALUES (
+        p_user_id,
+        'REVERSION_LIQUIDACION',
+        'CommissionLiquidation',
+        v_liq."liquidationNumber",
+        jsonb_build_object('status', v_liq."status", 'totalCommission', v_liq."totalCommission"),
+        jsonb_build_object('status', 'REVERSADA', 'reversalNumber', p_reversal_number, 'authorizedBy', p_authorized_by),
+        p_reason,
+        CURRENT_TIMESTAMP
+    );
 END;
 $$;
 

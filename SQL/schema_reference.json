@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "generatedAt": "2026-11-27T03:38:59.075Z",
+    "generatedAt": "2026-12-01T23:23:21.456Z",
     "databaseName": "Korex_colaereo"
   },
   "tables": {
@@ -1736,6 +1736,1115 @@
           "foreignColumn": "id"
         }
       ],
+      "uniques": []
+    },
+    "CommissionAuditLog": {
+      "columns": {
+        "id": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "nextval('\"CommissionAuditLog_id_seq\"'::regclass)"
+        },
+        "userId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "operation": {
+          "dataType": "character varying",
+          "maxLength": 80,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "entityType": {
+          "dataType": "character varying",
+          "maxLength": 80,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "entityId": {
+          "dataType": "character varying",
+          "maxLength": 100,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "previousValues": {
+          "dataType": "jsonb",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "newValues": {
+          "dataType": "jsonb",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "reason": {
+          "dataType": "text",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "createdAt": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "CURRENT_TIMESTAMP"
+        }
+      },
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [],
+      "uniques": []
+    },
+    "CommissionEmailLog": {
+      "columns": {
+        "id": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "nextval('\"CommissionEmailLog_id_seq\"'::regclass)"
+        },
+        "liquidationId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "sellerId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "sellerCode": {
+          "dataType": "character varying",
+          "maxLength": 50,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "recipientEmail": {
+          "dataType": "character varying",
+          "maxLength": 255,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "periodLabel": {
+          "dataType": "character varying",
+          "maxLength": 150,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "attachmentType": {
+          "dataType": "character varying",
+          "maxLength": 20,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "attachmentName": {
+          "dataType": "character varying",
+          "maxLength": 255,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "status": {
+          "dataType": "character varying",
+          "maxLength": 30,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "errorMessage": {
+          "dataType": "text",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "sentBy": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "sentAt": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "CURRENT_TIMESTAMP"
+        }
+      },
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [],
+      "uniques": []
+    },
+    "CommissionLiquidation": {
+      "columns": {
+        "id": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "nextval('\"CommissionLiquidation_id_seq\"'::regclass)"
+        },
+        "liquidationNumber": {
+          "dataType": "character varying",
+          "maxLength": 100,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "sourceSystem": {
+          "dataType": "character varying",
+          "maxLength": 20,
+          "isNullable": "NO",
+          "columnDefault": "'ZEUS'::character varying"
+        },
+        "sellerId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "sellerCode": {
+          "dataType": "character varying",
+          "maxLength": 50,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "sellerName": {
+          "dataType": "character varying",
+          "maxLength": 200,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "periodType": {
+          "dataType": "character varying",
+          "maxLength": 30,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "periodStart": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "periodEnd": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "periodLabel": {
+          "dataType": "character varying",
+          "maxLength": 150,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "status": {
+          "dataType": "character varying",
+          "maxLength": 30,
+          "isNullable": "NO",
+          "columnDefault": "'ACTIVA'::character varying"
+        },
+        "isZeroLiquidation": {
+          "dataType": "boolean",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "false"
+        },
+        "zeroReason": {
+          "dataType": "text",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "observations": {
+          "dataType": "text",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "totalFare": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "0"
+        },
+        "totalCommission": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "0"
+        },
+        "totalPaid": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "0"
+        },
+        "pendingPayment": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "0"
+        },
+        "paymentStatus": {
+          "dataType": "character varying",
+          "maxLength": 30,
+          "isNullable": "NO",
+          "columnDefault": "'PENDIENTE'::character varying"
+        },
+        "parentLiquidationId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "reversalId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "createdBy": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "createdAt": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "CURRENT_TIMESTAMP"
+        },
+        "updatedAt": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "CURRENT_TIMESTAMP"
+        }
+      },
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [],
+      "uniques": [
+        {
+          "constraintName": "CommissionLiquidation_liquidationNumber_key",
+          "columnName": "liquidationNumber"
+        }
+      ]
+    },
+    "CommissionLiquidationAdjustment": {
+      "columns": {
+        "id": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "nextval('\"CommissionLiquidationAdjustment_id_seq\"'::regclass)"
+        },
+        "liquidationId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "liquidationDetailId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "previousPercent": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "newPercent": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "previousAmount": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "newAmount": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "reason": {
+          "dataType": "text",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "userId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "createdAt": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "CURRENT_TIMESTAMP"
+        }
+      },
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [],
+      "uniques": []
+    },
+    "CommissionLiquidationDetail": {
+      "columns": {
+        "id": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "nextval('\"CommissionLiquidationDetail_id_seq\"'::regclass)"
+        },
+        "liquidationId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "operationId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "invoiceNumber": {
+          "dataType": "character varying",
+          "maxLength": 100,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "ticketOrService": {
+          "dataType": "character varying",
+          "maxLength": 255,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "sellerCode": {
+          "dataType": "character varying",
+          "maxLength": 50,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "providerName": {
+          "dataType": "character varying",
+          "maxLength": 255,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "serviceCategory": {
+          "dataType": "character varying",
+          "maxLength": 30,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "fareAmount": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "0"
+        },
+        "appliedRuleId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "appliedPercent": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "0"
+        },
+        "commissionAmount": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "0"
+        },
+        "originalPercent": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "originalAmount": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "adjustmentReason": {
+          "dataType": "text",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "adjustedBy": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "adjustedAt": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "createdAt": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "CURRENT_TIMESTAMP"
+        }
+      },
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [
+        {
+          "constraintName": "CommissionLiquidationDetail_liquidationId_fkey",
+          "columnName": "liquidationId",
+          "foreignTable": "CommissionLiquidation",
+          "foreignColumn": "id"
+        },
+        {
+          "constraintName": "CommissionLiquidationDetail_operationId_fkey",
+          "columnName": "operationId",
+          "foreignTable": "CommissionOperation",
+          "foreignColumn": "id"
+        }
+      ],
+      "uniques": []
+    },
+    "CommissionOperation": {
+      "columns": {
+        "id": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "nextval('\"CommissionOperation_id_seq\"'::regclass)"
+        },
+        "operationKey": {
+          "dataType": "character varying",
+          "maxLength": 255,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "sourceSystem": {
+          "dataType": "character varying",
+          "maxLength": 20,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "sourceInvoiceId": {
+          "dataType": "character varying",
+          "maxLength": 100,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "sourceLineId": {
+          "dataType": "character varying",
+          "maxLength": 100,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "invoiceNumber": {
+          "dataType": "character varying",
+          "maxLength": 100,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "invoiceDate": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "ticketOrService": {
+          "dataType": "character varying",
+          "maxLength": 255,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "passengerName": {
+          "dataType": "character varying",
+          "maxLength": 255,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "providerName": {
+          "dataType": "character varying",
+          "maxLength": 255,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "airlineCode": {
+          "dataType": "character varying",
+          "maxLength": 50,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "airlineNation": {
+          "dataType": "character varying",
+          "maxLength": 30,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "originCity": {
+          "dataType": "character varying",
+          "maxLength": 100,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "destinationCity": {
+          "dataType": "character varying",
+          "maxLength": 100,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "originCountry": {
+          "dataType": "character varying",
+          "maxLength": 100,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "routeDescription": {
+          "dataType": "character varying",
+          "maxLength": 255,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "fareClass": {
+          "dataType": "character varying",
+          "maxLength": 50,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "serviceCategory": {
+          "dataType": "character varying",
+          "maxLength": 30,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "zeusConceptCode": {
+          "dataType": "character varying",
+          "maxLength": 50,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "korexProductId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "sellerId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "sellerCode": {
+          "dataType": "character varying",
+          "maxLength": 50,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "sellerName": {
+          "dataType": "character varying",
+          "maxLength": 200,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "classificationId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "fareAmount": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "0"
+        },
+        "totalInvoice": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "0"
+        },
+        "pendingBalance": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "0"
+        },
+        "portfolioStatus": {
+          "dataType": "character varying",
+          "maxLength": 30,
+          "isNullable": "NO",
+          "columnDefault": "'EN_CARTERA'::character varying"
+        },
+        "appliedRuleId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "appliedPercent": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "0"
+        },
+        "commissionAmount": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "0"
+        },
+        "liquidationStatus": {
+          "dataType": "character varying",
+          "maxLength": 30,
+          "isNullable": "NO",
+          "columnDefault": "'PENDIENTE'::character varying"
+        },
+        "liquidationPeriod": {
+          "dataType": "character varying",
+          "maxLength": 100,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "paymentStatus": {
+          "dataType": "character varying",
+          "maxLength": 30,
+          "isNullable": "NO",
+          "columnDefault": "'NO_APLICA'::character varying"
+        },
+        "calculatedAt": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "CURRENT_TIMESTAMP"
+        },
+        "createdAt": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "CURRENT_TIMESTAMP"
+        },
+        "updatedAt": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "CURRENT_TIMESTAMP"
+        }
+      },
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [],
+      "uniques": [
+        {
+          "constraintName": "CommissionOperation_operationKey_key",
+          "columnName": "operationKey"
+        }
+      ]
+    },
+    "CommissionPayment": {
+      "columns": {
+        "id": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "nextval('\"CommissionPayment_id_seq\"'::regclass)"
+        },
+        "paymentNumber": {
+          "dataType": "character varying",
+          "maxLength": 100,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "liquidationId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "sellerId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "sellerCode": {
+          "dataType": "character varying",
+          "maxLength": 50,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "paymentDate": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "amount": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "paymentMethod": {
+          "dataType": "character varying",
+          "maxLength": 100,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "reference": {
+          "dataType": "character varying",
+          "maxLength": 150,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "notes": {
+          "dataType": "text",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "isAdjustment": {
+          "dataType": "boolean",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "false"
+        },
+        "createdBy": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "createdAt": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "CURRENT_TIMESTAMP"
+        }
+      },
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [
+        {
+          "constraintName": "CommissionPayment_liquidationId_fkey",
+          "columnName": "liquidationId",
+          "foreignTable": "CommissionLiquidation",
+          "foreignColumn": "id"
+        }
+      ],
+      "uniques": [
+        {
+          "constraintName": "CommissionPayment_paymentNumber_key",
+          "columnName": "paymentNumber"
+        }
+      ]
+    },
+    "CommissionReversal": {
+      "columns": {
+        "id": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "nextval('\"CommissionReversal_id_seq\"'::regclass)"
+        },
+        "reversalNumber": {
+          "dataType": "character varying",
+          "maxLength": 100,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "liquidationId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "reason": {
+          "dataType": "text",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "authorizedBy": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "createdBy": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "createdAt": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "CURRENT_TIMESTAMP"
+        }
+      },
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [
+        {
+          "constraintName": "CommissionReversal_liquidationId_fkey",
+          "columnName": "liquidationId",
+          "foreignTable": "CommissionLiquidation",
+          "foreignColumn": "id"
+        }
+      ],
+      "uniques": [
+        {
+          "constraintName": "CommissionReversal_reversalNumber_key",
+          "columnName": "reversalNumber"
+        }
+      ]
+    },
+    "CommissionRule": {
+      "columns": {
+        "id": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "nextval('\"CommissionRule_id_seq\"'::regclass)"
+        },
+        "name": {
+          "dataType": "character varying",
+          "maxLength": 200,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "priorityLevel": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "5"
+        },
+        "sellerId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "classificationId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "airlineCode": {
+          "dataType": "character varying",
+          "maxLength": 50,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "airlineNationality": {
+          "dataType": "character varying",
+          "maxLength": 30,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "zeusConceptCode": {
+          "dataType": "character varying",
+          "maxLength": 50,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "korexProductId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "serviceCategory": {
+          "dataType": "character varying",
+          "maxLength": 30,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "originCountry": {
+          "dataType": "character varying",
+          "maxLength": 100,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "originCity": {
+          "dataType": "character varying",
+          "maxLength": 100,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "destinationCity": {
+          "dataType": "character varying",
+          "maxLength": 100,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "routePattern": {
+          "dataType": "character varying",
+          "maxLength": 200,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "fareClass": {
+          "dataType": "character varying",
+          "maxLength": 50,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "commissionPercent": {
+          "dataType": "double precision",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "0"
+        },
+        "liquidationPolicy": {
+          "dataType": "character varying",
+          "maxLength": 30,
+          "isNullable": "NO",
+          "columnDefault": "'ONLY_PAID'::character varying"
+        },
+        "validFrom": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "validTo": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "isActive": {
+          "dataType": "boolean",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "true"
+        },
+        "createdBy": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "updatedBy": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "createdAt": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "CURRENT_TIMESTAMP"
+        },
+        "updatedAt": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "CURRENT_TIMESTAMP"
+        }
+      },
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [],
+      "uniques": []
+    },
+    "CommissionRuleHistory": {
+      "columns": {
+        "id": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "nextval('\"CommissionRuleHistory_id_seq\"'::regclass)"
+        },
+        "ruleId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "action": {
+          "dataType": "character varying",
+          "maxLength": 30,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "previousData": {
+          "dataType": "jsonb",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "newData": {
+          "dataType": "jsonb",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "reason": {
+          "dataType": "text",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "userId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "createdAt": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "CURRENT_TIMESTAMP"
+        }
+      },
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [],
       "uniques": []
     },
     "Countries": {
@@ -6071,6 +7180,12 @@
           "maxLength": null,
           "isNullable": "NO",
           "columnDefault": "true"
+        },
+        "classificationId": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
         }
       },
       "primaryKey": [
@@ -6078,6 +7193,68 @@
       ],
       "foreignKeys": [],
       "uniques": []
+    },
+    "SellerClassification": {
+      "columns": {
+        "id": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "nextval('\"SellerClassification_id_seq\"'::regclass)"
+        },
+        "code": {
+          "dataType": "character varying",
+          "maxLength": 50,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "name": {
+          "dataType": "character varying",
+          "maxLength": 150,
+          "isNullable": "NO",
+          "columnDefault": null
+        },
+        "description": {
+          "dataType": "text",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "isActive": {
+          "dataType": "boolean",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "true"
+        },
+        "createdBy": {
+          "dataType": "integer",
+          "maxLength": null,
+          "isNullable": "YES",
+          "columnDefault": null
+        },
+        "createdAt": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "CURRENT_TIMESTAMP"
+        },
+        "updatedAt": {
+          "dataType": "timestamp without time zone",
+          "maxLength": null,
+          "isNullable": "NO",
+          "columnDefault": "CURRENT_TIMESTAMP"
+        }
+      },
+      "primaryKey": [
+        "id"
+      ],
+      "foreignKeys": [],
+      "uniques": [
+        {
+          "constraintName": "SellerClassification_code_key",
+          "columnName": "code"
+        }
+      ]
     },
     "SysConsecutivo": {
       "columns": {
@@ -6764,10 +7941,6 @@
       "tableName": "NotasCreditoNoRef",
       "definition": "CREATE INDEX idx_notas_credito_no_ref_factura ON public.\"NotasCreditoNoRef\" USING btree (factura_fuente, factura_serie, factura_numero)"
     },
-    "Seller_code_key": {
-      "tableName": "Seller",
-      "definition": "CREATE UNIQUE INDEX \"Seller_code_key\" ON public.\"Seller\" USING btree (code) WITH (fillfactor='100', deduplicate_items='true')"
-    },
     "SystemParameter_code_key": {
       "tableName": "SystemParameter",
       "definition": "CREATE UNIQUE INDEX \"SystemParameter_code_key\" ON public.\"SystemParameter\" USING btree (code) WITH (fillfactor='100', deduplicate_items='true')"
@@ -6791,6 +7964,10 @@
     "DraftWork_userId_idx": {
       "tableName": "DraftWork",
       "definition": "CREATE INDEX \"DraftWork_userId_idx\" ON public.\"DraftWork\" USING btree (\"userId\")"
+    },
+    "Seller_code_key": {
+      "tableName": "Seller",
+      "definition": "CREATE UNIQUE INDEX \"Seller_code_key\" ON public.\"Seller\" USING btree (code) WITH (fillfactor='100', deduplicate_items='true')"
     },
     "Combo_code_key": {
       "tableName": "Combo",
@@ -6880,6 +8057,22 @@
       "tableName": "CreditCard",
       "definition": "CREATE UNIQUE INDEX \"CreditCard_code_key\" ON public.\"CreditCard\" USING btree (code) WITH (fillfactor='100', deduplicate_items='true')"
     },
+    "idx_commission_rule_priority": {
+      "tableName": "CommissionRule",
+      "definition": "CREATE INDEX idx_commission_rule_priority ON public.\"CommissionRule\" USING btree (\"priorityLevel\", \"isActive\")"
+    },
+    "idx_commission_rule_seller": {
+      "tableName": "CommissionRule",
+      "definition": "CREATE INDEX idx_commission_rule_seller ON public.\"CommissionRule\" USING btree (\"sellerId\")"
+    },
+    "idx_commission_rule_class": {
+      "tableName": "CommissionRule",
+      "definition": "CREATE INDEX idx_commission_rule_class ON public.\"CommissionRule\" USING btree (\"classificationId\")"
+    },
+    "idx_commission_rule_dates": {
+      "tableName": "CommissionRule",
+      "definition": "CREATE INDEX idx_commission_rule_dates ON public.\"CommissionRule\" USING btree (\"validFrom\", \"validTo\")"
+    },
     "idx_sysconsecutivo_codigo": {
       "tableName": "SysConsecutivo",
       "definition": "CREATE INDEX idx_sysconsecutivo_codigo ON public.\"SysConsecutivo\" USING btree (codigo)"
@@ -6895,6 +8088,78 @@
     "bookingds_code_key": {
       "tableName": "BookingGDS",
       "definition": "CREATE UNIQUE INDEX bookingds_code_key ON public.\"BookingGDS\" USING btree (code) WITH (fillfactor='100', deduplicate_items='true')"
+    },
+    "idx_commission_rule_hist_rule": {
+      "tableName": "CommissionRuleHistory",
+      "definition": "CREATE INDEX idx_commission_rule_hist_rule ON public.\"CommissionRuleHistory\" USING btree (\"ruleId\")"
+    },
+    "idx_comm_liq_seller": {
+      "tableName": "CommissionLiquidation",
+      "definition": "CREATE INDEX idx_comm_liq_seller ON public.\"CommissionLiquidation\" USING btree (\"sellerId\", \"sellerCode\")"
+    },
+    "idx_comm_liq_status": {
+      "tableName": "CommissionLiquidation",
+      "definition": "CREATE INDEX idx_comm_liq_status ON public.\"CommissionLiquidation\" USING btree (status, \"paymentStatus\")"
+    },
+    "idx_comm_liq_period": {
+      "tableName": "CommissionLiquidation",
+      "definition": "CREATE INDEX idx_comm_liq_period ON public.\"CommissionLiquidation\" USING btree (\"periodStart\", \"periodEnd\")"
+    },
+    "idx_comm_liq_det_liq": {
+      "tableName": "CommissionLiquidationDetail",
+      "definition": "CREATE INDEX idx_comm_liq_det_liq ON public.\"CommissionLiquidationDetail\" USING btree (\"liquidationId\")"
+    },
+    "idx_comm_liq_det_op": {
+      "tableName": "CommissionLiquidationDetail",
+      "definition": "CREATE INDEX idx_comm_liq_det_op ON public.\"CommissionLiquidationDetail\" USING btree (\"operationId\")"
+    },
+    "idx_comm_op_invoice": {
+      "tableName": "CommissionOperation",
+      "definition": "CREATE INDEX idx_comm_op_invoice ON public.\"CommissionOperation\" USING btree (\"invoiceNumber\")"
+    },
+    "idx_comm_op_seller": {
+      "tableName": "CommissionOperation",
+      "definition": "CREATE INDEX idx_comm_op_seller ON public.\"CommissionOperation\" USING btree (\"sellerCode\", \"sellerId\")"
+    },
+    "idx_comm_op_status": {
+      "tableName": "CommissionOperation",
+      "definition": "CREATE INDEX idx_comm_op_status ON public.\"CommissionOperation\" USING btree (\"portfolioStatus\", \"liquidationStatus\")"
+    },
+    "idx_comm_op_category": {
+      "tableName": "CommissionOperation",
+      "definition": "CREATE INDEX idx_comm_op_category ON public.\"CommissionOperation\" USING btree (\"serviceCategory\")"
+    },
+    "idx_comm_op_date": {
+      "tableName": "CommissionOperation",
+      "definition": "CREATE INDEX idx_comm_op_date ON public.\"CommissionOperation\" USING btree (\"invoiceDate\")"
+    },
+    "idx_comm_adj_liq": {
+      "tableName": "CommissionLiquidationAdjustment",
+      "definition": "CREATE INDEX idx_comm_adj_liq ON public.\"CommissionLiquidationAdjustment\" USING btree (\"liquidationId\")"
+    },
+    "idx_comm_rev_liq": {
+      "tableName": "CommissionReversal",
+      "definition": "CREATE INDEX idx_comm_rev_liq ON public.\"CommissionReversal\" USING btree (\"liquidationId\")"
+    },
+    "idx_comm_pay_liq": {
+      "tableName": "CommissionPayment",
+      "definition": "CREATE INDEX idx_comm_pay_liq ON public.\"CommissionPayment\" USING btree (\"liquidationId\")"
+    },
+    "idx_comm_pay_seller": {
+      "tableName": "CommissionPayment",
+      "definition": "CREATE INDEX idx_comm_pay_seller ON public.\"CommissionPayment\" USING btree (\"sellerId\", \"sellerCode\")"
+    },
+    "idx_comm_email_liq": {
+      "tableName": "CommissionEmailLog",
+      "definition": "CREATE INDEX idx_comm_email_liq ON public.\"CommissionEmailLog\" USING btree (\"liquidationId\")"
+    },
+    "idx_comm_audit_entity": {
+      "tableName": "CommissionAuditLog",
+      "definition": "CREATE INDEX idx_comm_audit_entity ON public.\"CommissionAuditLog\" USING btree (\"entityType\", \"entityId\")"
+    },
+    "idx_comm_audit_user": {
+      "tableName": "CommissionAuditLog",
+      "definition": "CREATE INDEX idx_comm_audit_user ON public.\"CommissionAuditLog\" USING btree (\"userId\")"
     }
   },
   "routines": {
@@ -7148,11 +8413,6 @@
       "returnType": "record",
       "definition": "CREATE OR REPLACE PROCEDURE public.\"spPreCotizacionCrear\"(IN p_data jsonb, IN p_acting_user_id integer, OUT p_pre_quotation_id integer, OUT p_consecutivo integer, OUT p_mensaje_resultado text)\n LANGUAGE plpgsql\nAS $procedure$\r\nDECLARE\r\n    v_consecutivo INT;\r\n    v_branch_id INT;\r\nBEGIN\r\n    IF p_acting_user_id IS NULL OR p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public.\"User\" WHERE id = p_acting_user_id) THEN\n        p_pre_quotation_id := 0;\n        p_consecutivo := 0;\n        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que crea la pre-cotización. Por favor inicie sesión nuevamente.';\n        RETURN;\n    END IF;\n\n    v_branch_id := NULLIF(p_data->>'branchId', '')::INT;\r\n\r\n    IF v_branch_id IS NULL THEN\r\n        p_pre_quotation_id := 0;\r\n        p_consecutivo := 0;\r\n        p_mensaje_resultado := 'ERROR: La sucursal es obligatoria.';\r\n        RETURN;\r\n    END IF;\r\n\r\n    -- Obtener el consecutivo único compartido de la secuencia\r\n    v_consecutivo := nextval('public.seq_quotation_consecutivo')::INT;\r\n\r\n    INSERT INTO public.\"PreQuotation\" (\r\n        consecutivo,\r\n        \"clientNameText\",\r\n        \"clientId\",\r\n        \"headerDescription\",\r\n        \"providerId\",\r\n        \"ticketPrinterId\",\r\n        \"sellerId\",\r\n        \"branchId\",\r\n        \"preQuotationType\",\r\n        \"quotationNotice\",\r\n        \"noticeResponse\",\r\n        \"startDate\",\r\n        \"endDate\",\r\n        \"customFields\",\r\n        \"state\",\r\n        \"userId\",\r\n        \"createdAt\",\r\n        \"updatedAt\"\r\n    ) VALUES (\r\n        v_consecutivo,\r\n        p_data->>'clientNameText',\r\n        NULLIF(p_data->>'clientId', '')::INT,\r\n        p_data->>'headerDescription',\r\n        NULLIF(p_data->>'providerId', '')::INT,\r\n        NULLIF(p_data->>'ticketPrinterId', '')::INT,\r\n        NULLIF(p_data->>'sellerId', '')::INT,\r\n        v_branch_id,\r\n        COALESCE(NULLIF(p_data->>'preQuotationType', ''), 'General'),\r\n        p_data->>'quotationNotice',\r\n        p_data->>'noticeResponse',\r\n        CASE WHEN p_data->>'startDate' IS NOT NULL AND p_data->>'startDate' <> '' THEN (p_data->>'startDate')::TIMESTAMP ELSE NULL END,\r\n        CASE WHEN p_data->>'endDate' IS NOT NULL AND p_data->>'endDate' <> '' THEN (p_data->>'endDate')::TIMESTAMP ELSE NULL END,\r\n        COALESCE(p_data->'customFields', '{}'::jsonb),\r\n        'POR COTIZAR',\r\n        p_acting_user_id,\r\n        CURRENT_TIMESTAMP,\r\n        CURRENT_TIMESTAMP\r\n    ) RETURNING id INTO p_pre_quotation_id;\r\n\r\n    -- Historial de estado inicial\r\n    INSERT INTO public.\"PreQuotationStateHistory\" (\"preQuotationId\", \"state\", \"description\", \"userId\", \"createdAt\")\r\n    VALUES (p_pre_quotation_id, 'POR COTIZAR', 'Creación de pre-cotización con consecutivo #' || v_consecutivo, p_acting_user_id, CURRENT_TIMESTAMP);\r\n\r\n    p_consecutivo := v_consecutivo;\r\n    p_mensaje_resultado := 'SUCCESS: Pre-Cotización creada correctamente con consecutivo #' || v_consecutivo;\r\nEND;\r\n$procedure$\n"
     },
-    "trg_prevent_quotation_delete": {
-      "kind": "FUNCTION",
-      "returnType": "trigger",
-      "definition": "CREATE OR REPLACE FUNCTION public.trg_prevent_quotation_delete()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n    -- Permitir únicamente si una variable de sesión explícita de mantenimiento está activa (para scripts controlados de reseteo)\n    IF CURRENT_SETTING('korex.allow_quotation_delete', true) = 'true' THEN\n        RETURN OLD;\n    END IF;\n\n    RAISE EXCEPTION 'OPERACIÓN PROHIBIDA: Las cotizaciones generadas y guardadas en Korex nunca pueden eliminarse físicamente de la base de datos. Utilice la función de Anulación.';\nEND;\n$function$\n"
-    },
     "fnborradorobtener": {
       "kind": "FUNCTION",
       "returnType": "record",
@@ -7183,6 +8443,11 @@
       "returnType": "record",
       "definition": "CREATE OR REPLACE PROCEDURE public.\"spBorradorGuardar\"(IN p_user_id integer, IN p_module text, IN p_context_key text, IN p_payload jsonb, IN p_base_updated_at timestamp without time zone, INOUT p_mensaje_resultado text)\n LANGUAGE plpgsql\nAS $procedure$\nBEGIN\n    CALL public.spBorradorGuardar(p_user_id, p_module, p_context_key, p_payload, p_base_updated_at, p_mensaje_resultado);\nEND;\n$procedure$\n"
     },
+    "trg_prevent_quotation_delete": {
+      "kind": "FUNCTION",
+      "returnType": "trigger",
+      "definition": "CREATE OR REPLACE FUNCTION public.trg_prevent_quotation_delete()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n    -- Permitir únicamente si una variable de sesión explícita de mantenimiento está activa (para scripts controlados de reseteo)\n    IF CURRENT_SETTING('korex.allow_quotation_delete', true) = 'true' THEN\n        RETURN OLD;\n    END IF;\n\n    RAISE EXCEPTION 'OPERACIÓN PROHIBIDA: Las cotizaciones generadas y guardadas en Korex nunca pueden eliminarse físicamente de la base de datos. Utilice la función de Anulación.';\nEND;\n$function$\n"
+    },
     "spcotizacionactualizarestadomanual": {
       "kind": "PROCEDURE",
       "returnType": "record",
@@ -7212,6 +8477,36 @@
       "kind": "PROCEDURE",
       "returnType": "record",
       "definition": "CREATE OR REPLACE PROCEDURE public.\"spCotizacionAnular\"(IN p_quotation_id integer, IN p_motivo text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text)\n LANGUAGE plpgsql\nAS $procedure$\nBEGIN\n    CALL public.spCotizacionAnular(p_quotation_id, p_motivo, p_acting_user_id, p_mensaje_resultado);\nEND;\n$procedure$\n"
+    },
+    "fncomisionresolverregla": {
+      "kind": "FUNCTION",
+      "returnType": "record",
+      "definition": "CREATE OR REPLACE FUNCTION public.fncomisionresolverregla(p_sale_date timestamp without time zone, p_seller_id integer DEFAULT NULL::integer, p_classification_id integer DEFAULT NULL::integer, p_airline_code character varying DEFAULT NULL::character varying, p_airline_nationality character varying DEFAULT NULL::character varying, p_zeus_concept_code character varying DEFAULT NULL::character varying, p_korex_product_id integer DEFAULT NULL::integer, p_service_category character varying DEFAULT NULL::character varying, p_origin_country character varying DEFAULT NULL::character varying, p_origin_city character varying DEFAULT NULL::character varying, p_destination_city character varying DEFAULT NULL::character varying, p_route_pattern character varying DEFAULT NULL::character varying, p_fare_class character varying DEFAULT NULL::character varying)\n RETURNS TABLE(rule_id integer, rule_name character varying, priority_level integer, commission_percent double precision, liquidation_policy character varying)\n LANGUAGE plpgsql\nAS $function$\nDECLARE\n    v_rule RECORD;\nBEGIN\n    SELECT\n        cr.\"id\",\n        cr.\"name\",\n        cr.\"priorityLevel\",\n        cr.\"commissionPercent\",\n        cr.\"liquidationPolicy\"\n    INTO v_rule\n    FROM public.\"CommissionRule\" cr\n    WHERE cr.\"isActive\" = true\n      AND cr.\"validFrom\" <= p_sale_date\n      AND (cr.\"validTo\" IS NULL OR cr.\"validTo\" >= p_sale_date)\n      AND (\n          (cr.\"priorityLevel\" = 1 AND cr.\"sellerId\" = p_seller_id)\n          OR (cr.\"priorityLevel\" = 2 AND cr.\"sellerId\" = p_seller_id)\n          OR (cr.\"priorityLevel\" = 3 AND cr.\"classificationId\" = p_classification_id)\n          OR (cr.\"priorityLevel\" = 4 AND cr.\"classificationId\" = p_classification_id)\n          OR (cr.\"priorityLevel\" = 5 AND cr.\"sellerId\" IS NULL AND cr.\"classificationId\" IS NULL)\n      )\n      AND (cr.\"airlineCode\" IS NULL OR TRIM(cr.\"airlineCode\") = '' OR UPPER(TRIM(cr.\"airlineCode\")) = UPPER(TRIM(COALESCE(p_airline_code, ''))))\n      AND (cr.\"airlineNationality\" IS NULL OR TRIM(cr.\"airlineNationality\") = '' OR UPPER(TRIM(cr.\"airlineNationality\")) = 'TODAS' OR UPPER(TRIM(cr.\"airlineNationality\")) = UPPER(TRIM(COALESCE(p_airline_nationality, ''))))\n      AND (cr.\"zeusConceptCode\" IS NULL OR TRIM(cr.\"zeusConceptCode\") = '' OR UPPER(TRIM(cr.\"zeusConceptCode\")) = UPPER(TRIM(COALESCE(p_zeus_concept_code, ''))))\n      AND (cr.\"korexProductId\" IS NULL OR cr.\"korexProductId\" = p_korex_product_id)\n      AND (cr.\"serviceCategory\" IS NULL OR TRIM(cr.\"serviceCategory\") = '' OR UPPER(TRIM(cr.\"serviceCategory\")) = 'TODAS' OR UPPER(TRIM(cr.\"serviceCategory\")) = UPPER(TRIM(COALESCE(p_service_category, ''))))\n      AND (cr.\"originCountry\" IS NULL OR TRIM(cr.\"originCountry\") = '' OR UPPER(TRIM(cr.\"originCountry\")) = UPPER(TRIM(COALESCE(p_origin_country, ''))))\n      AND (cr.\"originCity\" IS NULL OR TRIM(cr.\"originCity\") = '' OR UPPER(TRIM(cr.\"originCity\")) = UPPER(TRIM(COALESCE(p_origin_city, ''))))\n      AND (cr.\"destinationCity\" IS NULL OR TRIM(cr.\"destinationCity\") = '' OR UPPER(TRIM(cr.\"destinationCity\")) = UPPER(TRIM(COALESCE(p_destination_city, ''))))\n      AND (cr.\"routePattern\" IS NULL OR TRIM(cr.\"routePattern\") = '' OR UPPER(TRIM(cr.\"routePattern\")) = UPPER(TRIM(COALESCE(p_route_pattern, ''))))\n      AND (cr.\"fareClass\" IS NULL OR TRIM(cr.\"fareClass\") = '' OR UPPER(TRIM(cr.\"fareClass\")) = 'TODAS' OR UPPER(TRIM(cr.\"fareClass\")) = UPPER(TRIM(COALESCE(p_fare_class, ''))))\n    ORDER BY\n        cr.\"priorityLevel\" ASC,\n        -- Desempate por mayor especificidad dentro del mismo nivel\n        (\n            (CASE WHEN cr.\"airlineCode\" IS NOT NULL AND TRIM(cr.\"airlineCode\") <> '' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"routePattern\" IS NOT NULL AND TRIM(cr.\"routePattern\") <> '' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"originCity\" IS NOT NULL AND TRIM(cr.\"originCity\") <> '' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"destinationCity\" IS NOT NULL AND TRIM(cr.\"destinationCity\") <> '' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"fareClass\" IS NOT NULL AND TRIM(cr.\"fareClass\") <> '' AND UPPER(TRIM(cr.\"fareClass\")) <> 'TODAS' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"zeusConceptCode\" IS NOT NULL AND TRIM(cr.\"zeusConceptCode\") <> '' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"korexProductId\" IS NOT NULL THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"serviceCategory\" IS NOT NULL AND TRIM(cr.\"serviceCategory\") <> '' AND UPPER(TRIM(cr.\"serviceCategory\")) <> 'TODAS' THEN 1 ELSE 0 END)\n        ) DESC,\n        cr.\"id\" DESC\n    LIMIT 1;\n\n    IF FOUND THEN\n        -- Regla general de origen (Sección 4.2): si es regla general nivel 5 sin excepción explícita de origen y el origen no es Colombia -> 0%\n        IF v_rule.\"priorityLevel\" = 5 AND p_origin_country IS NOT NULL AND TRIM(p_origin_country) <> '' AND UPPER(TRIM(p_origin_country)) <> 'COLOMBIA' THEN\n            RETURN QUERY SELECT v_rule.\"id\", v_rule.\"name\"::VARCHAR, v_rule.\"priorityLevel\", 0::DOUBLE PRECISION, v_rule.\"liquidationPolicy\"::VARCHAR;\n            RETURN;\n        END IF;\n\n        RETURN QUERY SELECT v_rule.\"id\", v_rule.\"name\"::VARCHAR, v_rule.\"priorityLevel\", v_rule.\"commissionPercent\"::DOUBLE PRECISION, v_rule.\"liquidationPolicy\"::VARCHAR;\n        RETURN;\n    END IF;\n\n    -- Sin regla válida para la fecha de venta -> comisión 0\n    RETURN QUERY SELECT NULL::INTEGER, NULL::VARCHAR, NULL::INTEGER, 0::DOUBLE PRECISION, 'ONLY_PAID'::VARCHAR;\nEND;\n$function$\n"
+    },
+    "spcomisionajustar": {
+      "kind": "PROCEDURE",
+      "returnType": "void",
+      "definition": "CREATE OR REPLACE PROCEDURE public.spcomisionajustar(IN p_user_id integer, IN p_liquidation_detail_id integer, IN p_new_percent double precision, IN p_new_amount double precision, IN p_reason text)\n LANGUAGE plpgsql\nAS $procedure$\nDECLARE\n    v_det RECORD;\n    v_liq RECORD;\n    v_new_total DOUBLE PRECISION;\nBEGIN\n    IF p_user_id IS NULL OR p_user_id <= 0 THEN\n        RAISE EXCEPTION 'AUDITORÍA ESTRICTA: Se requiere un usuario autenticado válido para ajustar liquidaciones.';\n    END IF;\n\n    IF p_reason IS NULL OR LENGTH(TRIM(p_reason)) < 5 THEN\n        RAISE EXCEPTION 'VALIDACIÓN: El motivo del ajuste es obligatorio (mínimo 5 caracteres).';\n    END IF;\n\n    SELECT * INTO v_det FROM public.\"CommissionLiquidationDetail\" WHERE \"id\" = p_liquidation_detail_id FOR UPDATE;\n    IF NOT FOUND THEN\n        RAISE EXCEPTION 'ERROR: Detalle de liquidación % no encontrado.', p_liquidation_detail_id;\n    END IF;\n\n    SELECT * INTO v_liq FROM public.\"CommissionLiquidation\" WHERE \"id\" = v_det.\"liquidationId\" FOR UPDATE;\n    IF v_liq.\"status\" <> 'ACTIVA' THEN\n        RAISE EXCEPTION 'BLOQUEO: No se puede modificar una liquidación en estado %.', v_liq.\"status\";\n    END IF;\n\n    IF COALESCE(v_liq.\"totalPaid\", 0) > 0 THEN\n        RAISE EXCEPTION 'BLOQUEO: La liquidación % ya tiene pagos registrados. Utilice reversión o ajuste de pago.', v_liq.\"liquidationNumber\";\n    END IF;\n\n    INSERT INTO public.\"CommissionLiquidationAdjustment\" (\n        \"liquidationId\", \"liquidationDetailId\", \"previousPercent\", \"newPercent\",\n        \"previousAmount\", \"newAmount\", \"reason\", \"userId\", \"createdAt\"\n    ) VALUES (\n        v_det.\"liquidationId\", v_det.\"id\", v_det.\"appliedPercent\", p_new_percent,\n        v_det.\"commissionAmount\", p_new_amount, p_reason, p_user_id, CURRENT_TIMESTAMP\n    );\n\n    UPDATE public.\"CommissionLiquidationDetail\"\n    SET \"originalPercent\" = COALESCE(\"originalPercent\", \"appliedPercent\"),\n        \"originalAmount\" = COALESCE(\"originalAmount\", \"commissionAmount\"),\n        \"appliedPercent\" = p_new_percent,\n        \"commissionAmount\" = p_new_amount,\n        \"adjustmentReason\" = p_reason,\n        \"adjustedBy\" = p_user_id,\n        \"adjustedAt\" = CURRENT_TIMESTAMP\n    WHERE \"id\" = p_liquidation_detail_id;\n\n    UPDATE public.\"CommissionOperation\"\n    SET \"appliedPercent\" = p_new_percent,\n        \"commissionAmount\" = p_new_amount,\n        \"updatedAt\" = CURRENT_TIMESTAMP\n    WHERE \"id\" = v_det.\"operationId\";\n\n    SELECT COALESCE(SUM(\"commissionAmount\"), 0) INTO v_new_total\n    FROM public.\"CommissionLiquidationDetail\"\n    WHERE \"liquidationId\" = v_det.\"liquidationId\";\n\n    UPDATE public.\"CommissionLiquidation\"\n    SET \"totalCommission\" = v_new_total,\n        \"pendingPayment\" = GREATEST(0, v_new_total - COALESCE(\"totalPaid\", 0)),\n        \"isZeroLiquidation\" = (v_new_total <= 0),\n        \"updatedAt\" = CURRENT_TIMESTAMP\n    WHERE \"id\" = v_det.\"liquidationId\";\n\n    INSERT INTO public.\"CommissionAuditLog\" (\"userId\", \"operation\", \"entityType\", \"entityId\", \"previousValues\", \"newValues\", \"reason\", \"createdAt\")\n    VALUES (\n        p_user_id,\n        'AJUSTE_LIQUIDACION',\n        'CommissionLiquidationDetail',\n        v_det.\"id\"::TEXT,\n        jsonb_build_object('percent', v_det.\"appliedPercent\", 'amount', v_det.\"commissionAmount\"),\n        jsonb_build_object('percent', p_new_percent, 'amount', p_new_amount, 'newLiquidationTotal', v_new_total),\n        p_reason,\n        CURRENT_TIMESTAMP\n    );\nEND;\n$procedure$\n"
+    },
+    "spcomisionliquidar": {
+      "kind": "PROCEDURE",
+      "returnType": "record",
+      "definition": "CREATE OR REPLACE PROCEDURE public.spcomisionliquidar(IN p_user_id integer, IN p_source_system character varying, IN p_seller_id integer, IN p_seller_code character varying, IN p_seller_name character varying, IN p_period_type character varying, IN p_period_start timestamp without time zone, IN p_period_end timestamp without time zone, IN p_period_label character varying, IN p_operation_ids_csv text, IN p_is_zero boolean DEFAULT false, IN p_zero_reason text DEFAULT NULL::text, IN p_observations text DEFAULT NULL::text, IN p_parent_liquidation_id integer DEFAULT NULL::integer, INOUT p_liquidation_id integer DEFAULT NULL::integer, INOUT p_liquidation_number character varying DEFAULT NULL::character varying)\n LANGUAGE plpgsql\nAS $procedure$\nDECLARE\n    v_op_ids INTEGER[];\n    v_op RECORD;\n    v_global_policy VARCHAR := 'ONLY_PAID';\n    v_rule_policy VARCHAR;\n    v_total_fare DOUBLE PRECISION := 0;\n    v_total_comm DOUBLE PRECISION := 0;\n    v_seq INTEGER;\n    v_eff_percent DOUBLE PRECISION;\n    v_eff_comm DOUBLE PRECISION;\nBEGIN\n    IF p_user_id IS NULL OR p_user_id <= 0 THEN\n        RAISE EXCEPTION 'AUDITORÍA ESTRICTA: Se requiere un usuario autenticado válido para liquidar comisiones.';\n    END IF;\n\n    IF p_is_zero = TRUE AND (p_zero_reason IS NULL OR LENGTH(TRIM(p_zero_reason)) < 5) THEN\n        RAISE EXCEPTION 'VALIDACIÓN: La liquidación en cero requiere un motivo obligatorio (mínimo 5 caracteres).';\n    END IF;\n\n    SELECT string_to_array(p_operation_ids_csv, ',')::INTEGER[] INTO v_op_ids;\n    IF v_op_ids IS NULL OR array_length(v_op_ids, 1) IS NULL OR array_length(v_op_ids, 1) = 0 THEN\n        RAISE EXCEPTION 'VALIDACIÓN: Debe seleccionar al menos una operación para liquidar.';\n    END IF;\n\n    SELECT COALESCE(\"value\", 'ONLY_PAID') INTO v_global_policy\n    FROM public.\"SystemParameter\"\n    WHERE \"code\" = 'ComisionesPoliticaCartera'\n    LIMIT 1;\n\n    -- Validar operaciones antes de liquidar\n    FOR v_op IN\n        SELECT * FROM public.\"CommissionOperation\"\n        WHERE \"id\" = ANY(v_op_ids)\n        FOR UPDATE\n    LOOP\n        IF v_op.\"liquidationStatus\" IN ('LIQUIDADA_VALOR', 'LIQUIDADA_CERO') THEN\n            RAISE EXCEPTION 'BLOQUEO DE DUPLICIDAD: La operación % (Factura %) ya fue liquidada (%). Debe reversar la liquidación original antes de volver a liquidar.', v_op.\"id\", v_op.\"invoiceNumber\", v_op.\"liquidationStatus\";\n        END IF;\n\n        IF v_op.\"appliedRuleId\" IS NOT NULL THEN\n            SELECT \"liquidationPolicy\" INTO v_rule_policy FROM public.\"CommissionRule\" WHERE \"id\" = v_op.\"appliedRuleId\";\n        ELSE\n            v_rule_policy := v_global_policy;\n        END IF;\n\n        IF COALESCE(v_rule_policy, v_global_policy) = 'ONLY_PAID' AND v_op.\"portfolioStatus\" <> 'PAGADA' AND p_is_zero = FALSE THEN\n            RAISE EXCEPTION 'POLÍTICA DE CARTERA: La factura % se encuentra En Cartera y la regla vigente exige pago total antes de liquidar.', v_op.\"invoiceNumber\";\n        END IF;\n\n        v_total_fare := v_total_fare + COALESCE(v_op.\"fareAmount\", 0);\n        IF p_is_zero = FALSE THEN\n            v_total_comm := v_total_comm + COALESCE(v_op.\"commissionAmount\", 0);\n        END IF;\n    END LOOP;\n\n    SELECT COALESCE(MAX(\"id\"), 0) + 1 INTO v_seq FROM public.\"CommissionLiquidation\";\n    p_liquidation_number := 'LIQ-' || TO_CHAR(CURRENT_TIMESTAMP, 'YYYYMMDD') || '-' || LPAD(v_seq::TEXT, 5, '0');\n\n    INSERT INTO public.\"CommissionLiquidation\" (\n        \"liquidationNumber\", \"sourceSystem\", \"sellerId\", \"sellerCode\", \"sellerName\",\n        \"periodType\", \"periodStart\", \"periodEnd\", \"periodLabel\",\n        \"status\", \"isZeroLiquidation\", \"zeroReason\", \"observations\",\n        \"totalFare\", \"totalCommission\", \"totalPaid\", \"pendingPayment\", \"paymentStatus\",\n        \"parentLiquidationId\", \"createdBy\", \"createdAt\", \"updatedAt\"\n    ) VALUES (\n        p_liquidation_number, COALESCE(p_source_system, 'ZEUS'), p_seller_id, p_seller_code, COALESCE(p_seller_name, 'VENDEDOR'),\n        COALESCE(p_period_type, 'MENSUAL'), p_period_start, p_period_end, p_period_label,\n        'ACTIVA', p_is_zero, p_zero_reason, p_observations,\n        v_total_fare, v_total_comm, 0, v_total_comm,\n        CASE WHEN p_is_zero = TRUE OR v_total_comm <= 0 THEN 'NO_APLICA' ELSE 'PENDIENTE' END,\n        p_parent_liquidation_id, p_user_id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP\n    ) RETURNING \"id\" INTO p_liquidation_id;\n\n    FOR v_op IN SELECT * FROM public.\"CommissionOperation\" WHERE \"id\" = ANY(v_op_ids)\n    LOOP\n        v_eff_percent := CASE WHEN p_is_zero = TRUE THEN 0 ELSE COALESCE(v_op.\"appliedPercent\", 0) END;\n        v_eff_comm := CASE WHEN p_is_zero = TRUE THEN 0 ELSE COALESCE(v_op.\"commissionAmount\", 0) END;\n\n        INSERT INTO public.\"CommissionLiquidationDetail\" (\n            \"liquidationId\", \"operationId\", \"invoiceNumber\", \"ticketOrService\", \"sellerCode\",\n            \"providerName\", \"serviceCategory\", \"fareAmount\", \"appliedRuleId\", \"appliedPercent\", \"commissionAmount\", \"createdAt\"\n        ) VALUES (\n            p_liquidation_id, v_op.\"id\", v_op.\"invoiceNumber\", v_op.\"ticketOrService\", v_op.\"sellerCode\",\n            v_op.\"providerName\", v_op.\"serviceCategory\", COALESCE(v_op.\"fareAmount\", 0), v_op.\"appliedRuleId\", v_eff_percent, v_eff_comm, CURRENT_TIMESTAMP\n        );\n\n        UPDATE public.\"CommissionOperation\"\n        SET \"liquidationStatus\" = CASE WHEN p_is_zero = TRUE THEN 'LIQUIDADA_CERO' ELSE 'LIQUIDADA_VALOR' END,\n            \"liquidationPeriod\" = p_period_label,\n            \"paymentStatus\" = CASE WHEN p_is_zero = TRUE OR v_eff_comm <= 0 THEN 'NO_APLICA' ELSE 'PENDIENTE' END,\n            \"updatedAt\" = CURRENT_TIMESTAMP\n        WHERE \"id\" = v_op.\"id\";\n    END LOOP;\n\n    INSERT INTO public.\"CommissionAuditLog\" (\"userId\", \"operation\", \"entityType\", \"entityId\", \"newValues\", \"reason\", \"createdAt\")\n    VALUES (\n        p_user_id,\n        CASE WHEN p_is_zero = TRUE THEN 'LIQUIDACION_CERO' ELSE 'LIQUIDACION_VALOR' END,\n        'CommissionLiquidation',\n        p_liquidation_number,\n        jsonb_build_object('liquidationId', p_liquidation_id, 'totalCommission', v_total_comm, 'periodLabel', p_period_label, 'operationIds', p_operation_ids_csv),\n        p_zero_reason,\n        CURRENT_TIMESTAMP\n    );\nEND;\n$procedure$\n"
+    },
+    "spcomisionpagoregistrar": {
+      "kind": "PROCEDURE",
+      "returnType": "record",
+      "definition": "CREATE OR REPLACE PROCEDURE public.spcomisionpagoregistrar(IN p_user_id integer, IN p_liquidation_id integer, IN p_payment_date timestamp without time zone, IN p_amount double precision, IN p_payment_method character varying, IN p_reference character varying DEFAULT NULL::character varying, IN p_notes text DEFAULT NULL::text, IN p_is_adjustment boolean DEFAULT false, INOUT p_payment_id integer DEFAULT NULL::integer, INOUT p_payment_number character varying DEFAULT NULL::character varying)\n LANGUAGE plpgsql\nAS $procedure$\nDECLARE\n    v_liq RECORD;\n    v_new_paid DOUBLE PRECISION;\n    v_new_pending DOUBLE PRECISION;\n    v_new_status VARCHAR;\n    v_seq INTEGER;\nBEGIN\n    IF p_user_id IS NULL OR p_user_id <= 0 THEN\n        RAISE EXCEPTION 'AUDITORÍA ESTRICTA: Se requiere un usuario autenticado válido para registrar pagos.';\n    END IF;\n\n    IF p_amount IS NULL OR p_amount <= 0 THEN\n        RAISE EXCEPTION 'VALIDACIÓN: El valor del pago debe ser mayor a cero.';\n    END IF;\n\n    SELECT * INTO v_liq FROM public.\"CommissionLiquidation\" WHERE \"id\" = p_liquidation_id FOR UPDATE;\n    IF NOT FOUND THEN\n        RAISE EXCEPTION 'ERROR: Liquidación % no encontrada.', p_liquidation_id;\n    END IF;\n\n    IF v_liq.\"status\" <> 'ACTIVA' THEN\n        RAISE EXCEPTION 'ERROR: No se pueden registrar pagos sobre una liquidación en estado %.', v_liq.\"status\";\n    END IF;\n\n    IF v_liq.\"isZeroLiquidation\" = TRUE THEN\n        RAISE EXCEPTION 'ERROR: Una liquidación en cero no admite pagos.';\n    END IF;\n\n    IF p_is_adjustment = FALSE AND p_amount > (COALESCE(v_liq.\"pendingPayment\", 0) + 0.01) THEN\n        RAISE EXCEPTION 'SOBREPAGO BLOQUEADO: El valor a pagar ($%) supera el saldo pendiente ($%).', p_amount, v_liq.\"pendingPayment\";\n    END IF;\n\n    SELECT COALESCE(MAX(\"id\"), 0) + 1 INTO v_seq FROM public.\"CommissionPayment\";\n    p_payment_number := 'PAY-' || TO_CHAR(CURRENT_TIMESTAMP, 'YYYYMMDD') || '-' || LPAD(v_seq::TEXT, 5, '0');\n\n    INSERT INTO public.\"CommissionPayment\" (\n        \"paymentNumber\", \"liquidationId\", \"sellerId\", \"sellerCode\", \"paymentDate\",\n        \"amount\", \"paymentMethod\", \"reference\", \"notes\", \"isAdjustment\", \"createdBy\", \"createdAt\"\n    ) VALUES (\n        p_payment_number, p_liquidation_id, v_liq.\"sellerId\", v_liq.\"sellerCode\", COALESCE(p_payment_date, CURRENT_TIMESTAMP),\n        p_amount, COALESCE(p_payment_method, 'TRANSFERENCIA'), p_reference, p_notes, p_is_adjustment, p_user_id, CURRENT_TIMESTAMP\n    ) RETURNING \"id\" INTO p_payment_id;\n\n    v_new_paid := COALESCE(v_liq.\"totalPaid\", 0) + p_amount;\n    v_new_pending := GREATEST(0, COALESCE(v_liq.\"totalCommission\", 0) - v_new_paid);\n    v_new_status := CASE WHEN v_new_pending <= 0.01 THEN 'PAGADA' ELSE 'PAGO_PARCIAL' END;\n\n    UPDATE public.\"CommissionLiquidation\"\n    SET \"totalPaid\" = v_new_paid,\n        \"pendingPayment\" = v_new_pending,\n        \"paymentStatus\" = v_new_status,\n        \"updatedAt\" = CURRENT_TIMESTAMP\n    WHERE \"id\" = p_liquidation_id;\n\n    UPDATE public.\"CommissionOperation\" op\n    SET \"paymentStatus\" = v_new_status,\n        \"updatedAt\" = CURRENT_TIMESTAMP\n    FROM public.\"CommissionLiquidationDetail\" det\n    WHERE det.\"liquidationId\" = p_liquidation_id\n      AND det.\"operationId\" = op.\"id\";\n\n    INSERT INTO public.\"CommissionAuditLog\" (\"userId\", \"operation\", \"entityType\", \"entityId\", \"previousValues\", \"newValues\", \"reason\", \"createdAt\")\n    VALUES (\n        p_user_id,\n        'PAGO_COMISION',\n        'CommissionPayment',\n        p_payment_number,\n        jsonb_build_object('totalPaid', v_liq.\"totalPaid\", 'pendingPayment', v_liq.\"pendingPayment\"),\n        jsonb_build_object('amount', p_amount, 'newPaid', v_new_paid, 'newPending', v_new_pending, 'paymentStatus', v_new_status),\n        p_notes,\n        CURRENT_TIMESTAMP\n    );\nEND;\n$procedure$\n"
+    },
+    "spcomisionreversar": {
+      "kind": "PROCEDURE",
+      "returnType": "record",
+      "definition": "CREATE OR REPLACE PROCEDURE public.spcomisionreversar(IN p_user_id integer, IN p_authorized_by integer, IN p_liquidation_id integer, IN p_reason text, INOUT p_reversal_id integer DEFAULT NULL::integer, INOUT p_reversal_number character varying DEFAULT NULL::character varying)\n LANGUAGE plpgsql\nAS $procedure$\nDECLARE\n    v_liq RECORD;\n    v_seq INTEGER;\nBEGIN\n    IF p_user_id IS NULL OR p_user_id <= 0 OR p_authorized_by IS NULL OR p_authorized_by <= 0 THEN\n        RAISE EXCEPTION 'AUDITORÍA ESTRICTA: Se requiere usuario ejecutor y usuario autorizador válidos para reversar.';\n    END IF;\n\n    IF p_reason IS NULL OR LENGTH(TRIM(p_reason)) < 5 THEN\n        RAISE EXCEPTION 'VALIDACIÓN: El motivo de reversión es obligatorio (mínimo 5 caracteres).';\n    END IF;\n\n    SELECT * INTO v_liq FROM public.\"CommissionLiquidation\" WHERE \"id\" = p_liquidation_id FOR UPDATE;\n    IF NOT FOUND THEN\n        RAISE EXCEPTION 'ERROR: Liquidación % no encontrada.', p_liquidation_id;\n    END IF;\n\n    IF v_liq.\"status\" <> 'ACTIVA' THEN\n        RAISE EXCEPTION 'ERROR: La liquidación % ya se encuentra en estado %.', v_liq.\"liquidationNumber\", v_liq.\"status\";\n    END IF;\n\n    IF COALESCE(v_liq.\"totalPaid\", 0) > 0 THEN\n        RAISE EXCEPTION 'BLOQUEO: La liquidación % tiene pagos registrados ($%). No puede reversarse directamente.', v_liq.\"liquidationNumber\", v_liq.\"totalPaid\";\n    END IF;\n\n    SELECT COALESCE(MAX(\"id\"), 0) + 1 INTO v_seq FROM public.\"CommissionReversal\";\n    p_reversal_number := 'REV-' || TO_CHAR(CURRENT_TIMESTAMP, 'YYYYMMDD') || '-' || LPAD(v_seq::TEXT, 5, '0');\n\n    INSERT INTO public.\"CommissionReversal\" (\"reversalNumber\", \"liquidationId\", \"reason\", \"authorizedBy\", \"createdBy\", \"createdAt\")\n    VALUES (p_reversal_number, p_liquidation_id, p_reason, p_authorized_by, p_user_id, CURRENT_TIMESTAMP)\n    RETURNING \"id\" INTO p_reversal_id;\n\n    UPDATE public.\"CommissionLiquidation\"\n    SET \"status\" = 'REVERSADA',\n        \"reversalId\" = p_reversal_id,\n        \"updatedAt\" = CURRENT_TIMESTAMP\n    WHERE \"id\" = p_liquidation_id;\n\n    UPDATE public.\"CommissionOperation\" op\n    SET \"liquidationStatus\" = 'REVERSADA',\n        \"paymentStatus\" = 'NO_APLICA',\n        \"updatedAt\" = CURRENT_TIMESTAMP\n    FROM public.\"CommissionLiquidationDetail\" det\n    WHERE det.\"liquidationId\" = p_liquidation_id\n      AND det.\"operationId\" = op.\"id\";\n\n    INSERT INTO public.\"CommissionAuditLog\" (\"userId\", \"operation\", \"entityType\", \"entityId\", \"previousValues\", \"newValues\", \"reason\", \"createdAt\")\n    VALUES (\n        p_user_id,\n        'REVERSION_LIQUIDACION',\n        'CommissionLiquidation',\n        v_liq.\"liquidationNumber\",\n        jsonb_build_object('status', v_liq.\"status\", 'totalCommission', v_liq.\"totalCommission\"),\n        jsonb_build_object('status', 'REVERSADA', 'reversalNumber', p_reversal_number, 'authorizedBy', p_authorized_by),\n        p_reason,\n        CURRENT_TIMESTAMP\n    );\nEND;\n$procedure$\n"
+    },
+    "trg_prevent_commission_history_delete": {
+      "kind": "FUNCTION",
+      "returnType": "trigger",
+      "definition": "CREATE OR REPLACE FUNCTION public.trg_prevent_commission_history_delete()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n    RAISE EXCEPTION 'OPERACIÓN PROHIBIDA: Los documentos históricos de liquidaciones, reversiones, ajustes y pagos de comisiones nunca pueden eliminarse físicamente.';\nEND;\n$function$\n"
     },
     "temp_test_sabre": {
       "kind": "FUNCTION",

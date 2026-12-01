@@ -3818,3 +3818,291 @@ BEFORE DELETE ON public."Quotation"
 FOR EACH ROW
 EXECUTE FUNCTION public.trg_prevent_quotation_delete();
 
+-- ============================================================================
+-- MÓDULO DE COMISIONES POR VENDEDORES (POSTGRESQL)
+-- ============================================================================
+DO $$
+BEGIN
+    -- 1. SellerClassification
+    CREATE TABLE IF NOT EXISTS public."SellerClassification" (
+        "id" SERIAL PRIMARY KEY,
+        "code" character varying(50) NOT NULL UNIQUE,
+        "name" character varying(150) NOT NULL,
+        "description" text,
+        "isActive" boolean DEFAULT true NOT NULL,
+        "createdBy" integer,
+        "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        "updatedAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    );
+
+    -- Columna classificationId en Seller
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'Seller') THEN
+        ALTER TABLE public."Seller" ADD COLUMN IF NOT EXISTS "classificationId" integer;
+    END IF;
+
+    -- 2. CommissionRule
+    CREATE TABLE IF NOT EXISTS public."CommissionRule" (
+        "id" SERIAL PRIMARY KEY,
+        "name" character varying(200) NOT NULL,
+        "priorityLevel" integer DEFAULT 5 NOT NULL,
+        "sellerId" integer,
+        "classificationId" integer,
+        "airlineCode" character varying(50),
+        "airlineNationality" character varying(30),
+        "zeusConceptCode" character varying(50),
+        "korexProductId" integer,
+        "serviceCategory" character varying(30),
+        "originCountry" character varying(100),
+        "originCity" character varying(100),
+        "destinationCity" character varying(100),
+        "routePattern" character varying(200),
+        "fareClass" character varying(50),
+        "commissionPercent" double precision DEFAULT 0 NOT NULL,
+        "liquidationPolicy" character varying(30) DEFAULT 'ONLY_PAID' NOT NULL,
+        "validFrom" timestamp(6) without time zone NOT NULL,
+        "validTo" timestamp(6) without time zone,
+        "isActive" boolean DEFAULT true NOT NULL,
+        "createdBy" integer NOT NULL,
+        "updatedBy" integer,
+        "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        "updatedAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS "idx_commission_rule_priority" ON public."CommissionRule" ("priorityLevel", "isActive");
+    CREATE INDEX IF NOT EXISTS "idx_commission_rule_seller" ON public."CommissionRule" ("sellerId");
+    CREATE INDEX IF NOT EXISTS "idx_commission_rule_class" ON public."CommissionRule" ("classificationId");
+    CREATE INDEX IF NOT EXISTS "idx_commission_rule_dates" ON public."CommissionRule" ("validFrom", "validTo");
+
+    -- 3. CommissionRuleHistory
+    CREATE TABLE IF NOT EXISTS public."CommissionRuleHistory" (
+        "id" SERIAL PRIMARY KEY,
+        "ruleId" integer NOT NULL,
+        "action" character varying(30) NOT NULL,
+        "previousData" jsonb,
+        "newData" jsonb,
+        "reason" text,
+        "userId" integer NOT NULL,
+        "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS "idx_commission_rule_hist_rule" ON public."CommissionRuleHistory" ("ruleId");
+
+    -- 4. CommissionOperation
+    CREATE TABLE IF NOT EXISTS public."CommissionOperation" (
+        "id" SERIAL PRIMARY KEY,
+        "operationKey" character varying(255) NOT NULL UNIQUE,
+        "sourceSystem" character varying(20) NOT NULL,
+        "sourceInvoiceId" character varying(100),
+        "sourceLineId" character varying(100),
+        "invoiceNumber" character varying(100) NOT NULL,
+        "invoiceDate" timestamp(6) without time zone NOT NULL,
+        "ticketOrService" character varying(255) NOT NULL,
+        "passengerName" character varying(255),
+        "providerName" character varying(255),
+        "airlineCode" character varying(50),
+        "airlineNation" character varying(30),
+        "originCity" character varying(100),
+        "destinationCity" character varying(100),
+        "originCountry" character varying(100),
+        "routeDescription" character varying(255),
+        "fareClass" character varying(50),
+        "serviceCategory" character varying(30) NOT NULL,
+        "zeusConceptCode" character varying(50),
+        "korexProductId" integer,
+        "sellerId" integer,
+        "sellerCode" character varying(50),
+        "sellerName" character varying(200),
+        "classificationId" integer,
+        "fareAmount" double precision DEFAULT 0 NOT NULL,
+        "totalInvoice" double precision DEFAULT 0 NOT NULL,
+        "pendingBalance" double precision DEFAULT 0 NOT NULL,
+        "portfolioStatus" character varying(30) DEFAULT 'EN_CARTERA' NOT NULL,
+        "appliedRuleId" integer,
+        "appliedPercent" double precision DEFAULT 0 NOT NULL,
+        "commissionAmount" double precision DEFAULT 0 NOT NULL,
+        "liquidationStatus" character varying(30) DEFAULT 'PENDIENTE' NOT NULL,
+        "liquidationPeriod" character varying(100),
+        "paymentStatus" character varying(30) DEFAULT 'NO_APLICA' NOT NULL,
+        "calculatedAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        "updatedAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS "idx_comm_op_invoice" ON public."CommissionOperation" ("invoiceNumber");
+    CREATE INDEX IF NOT EXISTS "idx_comm_op_seller" ON public."CommissionOperation" ("sellerCode", "sellerId");
+    CREATE INDEX IF NOT EXISTS "idx_comm_op_status" ON public."CommissionOperation" ("portfolioStatus", "liquidationStatus");
+    CREATE INDEX IF NOT EXISTS "idx_comm_op_category" ON public."CommissionOperation" ("serviceCategory");
+    CREATE INDEX IF NOT EXISTS "idx_comm_op_date" ON public."CommissionOperation" ("invoiceDate");
+
+    -- 5. CommissionLiquidation
+    CREATE TABLE IF NOT EXISTS public."CommissionLiquidation" (
+        "id" SERIAL PRIMARY KEY,
+        "liquidationNumber" character varying(100) NOT NULL UNIQUE,
+        "sourceSystem" character varying(20) DEFAULT 'ZEUS' NOT NULL,
+        "sellerId" integer,
+        "sellerCode" character varying(50),
+        "sellerName" character varying(200) NOT NULL,
+        "periodType" character varying(30) NOT NULL,
+        "periodStart" timestamp(6) without time zone NOT NULL,
+        "periodEnd" timestamp(6) without time zone NOT NULL,
+        "periodLabel" character varying(150) NOT NULL,
+        "status" character varying(30) DEFAULT 'ACTIVA' NOT NULL,
+        "isZeroLiquidation" boolean DEFAULT false NOT NULL,
+        "zeroReason" text,
+        "observations" text,
+        "totalFare" double precision DEFAULT 0 NOT NULL,
+        "totalCommission" double precision DEFAULT 0 NOT NULL,
+        "totalPaid" double precision DEFAULT 0 NOT NULL,
+        "pendingPayment" double precision DEFAULT 0 NOT NULL,
+        "paymentStatus" character varying(30) DEFAULT 'PENDIENTE' NOT NULL,
+        "parentLiquidationId" integer,
+        "reversalId" integer,
+        "createdBy" integer NOT NULL,
+        "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+        "updatedAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS "idx_comm_liq_seller" ON public."CommissionLiquidation" ("sellerId", "sellerCode");
+    CREATE INDEX IF NOT EXISTS "idx_comm_liq_status" ON public."CommissionLiquidation" ("status", "paymentStatus");
+    CREATE INDEX IF NOT EXISTS "idx_comm_liq_period" ON public."CommissionLiquidation" ("periodStart", "periodEnd");
+
+    -- 6. CommissionLiquidationDetail
+    CREATE TABLE IF NOT EXISTS public."CommissionLiquidationDetail" (
+        "id" SERIAL PRIMARY KEY,
+        "liquidationId" integer NOT NULL REFERENCES public."CommissionLiquidation"("id"),
+        "operationId" integer NOT NULL REFERENCES public."CommissionOperation"("id"),
+        "invoiceNumber" character varying(100) NOT NULL,
+        "ticketOrService" character varying(255) NOT NULL,
+        "sellerCode" character varying(50),
+        "providerName" character varying(255),
+        "serviceCategory" character varying(30) NOT NULL,
+        "fareAmount" double precision DEFAULT 0 NOT NULL,
+        "appliedRuleId" integer,
+        "appliedPercent" double precision DEFAULT 0 NOT NULL,
+        "commissionAmount" double precision DEFAULT 0 NOT NULL,
+        "originalPercent" double precision,
+        "originalAmount" double precision,
+        "adjustmentReason" text,
+        "adjustedBy" integer,
+        "adjustedAt" timestamp(6) without time zone,
+        "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS "idx_comm_liq_det_liq" ON public."CommissionLiquidationDetail" ("liquidationId");
+    CREATE INDEX IF NOT EXISTS "idx_comm_liq_det_op" ON public."CommissionLiquidationDetail" ("operationId");
+
+    -- 7. CommissionLiquidationAdjustment
+    CREATE TABLE IF NOT EXISTS public."CommissionLiquidationAdjustment" (
+        "id" SERIAL PRIMARY KEY,
+        "liquidationId" integer NOT NULL,
+        "liquidationDetailId" integer,
+        "previousPercent" double precision NOT NULL,
+        "newPercent" double precision NOT NULL,
+        "previousAmount" double precision NOT NULL,
+        "newAmount" double precision NOT NULL,
+        "reason" text NOT NULL,
+        "userId" integer NOT NULL,
+        "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS "idx_comm_adj_liq" ON public."CommissionLiquidationAdjustment" ("liquidationId");
+
+    -- 8. CommissionReversal
+    CREATE TABLE IF NOT EXISTS public."CommissionReversal" (
+        "id" SERIAL PRIMARY KEY,
+        "reversalNumber" character varying(100) NOT NULL UNIQUE,
+        "liquidationId" integer NOT NULL REFERENCES public."CommissionLiquidation"("id"),
+        "reason" text NOT NULL,
+        "authorizedBy" integer NOT NULL,
+        "createdBy" integer NOT NULL,
+        "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS "idx_comm_rev_liq" ON public."CommissionReversal" ("liquidationId");
+
+    -- 9. CommissionPayment
+    CREATE TABLE IF NOT EXISTS public."CommissionPayment" (
+        "id" SERIAL PRIMARY KEY,
+        "paymentNumber" character varying(100) NOT NULL UNIQUE,
+        "liquidationId" integer NOT NULL REFERENCES public."CommissionLiquidation"("id"),
+        "sellerId" integer,
+        "sellerCode" character varying(50),
+        "paymentDate" timestamp(6) without time zone NOT NULL,
+        "amount" double precision NOT NULL,
+        "paymentMethod" character varying(100) NOT NULL,
+        "reference" character varying(150),
+        "notes" text,
+        "isAdjustment" boolean DEFAULT false NOT NULL,
+        "createdBy" integer NOT NULL,
+        "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS "idx_comm_pay_liq" ON public."CommissionPayment" ("liquidationId");
+    CREATE INDEX IF NOT EXISTS "idx_comm_pay_seller" ON public."CommissionPayment" ("sellerId", "sellerCode");
+
+    -- 10. CommissionEmailLog
+    CREATE TABLE IF NOT EXISTS public."CommissionEmailLog" (
+        "id" SERIAL PRIMARY KEY,
+        "liquidationId" integer,
+        "sellerId" integer,
+        "sellerCode" character varying(50),
+        "recipientEmail" character varying(255) NOT NULL,
+        "periodLabel" character varying(150),
+        "attachmentType" character varying(20) NOT NULL,
+        "attachmentName" character varying(255) NOT NULL,
+        "status" character varying(30) NOT NULL,
+        "errorMessage" text,
+        "sentBy" integer NOT NULL,
+        "sentAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS "idx_comm_email_liq" ON public."CommissionEmailLog" ("liquidationId");
+
+    -- 11. CommissionAuditLog
+    CREATE TABLE IF NOT EXISTS public."CommissionAuditLog" (
+        "id" SERIAL PRIMARY KEY,
+        "userId" integer NOT NULL,
+        "operation" character varying(80) NOT NULL,
+        "entityType" character varying(80) NOT NULL,
+        "entityId" character varying(100),
+        "previousValues" jsonb,
+        "newValues" jsonb,
+        "reason" text,
+        "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS "idx_comm_audit_entity" ON public."CommissionAuditLog" ("entityType", "entityId");
+    CREATE INDEX IF NOT EXISTS "idx_comm_audit_user" ON public."CommissionAuditLog" ("userId");
+
+    -- 12. Parámetros iniciales del módulo Comisiones
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'SystemParameter') THEN
+        IF NOT EXISTS (SELECT 1 FROM public."SystemParameter" WHERE "code" = 'ComisionesFuenteOrigen') THEN
+            INSERT INTO public."SystemParameter" ("code", "name", "value")
+            VALUES ('ComisionesFuenteOrigen', 'Fuente de Origen Comisiones (ZEUS/KOREX)', 'ZEUS');
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM public."SystemParameter" WHERE "code" = 'ComisionesPoliticaCartera') THEN
+            INSERT INTO public."SystemParameter" ("code", "name", "value")
+            VALUES ('ComisionesPoliticaCartera', 'Política de Cartera Comisiones (ONLY_PAID/ALLOW_PENDING)', 'ONLY_PAID');
+        END IF;
+    END IF;
+
+    -- 13. Registrar módulo Comisiones en Menu
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'Menu') THEN
+        IF NOT EXISTS (SELECT 1 FROM public."Menu" WHERE "code" = 'COMISIONES') THEN
+            INSERT INTO public."Menu" ("code", "name", "parent", "action", "activo")
+            VALUES ('COMISIONES', 'Comisiones', NULL, '/dashboard/commissions', true);
+        END IF;
+    END IF;
+END $$;
+
+-- Triggers anti-eliminación para conservar histórico obligatorio de liquidaciones, reversiones y pagos
+CREATE OR REPLACE FUNCTION public.trg_prevent_commission_history_delete()
+RETURNS trigger AS $$
+BEGIN
+    RAISE EXCEPTION 'OPERACIÓN PROHIBIDA: Los documentos históricos de liquidaciones, reversiones, ajustes y pagos de comisiones nunca pueden eliminarse físicamente.';
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_prevent_comm_liq_delete ON public."CommissionLiquidation";
+CREATE TRIGGER trg_prevent_comm_liq_delete BEFORE DELETE ON public."CommissionLiquidation" FOR EACH ROW EXECUTE FUNCTION public.trg_prevent_commission_history_delete();
+
+DROP TRIGGER IF EXISTS trg_prevent_comm_liq_det_delete ON public."CommissionLiquidationDetail";
+CREATE TRIGGER trg_prevent_comm_liq_det_delete BEFORE DELETE ON public."CommissionLiquidationDetail" FOR EACH ROW EXECUTE FUNCTION public.trg_prevent_commission_history_delete();
+
+DROP TRIGGER IF EXISTS trg_prevent_comm_rev_delete ON public."CommissionReversal";
+CREATE TRIGGER trg_prevent_comm_rev_delete BEFORE DELETE ON public."CommissionReversal" FOR EACH ROW EXECUTE FUNCTION public.trg_prevent_commission_history_delete();
+
+DROP TRIGGER IF EXISTS trg_prevent_comm_pay_delete ON public."CommissionPayment";
+CREATE TRIGGER trg_prevent_comm_pay_delete BEFORE DELETE ON public."CommissionPayment" FOR EACH ROW EXECUTE FUNCTION public.trg_prevent_commission_history_delete();
+
+

@@ -419,6 +419,7 @@ async function validateAndPrepareSchema(customConnStr) {
         ('PRECOTIZACIONES', 'Pre-Cotizaciones', NULL, '/dashboard/prequotations', true),
         ('COTIZACIONES', 'Cotizaciones', NULL, '/dashboard/quotations/history', true),
         ('FACTURACION', 'Facturación', NULL, '/dashboard/invoices/history', true),
+        ('COMISIONES', 'Comisiones', NULL, '/dashboard/commissions', true),
         ('MAESTROS', 'Maestros', NULL, '/dashboard/settings', true),
         ('REPORTES', 'Reportes', NULL, '/dashboard/reports', true),
         ('EJECUCIONES', 'Ejecuciones', NULL, '/dashboard/executions', true),

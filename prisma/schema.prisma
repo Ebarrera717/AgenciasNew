@@ -142,14 +142,16 @@ model Implant {
 }
 
 model Seller {
-  id            Int            @id @default(autoincrement())
-  code          String?        @unique
-  name          String
-  email         String?
-  isActive      Boolean        @default(true)
-  clients       Client[]
-  preQuotations PreQuotation[]
-  quotations    Quotation[]
+  id               Int                   @id @default(autoincrement())
+  code             String?               @unique
+  name             String
+  email            String?
+  isActive         Boolean               @default(true)
+  classificationId Int?
+  classification   SellerClassification? @relation(fields: [classificationId], references: [id])
+  clients          Client[]
+  preQuotations    PreQuotation[]
+  quotations       Quotation[]
 }
 
 model TicketPrinter {
@@ -1288,4 +1290,250 @@ model TraceabilityLog {
   affectedId        String?
   createdAt         DateTime @default(now()) @db.Timestamp(6)
   origin            String?  @default("WEB")
+}
+
+model SellerClassification {
+  id          Int              @id @default(autoincrement())
+  code        String           @unique @db.VarChar(50)
+  name        String           @db.VarChar(150)
+  description String?
+  isActive    Boolean          @default(true)
+  createdBy   Int?
+  createdAt   DateTime         @default(now()) @db.Timestamp(6)
+  updatedAt   DateTime         @default(now()) @updatedAt @db.Timestamp(6)
+  sellers     Seller[]
+  rules       CommissionRule[]
+}
+
+model CommissionRule {
+  id                 Int                   @id @default(autoincrement())
+  name               String                @db.VarChar(200)
+  priorityLevel      Int                   @default(5)
+  sellerId           Int?
+  classificationId   Int?
+  classification     SellerClassification? @relation(fields: [classificationId], references: [id])
+  airlineCode        String?               @db.VarChar(50)
+  airlineNationality String?               @db.VarChar(30)
+  zeusConceptCode    String?               @db.VarChar(50)
+  korexProductId     Int?
+  serviceCategory    String?               @db.VarChar(30)
+  originCountry      String?               @db.VarChar(100)
+  originCity         String?               @db.VarChar(100)
+  destinationCity    String?               @db.VarChar(100)
+  routePattern       String?               @db.VarChar(200)
+  fareClass          String?               @db.VarChar(50)
+  commissionPercent  Float                 @default(0)
+  liquidationPolicy  String                @default("ONLY_PAID") @db.VarChar(30)
+  validFrom          DateTime              @db.Timestamp(6)
+  validTo            DateTime?             @db.Timestamp(6)
+  isActive           Boolean               @default(true)
+  createdBy          Int
+  updatedBy          Int?
+  createdAt          DateTime              @default(now()) @db.Timestamp(6)
+  updatedAt          DateTime              @default(now()) @updatedAt @db.Timestamp(6)
+
+  @@index([priorityLevel, isActive], map: "idx_commission_rule_priority")
+  @@index([sellerId], map: "idx_commission_rule_seller")
+  @@index([classificationId], map: "idx_commission_rule_class")
+  @@index([validFrom, validTo], map: "idx_commission_rule_dates")
+}
+
+model CommissionRuleHistory {
+  id              Int      @id @default(autoincrement())
+  ruleId          Int
+  action          String   @db.VarChar(30)
+  previousData    Json?
+  newData         Json?
+  reason          String?
+  userId          Int
+  createdAt       DateTime @default(now()) @db.Timestamp(6)
+
+  @@index([ruleId], map: "idx_commission_rule_hist_rule")
+}
+
+model CommissionOperation {
+  id                Int                         @id @default(autoincrement())
+  operationKey      String                      @unique @db.VarChar(255)
+  sourceSystem      String                      @db.VarChar(20)
+  sourceInvoiceId   String?                     @db.VarChar(100)
+  sourceLineId      String?                     @db.VarChar(100)
+  invoiceNumber     String                      @db.VarChar(100)
+  invoiceDate       DateTime                    @db.Timestamp(6)
+  ticketOrService   String                      @db.VarChar(255)
+  passengerName     String?                     @db.VarChar(255)
+  providerName      String?                     @db.VarChar(255)
+  airlineCode       String?                     @db.VarChar(50)
+  airlineNation     String?                     @db.VarChar(30)
+  originCity        String?                     @db.VarChar(100)
+  destinationCity   String?                     @db.VarChar(100)
+  originCountry     String?                     @db.VarChar(100)
+  routeDescription  String?                     @db.VarChar(255)
+  fareClass         String?                     @db.VarChar(50)
+  serviceCategory   String                      @db.VarChar(30)
+  zeusConceptCode   String?                     @db.VarChar(50)
+  korexProductId    Int?
+  sellerId          Int?
+  sellerCode        String?                     @db.VarChar(50)
+  sellerName        String?                     @db.VarChar(200)
+  classificationId  Int?
+  fareAmount        Float                       @default(0)
+  totalInvoice      Float                       @default(0)
+  pendingBalance    Float                       @default(0)
+  portfolioStatus   String                      @default("EN_CARTERA") @db.VarChar(30)
+  appliedRuleId     Int?
+  appliedPercent    Float                       @default(0)
+  commissionAmount  Float                       @default(0)
+  liquidationStatus String                      @default("PENDIENTE") @db.VarChar(30)
+  liquidationPeriod String?                     @db.VarChar(100)
+  paymentStatus     String                      @default("NO_APLICA") @db.VarChar(30)
+  calculatedAt      DateTime                    @default(now()) @db.Timestamp(6)
+  createdAt         DateTime                    @default(now()) @db.Timestamp(6)
+  updatedAt         DateTime                    @default(now()) @updatedAt @db.Timestamp(6)
+  details           CommissionLiquidationDetail[]
+
+  @@index([invoiceNumber], map: "idx_comm_op_invoice")
+  @@index([sellerCode, sellerId], map: "idx_comm_op_seller")
+  @@index([portfolioStatus, liquidationStatus], map: "idx_comm_op_status")
+  @@index([serviceCategory], map: "idx_comm_op_category")
+  @@index([invoiceDate], map: "idx_comm_op_date")
+}
+
+model CommissionLiquidation {
+  id                Int                           @id @default(autoincrement())
+  liquidationNumber String                        @unique @db.VarChar(100)
+  sourceSystem      String                        @default("ZEUS") @db.VarChar(20)
+  sellerId          Int?
+  sellerCode        String?                       @db.VarChar(50)
+  sellerName        String                        @db.VarChar(200)
+  periodType        String                        @db.VarChar(30)
+  periodStart       DateTime                      @db.Timestamp(6)
+  periodEnd         DateTime                      @db.Timestamp(6)
+  periodLabel       String                        @db.VarChar(150)
+  status            String                        @default("ACTIVA") @db.VarChar(30)
+  isZeroLiquidation Boolean                       @default(false)
+  zeroReason        String?
+  observations      String?
+  totalFare         Float                         @default(0)
+  totalCommission   Float                         @default(0)
+  totalPaid         Float                         @default(0)
+  pendingPayment    Float                         @default(0)
+  paymentStatus     String                        @default("PENDIENTE") @db.VarChar(30)
+  parentLiquidationId Int?
+  reversalId        Int?
+  createdBy         Int
+  createdAt         DateTime                      @default(now()) @db.Timestamp(6)
+  updatedAt         DateTime                      @default(now()) @updatedAt @db.Timestamp(6)
+  details           CommissionLiquidationDetail[]
+  payments          CommissionPayment[]
+  reversals         CommissionReversal[]
+
+  @@index([sellerId, sellerCode], map: "idx_comm_liq_seller")
+  @@index([status, paymentStatus], map: "idx_comm_liq_status")
+  @@index([periodStart, periodEnd], map: "idx_comm_liq_period")
+}
+
+model CommissionLiquidationDetail {
+  id               Int                   @id @default(autoincrement())
+  liquidationId    Int
+  liquidation      CommissionLiquidation @relation(fields: [liquidationId], references: [id])
+  operationId      Int
+  operation        CommissionOperation   @relation(fields: [operationId], references: [id])
+  invoiceNumber    String                @db.VarChar(100)
+  ticketOrService  String                @db.VarChar(255)
+  sellerCode       String?               @db.VarChar(50)
+  providerName     String?               @db.VarChar(255)
+  serviceCategory  String                @db.VarChar(30)
+  fareAmount       Float                 @default(0)
+  appliedRuleId    Int?
+  appliedPercent   Float                 @default(0)
+  commissionAmount Float                 @default(0)
+  originalPercent  Float?
+  originalAmount   Float?
+  adjustmentReason String?
+  adjustedBy       Int?
+  adjustedAt       DateTime?             @db.Timestamp(6)
+  createdAt        DateTime              @default(now()) @db.Timestamp(6)
+
+  @@index([liquidationId], map: "idx_comm_liq_det_liq")
+  @@index([operationId], map: "idx_comm_liq_det_op")
+}
+
+model CommissionLiquidationAdjustment {
+  id                  Int      @id @default(autoincrement())
+  liquidationId       Int
+  liquidationDetailId Int?
+  previousPercent     Float
+  newPercent          Float
+  previousAmount      Float
+  newAmount           Float
+  reason              String
+  userId              Int
+  createdAt           DateTime @default(now()) @db.Timestamp(6)
+
+  @@index([liquidationId], map: "idx_comm_adj_liq")
+}
+
+model CommissionReversal {
+  id              Int                   @id @default(autoincrement())
+  reversalNumber  String                @unique @db.VarChar(100)
+  liquidationId   Int
+  liquidation     CommissionLiquidation @relation(fields: [liquidationId], references: [id])
+  reason          String
+  authorizedBy    Int
+  createdBy       Int
+  createdAt       DateTime              @default(now()) @db.Timestamp(6)
+
+  @@index([liquidationId], map: "idx_comm_rev_liq")
+}
+
+model CommissionPayment {
+  id            Int                   @id @default(autoincrement())
+  paymentNumber String                @unique @db.VarChar(100)
+  liquidationId Int
+  liquidation   CommissionLiquidation @relation(fields: [liquidationId], references: [id])
+  sellerId      Int?
+  sellerCode    String?               @db.VarChar(50)
+  paymentDate   DateTime              @db.Timestamp(6)
+  amount        Float
+  paymentMethod String                @db.VarChar(100)
+  reference     String?               @db.VarChar(150)
+  notes         String?
+  isAdjustment  Boolean               @default(false)
+  createdBy     Int
+  createdAt     DateTime              @default(now()) @db.Timestamp(6)
+
+  @@index([liquidationId], map: "idx_comm_pay_liq")
+  @@index([sellerId, sellerCode], map: "idx_comm_pay_seller")
+}
+
+model CommissionEmailLog {
+  id             Int      @id @default(autoincrement())
+  liquidationId  Int?
+  sellerId       Int?
+  sellerCode     String?  @db.VarChar(50)
+  recipientEmail String   @db.VarChar(255)
+  periodLabel    String?  @db.VarChar(150)
+  attachmentType String   @db.VarChar(20)
+  attachmentName String   @db.VarChar(255)
+  status         String   @db.VarChar(30)
+  errorMessage   String?
+  sentBy         Int
+  sentAt         DateTime @default(now()) @db.Timestamp(6)
+
+  @@index([liquidationId], map: "idx_comm_email_liq")
+}
+
+model CommissionAuditLog {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  operation      String   @db.VarChar(80)
+  entityType     String   @db.VarChar(80)
+  entityId       String?  @db.VarChar(100)
+  previousValues Json?
+  newValues      Json?
+  reason         String?
+  createdAt      DateTime @default(now()) @db.Timestamp(6)
+
+  @@index([entityType, entityId], map: "idx_comm_audit_entity")
+  @@index([userId], map: "idx_comm_audit_user")
 }

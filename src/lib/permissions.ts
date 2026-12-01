@@ -58,7 +58,19 @@ export const ACTION_PERMISSIONS: { key: string; label: string; group: string }[]
     // Reportes
     { key: 'reports.view', label: 'Consultar Reportes Gerenciales', group: 'Reportes' },
     { key: 'reports.exportExcel', label: 'Exportar Excel Corporativo', group: 'Reportes' },
-    { key: 'reports.editTemplates', label: 'Editar Diseños de Plantilla', group: 'Reportes' }
+    { key: 'reports.editTemplates', label: 'Editar Diseños de Plantilla', group: 'Reportes' },
+
+    // Comisiones por Vendedores
+    { key: 'commissions.view', label: 'Consultar Comisiones', group: 'Comisiones por Vendedores' },
+    { key: 'commissions.viewAllSellers', label: 'Consultar Todos los Vendedores', group: 'Comisiones por Vendedores' },
+    { key: 'commissions.config', label: 'Parametrizar Clasificaciones y Reglas', group: 'Comisiones por Vendedores' },
+    { key: 'commissions.liquidate', label: 'Liquidar Comisiones', group: 'Comisiones por Vendedores' },
+    { key: 'commissions.liquidateZero', label: 'Liquidar en Cero (Autorizado)', group: 'Comisiones por Vendedores' },
+    { key: 'commissions.modify', label: 'Modificar Liquidaciones', group: 'Comisiones por Vendedores' },
+    { key: 'commissions.reverse', label: 'Reversar Liquidaciones', group: 'Comisiones por Vendedores' },
+    { key: 'commissions.pay', label: 'Registrar Pagos a Vendedores', group: 'Comisiones por Vendedores' },
+    { key: 'commissions.sendEmail', label: 'Enviar Correos de Comisiones', group: 'Comisiones por Vendedores' },
+    { key: 'commissions.audit', label: 'Consultar Históricos y Auditoría', group: 'Comisiones por Vendedores' }
 ];
 
 export const DEFAULT_PERMISSIONS: RolePermissionsMatrix = {
@@ -66,6 +78,7 @@ export const DEFAULT_PERMISSIONS: RolePermissionsMatrix = {
         prequotations: true,
         quotations: true,
         invoices: true,
+        commissions: true,
         executions: true,
         reports: true,
         config: true,

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { LayoutDashboard, Users, FileText, ShoppingCart, Settings, LogOut, Search, PlusCircle, PieChart, Receipt, Shield, Compass, Play, Database, BookOpen, FilePlus, Activity } from 'lucide-react'
+import { LayoutDashboard, Users, FileText, ShoppingCart, Settings, LogOut, Search, PlusCircle, PieChart, Receipt, Shield, Compass, Play, Database, BookOpen, FilePlus, Activity, TrendingUp } from 'lucide-react'
 import { useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { UnsavedChangesProvider, useUnsavedChanges } from '@/context/UnsavedChangesContext'
@@ -132,6 +132,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         { id: 8, code: 'PRECOTIZACIONES', name: 'Pre-Cotizaciones', parent: null, action: '/dashboard/prequotations', activo: true },
         { id: 2, code: 'COTIZACIONES', name: 'Cotizaciones', parent: null, action: '/dashboard/quotations/history', activo: true },
         { id: 3, code: 'FACTURACION', name: 'Facturación', parent: null, action: '/dashboard/invoices/history', activo: true },
+        { id: 10, code: 'COMISIONES', name: 'Comisiones', parent: null, action: '/dashboard/commissions', activo: true },
         { id: 4, code: 'MAESTROS', name: 'Maestros', parent: null, action: '/dashboard/settings', activo: true },
         { id: 5, code: 'REPORTES', name: 'Reportes', parent: null, action: '/dashboard/reports', activo: true },
         { id: 6, code: 'EJECUCIONES', name: 'Ejecuciones', parent: null, action: '/dashboard/executions', activo: true },
@@ -153,6 +154,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         if (uCode.includes('DASHBOARD') || uAction === '/dashboard') return <LayoutDashboard className="w-5 h-5" />
         if (uCode.includes('COTIZACION') || uAction.includes('quotations')) return <FileText className="w-5 h-5" />
         if (uCode.includes('FACTURA') || uAction.includes('invoices')) return <Receipt className="w-5 h-5" />
+        if (uCode.includes('COMISION') || uAction.includes('commissions')) return <TrendingUp className="w-5 h-5" />
         if (uCode.includes('MAESTRO') || uCode.includes('SETTING') || uAction.includes('settings')) return <Settings className="w-5 h-5" />
         if (uCode.includes('REPORTE') || uAction.includes('reports')) return <PieChart className="w-5 h-5" />
         if (uCode.includes('EJECUCION') || uAction.includes('executions')) return <Play className="w-5 h-5" />
@@ -166,6 +168,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         if (action === '/dashboard') return pathname === '/dashboard'
         if (action.includes('/quotations')) return pathname.includes('/dashboard/quotations')
         if (action.includes('/invoices')) return pathname.includes('/dashboard/invoices')
+        if (action.includes('/commissions')) return pathname.includes('/dashboard/commissions')
         if (action.includes('/settings')) return pathname.includes('/dashboard/settings')
         if (action.includes('/reports')) return pathname.includes('/dashboard/reports')
         if (action.includes('/executions')) return pathname.includes('/dashboard/executions')

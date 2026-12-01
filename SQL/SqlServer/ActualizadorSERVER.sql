@@ -1,7 +1,7 @@
 -- ============================================================================
 -- AGENCIASNEW - SCRIPT DE ACTUALIZACIÓN IDEMPOTENTE PARA SQL SERVER
 -- Generado Automáticamente por deploy/sync_sqlserver_updater.js
--- Fecha de Generación: 2026-11-27T03:43:00.836Z
+-- Fecha de Generación: 2026-12-01T23:23:19.652Z
 -- Motor: Microsoft SQL Server 2016+ (T-SQL)
 -- ============================================================================
 
@@ -4332,6 +4332,329 @@ BEGIN
 END;
 GO
 
+-- ============================================================================
+-- MÓDULO DE COMISIONES POR VENDEDORES (SQL SERVER)
+-- ============================================================================
+IF OBJECT_ID('dbo.SellerClassification', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.[SellerClassification] (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        code NVARCHAR(50) NOT NULL UNIQUE,
+        name NVARCHAR(150) NOT NULL,
+        description NVARCHAR(MAX) NULL,
+        isActive BIT DEFAULT 1 NOT NULL,
+        createdBy INT NULL,
+        createdAt DATETIME DEFAULT GETDATE() NOT NULL,
+        updatedAt DATETIME DEFAULT GETDATE() NOT NULL
+    );
+END;
+GO
+
+IF OBJECT_ID('dbo.Seller', 'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Seller') AND name = 'classificationId')
+        ALTER TABLE dbo.[Seller] ADD [classificationId] INT NULL;
+END;
+GO
+
+IF OBJECT_ID('dbo.CommissionRule', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.[CommissionRule] (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        name NVARCHAR(200) NOT NULL,
+        priorityLevel INT DEFAULT 5 NOT NULL,
+        sellerId INT NULL,
+        classificationId INT NULL,
+        airlineCode NVARCHAR(50) NULL,
+        airlineNationality NVARCHAR(30) NULL,
+        zeusConceptCode NVARCHAR(50) NULL,
+        korexProductId INT NULL,
+        serviceCategory NVARCHAR(30) NULL,
+        originCountry NVARCHAR(100) NULL,
+        originCity NVARCHAR(100) NULL,
+        destinationCity NVARCHAR(100) NULL,
+        routePattern NVARCHAR(200) NULL,
+        fareClass NVARCHAR(50) NULL,
+        commissionPercent FLOAT DEFAULT 0 NOT NULL,
+        liquidationPolicy NVARCHAR(30) DEFAULT 'ONLY_PAID' NOT NULL,
+        validFrom DATETIME NOT NULL,
+        validTo DATETIME NULL,
+        isActive BIT DEFAULT 1 NOT NULL,
+        createdBy INT NOT NULL,
+        updatedBy INT NULL,
+        createdAt DATETIME DEFAULT GETDATE() NOT NULL,
+        updatedAt DATETIME DEFAULT GETDATE() NOT NULL
+    );
+    CREATE INDEX idx_commission_rule_priority ON dbo.[CommissionRule] (priorityLevel, isActive);
+    CREATE INDEX idx_commission_rule_seller ON dbo.[CommissionRule] (sellerId);
+    CREATE INDEX idx_commission_rule_class ON dbo.[CommissionRule] (classificationId);
+    CREATE INDEX idx_commission_rule_dates ON dbo.[CommissionRule] (validFrom, validTo);
+END;
+GO
+
+IF OBJECT_ID('dbo.CommissionRuleHistory', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.[CommissionRuleHistory] (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        ruleId INT NOT NULL,
+        action NVARCHAR(30) NOT NULL,
+        previousData NVARCHAR(MAX) NULL,
+        newData NVARCHAR(MAX) NULL,
+        reason NVARCHAR(MAX) NULL,
+        userId INT NOT NULL,
+        createdAt DATETIME DEFAULT GETDATE() NOT NULL
+    );
+    CREATE INDEX idx_commission_rule_hist_rule ON dbo.[CommissionRuleHistory] (ruleId);
+END;
+GO
+
+IF OBJECT_ID('dbo.CommissionOperation', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.[CommissionOperation] (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        operationKey NVARCHAR(255) NOT NULL UNIQUE,
+        sourceSystem NVARCHAR(20) NOT NULL,
+        sourceInvoiceId NVARCHAR(100) NULL,
+        sourceLineId NVARCHAR(100) NULL,
+        invoiceNumber NVARCHAR(100) NOT NULL,
+        invoiceDate DATETIME NOT NULL,
+        ticketOrService NVARCHAR(255) NOT NULL,
+        passengerName NVARCHAR(255) NULL,
+        providerName NVARCHAR(255) NULL,
+        airlineCode NVARCHAR(50) NULL,
+        airlineNation NVARCHAR(30) NULL,
+        originCity NVARCHAR(100) NULL,
+        destinationCity NVARCHAR(100) NULL,
+        originCountry NVARCHAR(100) NULL,
+        routeDescription NVARCHAR(255) NULL,
+        fareClass NVARCHAR(50) NULL,
+        serviceCategory NVARCHAR(30) NOT NULL,
+        zeusConceptCode NVARCHAR(50) NULL,
+        korexProductId INT NULL,
+        sellerId INT NULL,
+        sellerCode NVARCHAR(50) NULL,
+        sellerName NVARCHAR(200) NULL,
+        classificationId INT NULL,
+        fareAmount FLOAT DEFAULT 0 NOT NULL,
+        totalInvoice FLOAT DEFAULT 0 NOT NULL,
+        pendingBalance FLOAT DEFAULT 0 NOT NULL,
+        portfolioStatus NVARCHAR(30) DEFAULT 'EN_CARTERA' NOT NULL,
+        appliedRuleId INT NULL,
+        appliedPercent FLOAT DEFAULT 0 NOT NULL,
+        commissionAmount FLOAT DEFAULT 0 NOT NULL,
+        liquidationStatus NVARCHAR(30) DEFAULT 'PENDIENTE' NOT NULL,
+        liquidationPeriod NVARCHAR(100) NULL,
+        paymentStatus NVARCHAR(30) DEFAULT 'NO_APLICA' NOT NULL,
+        calculatedAt DATETIME DEFAULT GETDATE() NOT NULL,
+        createdAt DATETIME DEFAULT GETDATE() NOT NULL,
+        updatedAt DATETIME DEFAULT GETDATE() NOT NULL
+    );
+    CREATE INDEX idx_comm_op_invoice ON dbo.[CommissionOperation] (invoiceNumber);
+    CREATE INDEX idx_comm_op_seller ON dbo.[CommissionOperation] (sellerCode, sellerId);
+    CREATE INDEX idx_comm_op_status ON dbo.[CommissionOperation] (portfolioStatus, liquidationStatus);
+    CREATE INDEX idx_comm_op_category ON dbo.[CommissionOperation] (serviceCategory);
+    CREATE INDEX idx_comm_op_date ON dbo.[CommissionOperation] (invoiceDate);
+END;
+GO
+
+IF OBJECT_ID('dbo.CommissionLiquidation', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.[CommissionLiquidation] (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        liquidationNumber NVARCHAR(100) NOT NULL UNIQUE,
+        sourceSystem NVARCHAR(20) DEFAULT 'ZEUS' NOT NULL,
+        sellerId INT NULL,
+        sellerCode NVARCHAR(50) NULL,
+        sellerName NVARCHAR(200) NOT NULL,
+        periodType NVARCHAR(30) NOT NULL,
+        periodStart DATETIME NOT NULL,
+        periodEnd DATETIME NOT NULL,
+        periodLabel NVARCHAR(150) NOT NULL,
+        status NVARCHAR(30) DEFAULT 'ACTIVA' NOT NULL,
+        isZeroLiquidation BIT DEFAULT 0 NOT NULL,
+        zeroReason NVARCHAR(MAX) NULL,
+        observations NVARCHAR(MAX) NULL,
+        totalFare FLOAT DEFAULT 0 NOT NULL,
+        totalCommission FLOAT DEFAULT 0 NOT NULL,
+        totalPaid FLOAT DEFAULT 0 NOT NULL,
+        pendingPayment FLOAT DEFAULT 0 NOT NULL,
+        paymentStatus NVARCHAR(30) DEFAULT 'PENDIENTE' NOT NULL,
+        parentLiquidationId INT NULL,
+        reversalId INT NULL,
+        createdBy INT NOT NULL,
+        createdAt DATETIME DEFAULT GETDATE() NOT NULL,
+        updatedAt DATETIME DEFAULT GETDATE() NOT NULL
+    );
+    CREATE INDEX idx_comm_liq_seller ON dbo.[CommissionLiquidation] (sellerId, sellerCode);
+    CREATE INDEX idx_comm_liq_status ON dbo.[CommissionLiquidation] (status, paymentStatus);
+    CREATE INDEX idx_comm_liq_period ON dbo.[CommissionLiquidation] (periodStart, periodEnd);
+END;
+GO
+
+IF OBJECT_ID('dbo.CommissionLiquidationDetail', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.[CommissionLiquidationDetail] (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        liquidationId INT NOT NULL REFERENCES dbo.[CommissionLiquidation](id),
+        operationId INT NOT NULL REFERENCES dbo.[CommissionOperation](id),
+        invoiceNumber NVARCHAR(100) NOT NULL,
+        ticketOrService NVARCHAR(255) NOT NULL,
+        sellerCode NVARCHAR(50) NULL,
+        providerName NVARCHAR(255) NULL,
+        serviceCategory NVARCHAR(30) NOT NULL,
+        fareAmount FLOAT DEFAULT 0 NOT NULL,
+        appliedRuleId INT NULL,
+        appliedPercent FLOAT DEFAULT 0 NOT NULL,
+        commissionAmount FLOAT DEFAULT 0 NOT NULL,
+        originalPercent FLOAT NULL,
+        originalAmount FLOAT NULL,
+        adjustmentReason NVARCHAR(MAX) NULL,
+        adjustedBy INT NULL,
+        adjustedAt DATETIME NULL,
+        createdAt DATETIME DEFAULT GETDATE() NOT NULL
+    );
+    CREATE INDEX idx_comm_liq_det_liq ON dbo.[CommissionLiquidationDetail] (liquidationId);
+    CREATE INDEX idx_comm_liq_det_op ON dbo.[CommissionLiquidationDetail] (operationId);
+END;
+GO
+
+IF OBJECT_ID('dbo.CommissionLiquidationAdjustment', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.[CommissionLiquidationAdjustment] (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        liquidationId INT NOT NULL,
+        liquidationDetailId INT NULL,
+        previousPercent FLOAT NOT NULL,
+        newPercent FLOAT NOT NULL,
+        previousAmount FLOAT NOT NULL,
+        newAmount FLOAT NOT NULL,
+        reason NVARCHAR(MAX) NOT NULL,
+        userId INT NOT NULL,
+        createdAt DATETIME DEFAULT GETDATE() NOT NULL
+    );
+    CREATE INDEX idx_comm_adj_liq ON dbo.[CommissionLiquidationAdjustment] (liquidationId);
+END;
+GO
+
+IF OBJECT_ID('dbo.CommissionReversal', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.[CommissionReversal] (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        reversalNumber NVARCHAR(100) NOT NULL UNIQUE,
+        liquidationId INT NOT NULL REFERENCES dbo.[CommissionLiquidation](id),
+        reason NVARCHAR(MAX) NOT NULL,
+        authorizedBy INT NOT NULL,
+        createdBy INT NOT NULL,
+        createdAt DATETIME DEFAULT GETDATE() NOT NULL
+    );
+    CREATE INDEX idx_comm_rev_liq ON dbo.[CommissionReversal] (liquidationId);
+END;
+GO
+
+IF OBJECT_ID('dbo.CommissionPayment', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.[CommissionPayment] (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        paymentNumber NVARCHAR(100) NOT NULL UNIQUE,
+        liquidationId INT NOT NULL REFERENCES dbo.[CommissionLiquidation](id),
+        sellerId INT NULL,
+        sellerCode NVARCHAR(50) NULL,
+        paymentDate DATETIME NOT NULL,
+        amount FLOAT NOT NULL,
+        paymentMethod NVARCHAR(100) NOT NULL,
+        reference NVARCHAR(150) NULL,
+        notes NVARCHAR(MAX) NULL,
+        isAdjustment BIT DEFAULT 0 NOT NULL,
+        createdBy INT NOT NULL,
+        createdAt DATETIME DEFAULT GETDATE() NOT NULL
+    );
+    CREATE INDEX idx_comm_pay_liq ON dbo.[CommissionPayment] (liquidationId);
+    CREATE INDEX idx_comm_pay_seller ON dbo.[CommissionPayment] (sellerId, sellerCode);
+END;
+GO
+
+IF OBJECT_ID('dbo.CommissionEmailLog', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.[CommissionEmailLog] (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        liquidationId INT NULL,
+        sellerId INT NULL,
+        sellerCode NVARCHAR(50) NULL,
+        recipientEmail NVARCHAR(255) NOT NULL,
+        periodLabel NVARCHAR(150) NULL,
+        attachmentType NVARCHAR(20) NOT NULL,
+        attachmentName NVARCHAR(255) NOT NULL,
+        status NVARCHAR(30) NOT NULL,
+        errorMessage NVARCHAR(MAX) NULL,
+        sentBy INT NOT NULL,
+        sentAt DATETIME DEFAULT GETDATE() NOT NULL
+    );
+    CREATE INDEX idx_comm_email_liq ON dbo.[CommissionEmailLog] (liquidationId);
+END;
+GO
+
+IF OBJECT_ID('dbo.CommissionAuditLog', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.[CommissionAuditLog] (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        userId INT NOT NULL,
+        operation NVARCHAR(80) NOT NULL,
+        entityType NVARCHAR(80) NOT NULL,
+        entityId NVARCHAR(100) NULL,
+        previousValues NVARCHAR(MAX) NULL,
+        newValues NVARCHAR(MAX) NULL,
+        reason NVARCHAR(MAX) NULL,
+        createdAt DATETIME DEFAULT GETDATE() NOT NULL
+    );
+    CREATE INDEX idx_comm_audit_entity ON dbo.[CommissionAuditLog] (entityType, entityId);
+    CREATE INDEX idx_comm_audit_user ON dbo.[CommissionAuditLog] (userId);
+END;
+GO
+
+IF OBJECT_ID('dbo.SystemParameter', 'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE code = 'ComisionesFuenteOrigen')
+        INSERT INTO dbo.[SystemParameter] (code, name, value) VALUES ('ComisionesFuenteOrigen', 'Fuente de Origen Comisiones (ZEUS/KOREX)', 'ZEUS');
+    IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE code = 'ComisionesPoliticaCartera')
+        INSERT INTO dbo.[SystemParameter] (code, name, value) VALUES ('ComisionesPoliticaCartera', 'Política de Cartera Comisiones (ONLY_PAID/ALLOW_PENDING)', 'ONLY_PAID');
+END;
+GO
+
+IF OBJECT_ID('dbo.Menu', 'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.[Menu] WHERE code = 'COMISIONES')
+        INSERT INTO dbo.[Menu] (code, name, parent, action, activo) VALUES ('COMISIONES', 'Comisiones', NULL, '/dashboard/commissions', 1);
+END;
+GO
+
+IF OBJECT_ID('dbo.CommissionLiquidation', 'U') IS NOT NULL
+BEGIN
+    IF EXISTS (SELECT 1 FROM sys.triggers WHERE name = 'trg_prevent_comm_liq_delete') DROP TRIGGER trg_prevent_comm_liq_delete;
+    EXEC('CREATE TRIGGER trg_prevent_comm_liq_delete ON dbo.[CommissionLiquidation] INSTEAD OF DELETE AS BEGIN SET NOCOUNT ON; RAISERROR (''OPERACIÓN PROHIBIDA: No se pueden eliminar liquidaciones históricas.'', 16, 1); ROLLBACK TRANSACTION; END;');
+END;
+GO
+
+IF OBJECT_ID('dbo.CommissionLiquidationDetail', 'U') IS NOT NULL
+BEGIN
+    IF EXISTS (SELECT 1 FROM sys.triggers WHERE name = 'trg_prevent_comm_liq_det_delete') DROP TRIGGER trg_prevent_comm_liq_det_delete;
+    EXEC('CREATE TRIGGER trg_prevent_comm_liq_det_delete ON dbo.[CommissionLiquidationDetail] INSTEAD OF DELETE AS BEGIN SET NOCOUNT ON; RAISERROR (''OPERACIÓN PROHIBIDA: No se pueden eliminar detalles de liquidaciones históricas.'', 16, 1); ROLLBACK TRANSACTION; END;');
+END;
+GO
+
+IF OBJECT_ID('dbo.CommissionReversal', 'U') IS NOT NULL
+BEGIN
+    IF EXISTS (SELECT 1 FROM sys.triggers WHERE name = 'trg_prevent_comm_rev_delete') DROP TRIGGER trg_prevent_comm_rev_delete;
+    EXEC('CREATE TRIGGER trg_prevent_comm_rev_delete ON dbo.[CommissionReversal] INSTEAD OF DELETE AS BEGIN SET NOCOUNT ON; RAISERROR (''OPERACIÓN PROHIBIDA: No se pueden eliminar reversiones históricas.'', 16, 1); ROLLBACK TRANSACTION; END;');
+END;
+GO
+
+IF OBJECT_ID('dbo.CommissionPayment', 'U') IS NOT NULL
+BEGIN
+    IF EXISTS (SELECT 1 FROM sys.triggers WHERE name = 'trg_prevent_comm_pay_delete') DROP TRIGGER trg_prevent_comm_pay_delete;
+    EXEC('CREATE TRIGGER trg_prevent_comm_pay_delete ON dbo.[CommissionPayment] INSTEAD OF DELETE AS BEGIN SET NOCOUNT ON; RAISERROR (''OPERACIÓN PROHIBIDA: No se pueden eliminar pagos históricos.'', 16, 1); ROLLBACK TRANSACTION; END;');
+END;
+GO
+
 -- Safeguards para dbo.TransactionConsecutive
 IF OBJECT_ID('dbo.TransactionConsecutive', 'U') IS NOT NULL
 BEGIN
@@ -8507,10 +8830,452 @@ GO
 
 -- SECCIÓN 3: PROCEDIMIENTOS ALMACENADOS DE INTEGRACIÓN ERP (ZEUS / STANDALONE)
 -- ============================================================================
+-- PROCEDIMIENTOS T-SQL: MÓDULO DE COMISIONES POR VENDEDORES
+-- ============================================================================
 
+IF OBJECT_ID('dbo.spComisionResolverRegla', 'P') IS NOT NULL DROP PROCEDURE dbo.spComisionResolverRegla;
+GO
+CREATE PROCEDURE dbo.spComisionResolverRegla
+    @p_sale_date DATETIME,
+    @p_seller_id INT = NULL,
+    @p_classification_id INT = NULL,
+    @p_airline_code NVARCHAR(50) = NULL,
+    @p_airline_nationality NVARCHAR(30) = NULL,
+    @p_zeus_concept_code NVARCHAR(50) = NULL,
+    @p_korex_product_id INT = NULL,
+    @p_service_category NVARCHAR(30) = NULL,
+    @p_origin_country NVARCHAR(100) = NULL,
+    @p_origin_city NVARCHAR(100) = NULL,
+    @p_destination_city NVARCHAR(100) = NULL,
+    @p_route_pattern NVARCHAR(200) = NULL,
+    @p_fare_class NVARCHAR(50) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
 
+    DECLARE @rule_id INT, @rule_name NVARCHAR(200), @priority_level INT, @commission_percent FLOAT, @liquidation_policy NVARCHAR(30);
 
+    SELECT TOP 1
+        @rule_id = cr.id,
+        @rule_name = cr.name,
+        @priority_level = cr.priorityLevel,
+        @commission_percent = cr.commissionPercent,
+        @liquidation_policy = cr.liquidationPolicy
+    FROM dbo.[CommissionRule] cr
+    WHERE cr.isActive = 1
+      AND cr.validFrom <= @p_sale_date
+      AND (cr.validTo IS NULL OR cr.validTo >= @p_sale_date)
+      AND (
+          (cr.priorityLevel = 1 AND cr.sellerId = @p_seller_id)
+          OR (cr.priorityLevel = 2 AND cr.sellerId = @p_seller_id)
+          OR (cr.priorityLevel = 3 AND cr.classificationId = @p_classification_id)
+          OR (cr.priorityLevel = 4 AND cr.classificationId = @p_classification_id)
+          OR (cr.priorityLevel = 5 AND cr.sellerId IS NULL AND cr.classificationId IS NULL)
+      )
+      AND (cr.airlineCode IS NULL OR LTRIM(RTRIM(cr.airlineCode)) = '' OR UPPER(LTRIM(RTRIM(cr.airlineCode))) = UPPER(LTRIM(RTRIM(ISNULL(@p_airline_code, '')))))
+      AND (cr.airlineNationality IS NULL OR LTRIM(RTRIM(cr.airlineNationality)) = '' OR UPPER(LTRIM(RTRIM(cr.airlineNationality))) = 'TODAS' OR UPPER(LTRIM(RTRIM(cr.airlineNationality))) = UPPER(LTRIM(RTRIM(ISNULL(@p_airline_nationality, '')))))
+      AND (cr.zeusConceptCode IS NULL OR LTRIM(RTRIM(cr.zeusConceptCode)) = '' OR UPPER(LTRIM(RTRIM(cr.zeusConceptCode))) = UPPER(LTRIM(RTRIM(ISNULL(@p_zeus_concept_code, '')))))
+      AND (cr.korexProductId IS NULL OR cr.korexProductId = @p_korex_product_id)
+      AND (cr.serviceCategory IS NULL OR LTRIM(RTRIM(cr.serviceCategory)) = '' OR UPPER(LTRIM(RTRIM(cr.serviceCategory))) = 'TODAS' OR UPPER(LTRIM(RTRIM(cr.serviceCategory))) = UPPER(LTRIM(RTRIM(ISNULL(@p_service_category, '')))))
+      AND (cr.originCountry IS NULL OR LTRIM(RTRIM(cr.originCountry)) = '' OR UPPER(LTRIM(RTRIM(cr.originCountry))) = UPPER(LTRIM(RTRIM(ISNULL(@p_origin_country, '')))))
+      AND (cr.originCity IS NULL OR LTRIM(RTRIM(cr.originCity)) = '' OR UPPER(LTRIM(RTRIM(cr.originCity))) = UPPER(LTRIM(RTRIM(ISNULL(@p_origin_city, '')))))
+      AND (cr.destinationCity IS NULL OR LTRIM(RTRIM(cr.destinationCity)) = '' OR UPPER(LTRIM(RTRIM(cr.destinationCity))) = UPPER(LTRIM(RTRIM(ISNULL(@p_destination_city, '')))))
+      AND (cr.routePattern IS NULL OR LTRIM(RTRIM(cr.routePattern)) = '' OR UPPER(LTRIM(RTRIM(cr.routePattern))) = UPPER(LTRIM(RTRIM(ISNULL(@p_route_pattern, '')))))
+      AND (cr.fareClass IS NULL OR LTRIM(RTRIM(cr.fareClass)) = '' OR UPPER(LTRIM(RTRIM(cr.fareClass))) = 'TODAS' OR UPPER(LTRIM(RTRIM(cr.fareClass))) = UPPER(LTRIM(RTRIM(ISNULL(@p_fare_class, '')))))
+    ORDER BY
+        cr.priorityLevel ASC,
+        (
+            (CASE WHEN cr.airlineCode IS NOT NULL AND LTRIM(RTRIM(cr.airlineCode)) <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr.routePattern IS NOT NULL AND LTRIM(RTRIM(cr.routePattern)) <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr.originCity IS NOT NULL AND LTRIM(RTRIM(cr.originCity)) <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr.destinationCity IS NOT NULL AND LTRIM(RTRIM(cr.destinationCity)) <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr.fareClass IS NOT NULL AND LTRIM(RTRIM(cr.fareClass)) <> '' AND UPPER(LTRIM(RTRIM(cr.fareClass))) <> 'TODAS' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr.zeusConceptCode IS NOT NULL AND LTRIM(RTRIM(cr.zeusConceptCode)) <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr.korexProductId IS NOT NULL THEN 1 ELSE 0 END) +
+            (CASE WHEN cr.serviceCategory IS NOT NULL AND LTRIM(RTRIM(cr.serviceCategory)) <> '' AND UPPER(LTRIM(RTRIM(cr.serviceCategory))) <> 'TODAS' THEN 1 ELSE 0 END)
+        ) DESC,
+        cr.id DESC;
 
+    IF @rule_id IS NOT NULL
+    BEGIN
+        IF @priority_level = 5 AND @p_origin_country IS NOT NULL AND LTRIM(RTRIM(@p_origin_country)) <> '' AND UPPER(LTRIM(RTRIM(@p_origin_country))) <> 'COLOMBIA'
+            SET @commission_percent = 0;
+
+        SELECT @rule_id AS rule_id, @rule_name AS rule_name, @priority_level AS priority_level, @commission_percent AS commission_percent, @liquidation_policy AS liquidation_policy;
+        RETURN;
+    END;
+
+    SELECT NULL AS rule_id, NULL AS rule_name, NULL AS priority_level, CAST(0 AS FLOAT) AS commission_percent, 'ONLY_PAID' AS liquidation_policy;
+END;
+GO
+
+IF OBJECT_ID('dbo.spComisionLiquidar', 'P') IS NOT NULL DROP PROCEDURE dbo.spComisionLiquidar;
+GO
+CREATE PROCEDURE dbo.spComisionLiquidar
+    @p_user_id INT,
+    @p_source_system NVARCHAR(20),
+    @p_seller_id INT = NULL,
+    @p_seller_code NVARCHAR(50) = NULL,
+    @p_seller_name NVARCHAR(200) = 'VENDEDOR',
+    @p_period_type NVARCHAR(30) = 'MENSUAL',
+    @p_period_start DATETIME,
+    @p_period_end DATETIME,
+    @p_period_label NVARCHAR(150),
+    @p_operation_ids_csv NVARCHAR(MAX),
+    @p_is_zero BIT = 0,
+    @p_zero_reason NVARCHAR(MAX) = NULL,
+    @p_observations NVARCHAR(MAX) = NULL,
+    @p_parent_liquidation_id INT = NULL,
+    @p_liquidation_id INT = NULL OUTPUT,
+    @p_liquidation_number NVARCHAR(100) = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF @p_user_id IS NULL OR @p_user_id <= 0
+    BEGIN
+        RAISERROR('AUDITORÍA ESTRICTA: Se requiere un usuario autenticado válido para liquidar comisiones.', 16, 1);
+        RETURN;
+    END;
+
+    IF @p_is_zero = 1 AND (@p_zero_reason IS NULL OR LEN(LTRIM(RTRIM(@p_zero_reason))) < 5)
+    BEGIN
+        RAISERROR('VALIDACIÓN: La liquidación en cero requiere un motivo obligatorio (mínimo 5 caracteres).', 16, 1);
+        RETURN;
+    END;
+
+    DECLARE @op_ids TABLE (id INT);
+    INSERT INTO @op_ids (id)
+    SELECT DISTINCT TRY_CAST(LTRIM(RTRIM(value)) AS INT)
+    FROM STRING_SPLIT(@p_operation_ids_csv, ',')
+    WHERE TRY_CAST(LTRIM(RTRIM(value)) AS INT) IS NOT NULL;
+
+    IF NOT EXISTS (SELECT 1 FROM @op_ids)
+    BEGIN
+        RAISERROR('VALIDACIÓN: Debe seleccionar al menos una operación para liquidar.', 16, 1);
+        RETURN;
+    END;
+
+    DECLARE @global_policy NVARCHAR(30) = 'ONLY_PAID';
+    SELECT TOP 1 @global_policy = ISNULL(value, 'ONLY_PAID') FROM dbo.[SystemParameter] WHERE code = 'ComisionesPoliticaCartera';
+
+    BEGIN TRANSACTION;
+
+    IF EXISTS (
+        SELECT 1 FROM dbo.[CommissionOperation] op
+        INNER JOIN @op_ids ids ON op.id = ids.id
+        WHERE op.liquidationStatus IN ('LIQUIDADA_VALOR', 'LIQUIDADA_CERO')
+    )
+    BEGIN
+        ROLLBACK TRANSACTION;
+        RAISERROR('BLOQUEO DE DUPLICIDAD: Una o más operaciones seleccionadas ya fueron liquidadas. Debe reversar la liquidación original antes de volver a liquidar.', 16, 1);
+        RETURN;
+    END;
+
+    IF @p_is_zero = 0 AND EXISTS (
+        SELECT 1 FROM dbo.[CommissionOperation] op
+        INNER JOIN @op_ids ids ON op.id = ids.id
+        LEFT JOIN dbo.[CommissionRule] cr ON cr.id = op.appliedRuleId
+        WHERE ISNULL(cr.liquidationPolicy, @global_policy) = 'ONLY_PAID'
+          AND op.portfolioStatus <> 'PAGADA'
+    )
+    BEGIN
+        ROLLBACK TRANSACTION;
+        RAISERROR('POLÍTICA DE CARTERA: Existen facturas En Cartera cuya regla vigente exige pago total antes de liquidar.', 16, 1);
+        RETURN;
+    END;
+
+    DECLARE @total_fare FLOAT = 0, @total_comm FLOAT = 0, @seq INT = 1;
+    SELECT
+        @total_fare = ISNULL(SUM(ISNULL(op.fareAmount, 0)), 0),
+        @total_comm = CASE WHEN @p_is_zero = 1 THEN 0 ELSE ISNULL(SUM(ISNULL(op.commissionAmount, 0)), 0) END
+    FROM dbo.[CommissionOperation] op
+    INNER JOIN @op_ids ids ON op.id = ids.id;
+
+    SELECT @seq = ISNULL(MAX(id), 0) + 1 FROM dbo.[CommissionLiquidation];
+    SET @p_liquidation_number = 'LIQ-' + FORMAT(GETDATE(), 'yyyyMMdd') + '-' + RIGHT('00000' + CAST(@seq AS VARCHAR(10)), 5);
+
+    INSERT INTO dbo.[CommissionLiquidation] (
+        liquidationNumber, sourceSystem, sellerId, sellerCode, sellerName,
+        periodType, periodStart, periodEnd, periodLabel,
+        status, isZeroLiquidation, zeroReason, observations,
+        totalFare, totalCommission, totalPaid, pendingPayment, paymentStatus,
+        parentLiquidationId, createdBy, createdAt, updatedAt
+    ) VALUES (
+        @p_liquidation_number, ISNULL(@p_source_system, 'ZEUS'), @p_seller_id, @p_seller_code, ISNULL(@p_seller_name, 'VENDEDOR'),
+        ISNULL(@p_period_type, 'MENSUAL'), @p_period_start, @p_period_end, @p_period_label,
+        'ACTIVA', @p_is_zero, @p_zero_reason, @p_observations,
+        @total_fare, @total_comm, 0, @total_comm,
+        CASE WHEN @p_is_zero = 1 OR @total_comm <= 0 THEN 'NO_APLICA' ELSE 'PENDIENTE' END,
+        @p_parent_liquidation_id, @p_user_id, GETDATE(), GETDATE()
+    );
+
+    SET @p_liquidation_id = SCOPE_IDENTITY();
+
+    INSERT INTO dbo.[CommissionLiquidationDetail] (
+        liquidationId, operationId, invoiceNumber, ticketOrService, sellerCode,
+        providerName, serviceCategory, fareAmount, appliedRuleId, appliedPercent, commissionAmount, createdAt
+    )
+    SELECT
+        @p_liquidation_id, op.id, op.invoiceNumber, op.ticketOrService, op.sellerCode,
+        op.providerName, op.serviceCategory, ISNULL(op.fareAmount, 0), op.appliedRuleId,
+        CASE WHEN @p_is_zero = 1 THEN 0 ELSE ISNULL(op.appliedPercent, 0) END,
+        CASE WHEN @p_is_zero = 1 THEN 0 ELSE ISNULL(op.commissionAmount, 0) END,
+        GETDATE()
+    FROM dbo.[CommissionOperation] op
+    INNER JOIN @op_ids ids ON op.id = ids.id;
+
+    UPDATE op
+    SET liquidationStatus = CASE WHEN @p_is_zero = 1 THEN 'LIQUIDADA_CERO' ELSE 'LIQUIDADA_VALOR' END,
+        liquidationPeriod = @p_period_label,
+        paymentStatus = CASE WHEN @p_is_zero = 1 OR ISNULL(op.commissionAmount, 0) <= 0 THEN 'NO_APLICA' ELSE 'PENDIENTE' END,
+        updatedAt = GETDATE()
+    FROM dbo.[CommissionOperation] op
+    INNER JOIN @op_ids ids ON op.id = ids.id;
+
+    INSERT INTO dbo.[CommissionAuditLog] (userId, operation, entityType, entityId, newValues, reason, createdAt)
+    VALUES (
+        @p_user_id,
+        CASE WHEN @p_is_zero = 1 THEN 'LIQUIDACION_CERO' ELSE 'LIQUIDACION_VALOR' END,
+        'CommissionLiquidation',
+        @p_liquidation_number,
+        CONCAT('{"liquidationId":', @p_liquidation_id, ',"totalCommission":', @total_comm, '}'),
+        @p_zero_reason,
+        GETDATE()
+    );
+
+    COMMIT TRANSACTION;
+    SELECT @p_liquidation_id AS liquidationId, @p_liquidation_number AS liquidationNumber, @total_comm AS totalCommission;
+END;
+GO
+
+IF OBJECT_ID('dbo.spComisionReversar', 'P') IS NOT NULL DROP PROCEDURE dbo.spComisionReversar;
+GO
+CREATE PROCEDURE dbo.spComisionReversar
+    @p_user_id INT,
+    @p_authorized_by INT,
+    @p_liquidation_id INT,
+    @p_reason NVARCHAR(MAX),
+    @p_reversal_id INT = NULL OUTPUT,
+    @p_reversal_number NVARCHAR(100) = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF @p_user_id IS NULL OR @p_user_id <= 0 OR @p_authorized_by IS NULL OR @p_authorized_by <= 0
+    BEGIN
+        RAISERROR('AUDITORÍA ESTRICTA: Se requiere usuario ejecutor y autorizador válidos.', 16, 1);
+        RETURN;
+    END;
+
+    IF @p_reason IS NULL OR LEN(LTRIM(RTRIM(@p_reason))) < 5
+    BEGIN
+        RAISERROR('VALIDACIÓN: El motivo de reversión es obligatorio (mínimo 5 caracteres).', 16, 1);
+        RETURN;
+    END;
+
+    BEGIN TRANSACTION;
+    DECLARE @status NVARCHAR(30), @liqNum NVARCHAR(100), @totalPaid FLOAT;
+    SELECT @status = status, @liqNum = liquidationNumber, @totalPaid = ISNULL(totalPaid, 0)
+    FROM dbo.[CommissionLiquidation] WITH (UPDLOCK)
+    WHERE id = @p_liquidation_id;
+
+    IF @liqNum IS NULL
+    BEGIN
+        ROLLBACK TRANSACTION;
+        RAISERROR('ERROR: Liquidación no encontrada.', 16, 1);
+        RETURN;
+    END;
+
+    IF @status <> 'ACTIVA'
+    BEGIN
+        ROLLBACK TRANSACTION;
+        RAISERROR('ERROR: La liquidación no está ACTIVA.', 16, 1);
+        RETURN;
+    END;
+
+    IF @totalPaid > 0
+    BEGIN
+        ROLLBACK TRANSACTION;
+        RAISERROR('BLOQUEO: La liquidación tiene pagos registrados y no puede reversarse.', 16, 1);
+        RETURN;
+    END;
+
+    DECLARE @seq INT = 1;
+    SELECT @seq = ISNULL(MAX(id), 0) + 1 FROM dbo.[CommissionReversal];
+    SET @p_reversal_number = 'REV-' + FORMAT(GETDATE(), 'yyyyMMdd') + '-' + RIGHT('00000' + CAST(@seq AS VARCHAR(10)), 5);
+
+    INSERT INTO dbo.[CommissionReversal] (reversalNumber, liquidationId, reason, authorizedBy, createdBy, createdAt)
+    VALUES (@p_reversal_number, @p_liquidation_id, @p_reason, @p_authorized_by, @p_user_id, GETDATE());
+    SET @p_reversal_id = SCOPE_IDENTITY();
+
+    UPDATE dbo.[CommissionLiquidation]
+    SET status = 'REVERSADA', reversalId = @p_reversal_id, updatedAt = GETDATE()
+    WHERE id = @p_liquidation_id;
+
+    UPDATE op
+    SET liquidationStatus = 'REVERSADA', paymentStatus = 'NO_APLICA', updatedAt = GETDATE()
+    FROM dbo.[CommissionOperation] op
+    INNER JOIN dbo.[CommissionLiquidationDetail] det ON det.operationId = op.id
+    WHERE det.liquidationId = @p_liquidation_id;
+
+    INSERT INTO dbo.[CommissionAuditLog] (userId, operation, entityType, entityId, newValues, reason, createdAt)
+    VALUES (@p_user_id, 'REVERSION_LIQUIDACION', 'CommissionLiquidation', @liqNum, CONCAT('{"reversalNumber":"', @p_reversal_number, '"}'), @p_reason, GETDATE());
+
+    COMMIT TRANSACTION;
+    SELECT @p_reversal_id AS reversalId, @p_reversal_number AS reversalNumber;
+END;
+GO
+
+IF OBJECT_ID('dbo.spComisionPagoRegistrar', 'P') IS NOT NULL DROP PROCEDURE dbo.spComisionPagoRegistrar;
+GO
+CREATE PROCEDURE dbo.spComisionPagoRegistrar
+    @p_user_id INT,
+    @p_liquidation_id INT,
+    @p_payment_date DATETIME = NULL,
+    @p_amount FLOAT,
+    @p_payment_method NVARCHAR(100) = 'TRANSFERENCIA',
+    @p_reference NVARCHAR(150) = NULL,
+    @p_notes NVARCHAR(MAX) = NULL,
+    @p_is_adjustment BIT = 0,
+    @p_payment_id INT = NULL OUTPUT,
+    @p_payment_number NVARCHAR(100) = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF @p_user_id IS NULL OR @p_user_id <= 0
+    BEGIN
+        RAISERROR('AUDITORÍA ESTRICTA: Se requiere un usuario autenticado válido.', 16, 1);
+        RETURN;
+    END;
+
+    IF @p_amount IS NULL OR @p_amount <= 0
+    BEGIN
+        RAISERROR('VALIDACIÓN: El valor del pago debe ser mayor a cero.', 16, 1);
+        RETURN;
+    END;
+
+    BEGIN TRANSACTION;
+    DECLARE @status NVARCHAR(30), @isZero BIT, @sellerId INT, @sellerCode NVARCHAR(50), @totalComm FLOAT, @totalPaid FLOAT, @pending FLOAT;
+    SELECT @status = status, @isZero = isZeroLiquidation, @sellerId = sellerId, @sellerCode = sellerCode,
+           @totalComm = ISNULL(totalCommission, 0), @totalPaid = ISNULL(totalPaid, 0), @pending = ISNULL(pendingPayment, 0)
+    FROM dbo.[CommissionLiquidation] WITH (UPDLOCK)
+    WHERE id = @p_liquidation_id;
+
+    IF @status IS NULL BEGIN ROLLBACK TRANSACTION; RAISERROR('ERROR: Liquidación no encontrada.', 16, 1); RETURN; END;
+    IF @status <> 'ACTIVA' BEGIN ROLLBACK TRANSACTION; RAISERROR('ERROR: La liquidación no está ACTIVA.', 16, 1); RETURN; END;
+    IF @isZero = 1 BEGIN ROLLBACK TRANSACTION; RAISERROR('ERROR: Una liquidación en cero no admite pagos.', 16, 1); RETURN; END;
+    IF @p_is_adjustment = 0 AND @p_amount > (@pending + 0.01)
+    BEGIN
+        ROLLBACK TRANSACTION;
+        RAISERROR('SOBREPAGO BLOQUEADO: El valor del pago supera el saldo pendiente.', 16, 1);
+        RETURN;
+    END;
+
+    DECLARE @seq INT = 1;
+    SELECT @seq = ISNULL(MAX(id), 0) + 1 FROM dbo.[CommissionPayment];
+    SET @p_payment_number = 'PAY-' + FORMAT(GETDATE(), 'yyyyMMdd') + '-' + RIGHT('00000' + CAST(@seq AS VARCHAR(10)), 5);
+
+    INSERT INTO dbo.[CommissionPayment] (
+        paymentNumber, liquidationId, sellerId, sellerCode, paymentDate,
+        amount, paymentMethod, reference, notes, isAdjustment, createdBy, createdAt
+    ) VALUES (
+        @p_payment_number, @p_liquidation_id, @sellerId, @sellerCode, ISNULL(@p_payment_date, GETDATE()),
+        @p_amount, ISNULL(@p_payment_method, 'TRANSFERENCIA'), @p_reference, @p_notes, @p_is_adjustment, @p_user_id, GETDATE()
+    );
+    SET @p_payment_id = SCOPE_IDENTITY();
+
+    DECLARE @newPaid FLOAT = @totalPaid + @p_amount;
+    DECLARE @newPending FLOAT = CASE WHEN (@totalComm - @newPaid) < 0 THEN 0 ELSE (@totalComm - @newPaid) END;
+    DECLARE @newStatus NVARCHAR(30) = CASE WHEN @newPending <= 0.01 THEN 'PAGADA' ELSE 'PAGO_PARCIAL' END;
+
+    UPDATE dbo.[CommissionLiquidation]
+    SET totalPaid = @newPaid, pendingPayment = @newPending, paymentStatus = @newStatus, updatedAt = GETDATE()
+    WHERE id = @p_liquidation_id;
+
+    UPDATE op
+    SET paymentStatus = @newStatus, updatedAt = GETDATE()
+    FROM dbo.[CommissionOperation] op
+    INNER JOIN dbo.[CommissionLiquidationDetail] det ON det.operationId = op.id
+    WHERE det.liquidationId = @p_liquidation_id;
+
+    INSERT INTO dbo.[CommissionAuditLog] (userId, operation, entityType, entityId, newValues, reason, createdAt)
+    VALUES (@p_user_id, 'PAGO_COMISION', 'CommissionPayment', @p_payment_number, CONCAT('{"amount":', @p_amount, ',"newPending":', @newPending, '}'), @p_notes, GETDATE());
+
+    COMMIT TRANSACTION;
+    SELECT @p_payment_id AS paymentId, @p_payment_number AS paymentNumber, @newPending AS pendingPayment, @newStatus AS paymentStatus;
+END;
+GO
+
+IF OBJECT_ID('dbo.spComisionAjustar', 'P') IS NOT NULL DROP PROCEDURE dbo.spComisionAjustar;
+GO
+CREATE PROCEDURE dbo.spComisionAjustar
+    @p_user_id INT,
+    @p_liquidation_detail_id INT,
+    @p_new_percent FLOAT,
+    @p_new_amount FLOAT,
+    @p_reason NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF @p_user_id IS NULL OR @p_user_id <= 0 BEGIN RAISERROR('AUDITORÍA ESTRICTA: Usuario inválido.', 16, 1); RETURN; END;
+    IF @p_reason IS NULL OR LEN(LTRIM(RTRIM(@p_reason))) < 5 BEGIN RAISERROR('VALIDACIÓN: Motivo obligatorio.', 16, 1); RETURN; END;
+
+    BEGIN TRANSACTION;
+    DECLARE @liqId INT, @opId INT, @oldPct FLOAT, @oldAmt FLOAT, @status NVARCHAR(30), @paid FLOAT;
+    SELECT @liqId = liquidationId, @opId = operationId, @oldPct = appliedPercent, @oldAmt = commissionAmount
+    FROM dbo.[CommissionLiquidationDetail] WITH (UPDLOCK)
+    WHERE id = @p_liquidation_detail_id;
+
+    IF @liqId IS NULL BEGIN ROLLBACK TRANSACTION; RAISERROR('ERROR: Detalle no encontrado.', 16, 1); RETURN; END;
+
+    SELECT @status = status, @paid = ISNULL(totalPaid, 0) FROM dbo.[CommissionLiquidation] WITH (UPDLOCK) WHERE id = @liqId;
+    IF @status <> 'ACTIVA' OR @paid > 0
+    BEGIN
+        ROLLBACK TRANSACTION;
+        RAISERROR('BLOQUEO: La liquidación no admite ajustes directos porque está reversada o tiene pagos.', 16, 1);
+        RETURN;
+    END;
+
+    INSERT INTO dbo.[CommissionLiquidationAdjustment] (liquidationId, liquidationDetailId, previousPercent, newPercent, previousAmount, newAmount, reason, userId, createdAt)
+    VALUES (@liqId, @p_liquidation_detail_id, @oldPct, @p_new_percent, @oldAmt, @p_new_amount, @p_reason, @p_user_id, GETDATE());
+
+    UPDATE dbo.[CommissionLiquidationDetail]
+    SET originalPercent = ISNULL(originalPercent, appliedPercent),
+        originalAmount = ISNULL(originalAmount, commissionAmount),
+        appliedPercent = @p_new_percent,
+        commissionAmount = @p_new_amount,
+        adjustmentReason = @p_reason,
+        adjustedBy = @p_user_id,
+        adjustedAt = GETDATE()
+    WHERE id = @p_liquidation_detail_id;
+
+    UPDATE dbo.[CommissionOperation]
+    SET appliedPercent = @p_new_percent, commissionAmount = @p_new_amount, updatedAt = GETDATE()
+    WHERE id = @opId;
+
+    DECLARE @newTotal FLOAT;
+    SELECT @newTotal = ISNULL(SUM(commissionAmount), 0) FROM dbo.[CommissionLiquidationDetail] WHERE liquidationId = @liqId;
+
+    UPDATE dbo.[CommissionLiquidation]
+    SET totalCommission = @newTotal,
+        pendingPayment = CASE WHEN (@newTotal - ISNULL(totalPaid, 0)) < 0 THEN 0 ELSE (@newTotal - ISNULL(totalPaid, 0)) END,
+        isZeroLiquidation = CASE WHEN @newTotal <= 0 THEN 1 ELSE 0 END,
+        updatedAt = GETDATE()
+    WHERE id = @liqId;
+
+    INSERT INTO dbo.[CommissionAuditLog] (userId, operation, entityType, entityId, newValues, reason, createdAt)
+    VALUES (@p_user_id, 'AJUSTE_LIQUIDACION', 'CommissionLiquidationDetail', CAST(@p_liquidation_detail_id AS NVARCHAR(50)), CONCAT('{"newAmount":', @p_new_amount, '}'), @p_reason, GETDATE());
+
+    COMMIT TRANSACTION;
+END;
+GO
 
 
 

@@ -1,9 +1,9 @@
 {
   "releaseVersion": "0.1.0",
-  "build": "20261127.01",
+  "build": "20261201.01",
   "engine": "SQLServer",
-  "generatedAt": "2026-11-27T03:43:16.040Z",
-  "totalObjects": 193,
+  "generatedAt": "2026-12-01T23:23:38.202Z",
+  "totalObjects": 209,
   "objects": [
     {
       "objectType": "TABLE",
@@ -1113,7 +1113,95 @@
       "objectType": "TABLE",
       "objectName": "dbo.DraftWork",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
+      "isMandatory": true,
+      "engine": "SQLServer"
+    },
+    {
+      "objectType": "TABLE",
+      "objectName": "dbo.SellerClassification",
+      "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
+      "isMandatory": true,
+      "engine": "SQLServer"
+    },
+    {
+      "objectType": "TABLE",
+      "objectName": "dbo.CommissionRule",
+      "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
+      "isMandatory": true,
+      "engine": "SQLServer"
+    },
+    {
+      "objectType": "TABLE",
+      "objectName": "dbo.CommissionRuleHistory",
+      "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
+      "isMandatory": true,
+      "engine": "SQLServer"
+    },
+    {
+      "objectType": "TABLE",
+      "objectName": "dbo.CommissionOperation",
+      "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
+      "isMandatory": true,
+      "engine": "SQLServer"
+    },
+    {
+      "objectType": "TABLE",
+      "objectName": "dbo.CommissionLiquidation",
+      "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
+      "isMandatory": true,
+      "engine": "SQLServer"
+    },
+    {
+      "objectType": "TABLE",
+      "objectName": "dbo.CommissionLiquidationDetail",
+      "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
+      "isMandatory": true,
+      "engine": "SQLServer"
+    },
+    {
+      "objectType": "TABLE",
+      "objectName": "dbo.CommissionLiquidationAdjustment",
+      "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
+      "isMandatory": true,
+      "engine": "SQLServer"
+    },
+    {
+      "objectType": "TABLE",
+      "objectName": "dbo.CommissionReversal",
+      "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
+      "isMandatory": true,
+      "engine": "SQLServer"
+    },
+    {
+      "objectType": "TABLE",
+      "objectName": "dbo.CommissionPayment",
+      "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
+      "isMandatory": true,
+      "engine": "SQLServer"
+    },
+    {
+      "objectType": "TABLE",
+      "objectName": "dbo.CommissionEmailLog",
+      "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
+      "isMandatory": true,
+      "engine": "SQLServer"
+    },
+    {
+      "objectType": "TABLE",
+      "objectName": "dbo.CommissionAuditLog",
+      "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1121,7 +1209,7 @@
       "objectType": "FUNCTION",
       "objectName": "dbo.fnQuitarEspeciales",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1129,7 +1217,7 @@
       "objectType": "FUNCTION",
       "objectName": "dbo.fnObtenerSiguienteConsecutivo",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1137,7 +1225,7 @@
       "objectType": "FUNCTION",
       "objectName": "dbo.fnInterfaceExtractParamValue",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1145,7 +1233,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spObtenerSiguienteConsecutivo",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1153,7 +1241,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spMonedaListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1161,7 +1249,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spMonedaCrear",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1169,7 +1257,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spClienteListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1177,7 +1265,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spBranchListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1185,7 +1273,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spImplantListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1193,7 +1281,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spSellerListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1201,7 +1289,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spProviderTypeListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1209,7 +1297,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spProviderListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1217,7 +1305,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spPrestadoraListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1225,7 +1313,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spTicketTypeListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1233,7 +1321,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spTicketPrinterListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1241,7 +1329,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spProductListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1249,7 +1337,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spChargeAndTaxListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1257,7 +1345,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spRoleListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1265,7 +1353,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spUserListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1273,7 +1361,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spParameterListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1281,7 +1369,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spMenuListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1289,7 +1377,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spMasterListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1297,7 +1385,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spTraceabilityLog",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1305,7 +1393,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spTraceabilityList",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1313,7 +1401,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spTraceabilityGetDetails",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1321,7 +1409,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spTraceabilityClean",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1329,7 +1417,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spInvoicesObtener",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1337,7 +1425,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spInvoicesCrear",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1345,7 +1433,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spInvoicesActualizar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1353,7 +1441,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spInvoicesEliminar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1361,7 +1449,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spInvoicesListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1369,7 +1457,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spPreCotizacionListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1377,7 +1465,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spPreCotizacionCrear",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1385,7 +1473,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spPreCotizacionConvertir",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1393,7 +1481,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spPreCotizacionEliminar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1401,7 +1489,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spCotizacionListar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1409,7 +1497,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spCotizacionHistorial",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1417,7 +1505,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spCotizacionObtener",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1425,7 +1513,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spCotizacionCrear",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1433,7 +1521,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spCotizacionActualizar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1441,7 +1529,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spCotizacionDuplicar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1449,7 +1537,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spCotizacionEliminar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1457,7 +1545,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spCotizacionAnular",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1465,7 +1553,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spCotizacionActualizarEstadoManual",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1473,7 +1561,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spCotizacionActualizarEstado",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1481,7 +1569,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spBorradorGuardar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1489,7 +1577,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spBorradorDescartar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1497,7 +1585,47 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spBorradorObtener",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
+      "isMandatory": true,
+      "engine": "SQLServer"
+    },
+    {
+      "objectType": "PROCEDURE",
+      "objectName": "dbo.spComisionResolverRegla",
+      "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
+      "isMandatory": true,
+      "engine": "SQLServer"
+    },
+    {
+      "objectType": "PROCEDURE",
+      "objectName": "dbo.spComisionLiquidar",
+      "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
+      "isMandatory": true,
+      "engine": "SQLServer"
+    },
+    {
+      "objectType": "PROCEDURE",
+      "objectName": "dbo.spComisionReversar",
+      "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
+      "isMandatory": true,
+      "engine": "SQLServer"
+    },
+    {
+      "objectType": "PROCEDURE",
+      "objectName": "dbo.spComisionPagoRegistrar",
+      "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
+      "isMandatory": true,
+      "engine": "SQLServer"
+    },
+    {
+      "objectType": "PROCEDURE",
+      "objectName": "dbo.spComisionAjustar",
+      "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1505,7 +1633,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spExportInvoices",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1513,7 +1641,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spLimpiarMovimientosProduccion",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1521,7 +1649,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spMaestroImportar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1529,7 +1657,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spQuotationStateActualizar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1537,7 +1665,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spQuotationStateCrear",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     },
@@ -1545,7 +1673,7 @@
       "objectType": "PROCEDURE",
       "objectName": "dbo.spQuotationStateEliminar",
       "sourceFile": "SQL/SqlServer/03_Functions_And_SPs.sql",
-      "hash": "3f39bad134e70aa175fdeaa23fbf5e275576635db956233adbc049abc0fe370e",
+      "hash": "4c619ba742374625cd2103abe70a0c0d09b12f39391fdb0b53dcbdc043cdeada",
       "isMandatory": true,
       "engine": "SQLServer"
     }
