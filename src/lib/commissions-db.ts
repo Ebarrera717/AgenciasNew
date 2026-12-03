@@ -1,6 +1,7 @@
 import prisma from '@/lib/prisma';
-import { getSQLServerConnection, isSQLServerMode } from '@/lib/sqlserver';
+import { getSQLServerConnection, getZeusSQLServerConnection, isSQLServerMode } from '@/lib/sqlserver';
 import { isSuperAdminRole } from '@/lib/permissions';
+import { getCommissionSourceConfig } from '@/lib/commissions-engine';
 import mssql from 'mssql';
 
 export async function getUserPermissionsContext(userId: number) {
@@ -25,7 +26,8 @@ export async function getUserPermissionsContext(userId: number) {
                 user: row,
                 perms,
                 isSuper,
-                canViewAll: isSuper || perms?.actions?.['commissions.viewAllSellers'] !== false
+                canViewAll: isSuper || perms?.actions?.['commissions.viewAllSellers'] !== false,
+                canEditPercent: isSuper || perms?.actions?.['commissions.editPercent'] === true
             };
         } finally {
             await pool.close();
@@ -39,7 +41,8 @@ export async function getUserPermissionsContext(userId: number) {
         user: userWithRole,
         perms,
         isSuper,
-        canViewAll: isSuper || perms?.actions?.['commissions.viewAllSellers'] !== false
+        canViewAll: isSuper || perms?.actions?.['commissions.viewAllSellers'] !== false,
+        canEditPercent: isSuper || perms?.actions?.['commissions.editPercent'] === true
     };
 }
 
@@ -163,7 +166,94 @@ export async function upsertClassification(userId: number, body: any) {
     return created;
 }
 
+export async function syncZeusSellersToLocal(): Promise<Set<string> | null> {
+    try {
+        const cfg = await getCommissionSourceConfig();
+        if (cfg.sourceOrigin !== 'ZEUS') return null;
+
+        const zeusPool = await getZeusSQLServerConnection();
+        let zeusSellers: any[] = [];
+        try {
+            const zRes = await zeusPool.request().query(`
+                SELECT
+                    LTRIM(RTRIM(IDVENDE)) AS code,
+                    LTRIM(RTRIM(ISNULL(NOMBVENDE, IDVENDE))) AS name,
+                    LTRIM(RTRIM(ISNULL(EMAIL, ''))) AS email,
+                    ISNULL(Deshabilitado, 0) AS disabled
+                FROM dbo.MAEVENDE WITH (NOLOCK)
+                WHERE IDVENDE IS NOT NULL AND LTRIM(RTRIM(IDVENDE)) <> ''
+                  AND ISNULL(Deshabilitado, 0) = 0
+            `);
+            zeusSellers = zRes.recordset || [];
+        } finally {
+            await zeusPool.close();
+        }
+
+        const zeusCodes = new Set<string>();
+        if (zeusSellers.length === 0) return zeusCodes;
+
+        if (isSQLServerMode()) {
+            const pool = await getSQLServerConnection();
+            try {
+                for (const zs of zeusSellers) {
+                    const code = String(zs.code).trim();
+                    const name = String(zs.name || code).trim();
+                    const email = zs.email ? String(zs.email).trim() : null;
+                    zeusCodes.add(code.toUpperCase());
+
+                    await pool.request()
+                        .input('code', mssql.NVarChar(100), code)
+                        .input('name', mssql.NVarChar(255), name)
+                        .input('email', mssql.NVarChar(255), email)
+                        .query(`
+                            IF EXISTS (SELECT 1 FROM dbo.[Seller] WHERE UPPER(LTRIM(RTRIM(code))) = UPPER(@code))
+                                UPDATE dbo.[Seller]
+                                SET name = @name,
+                                    email = CASE WHEN (email IS NULL OR LTRIM(RTRIM(email)) = '') AND @email IS NOT NULL AND @email <> '' THEN @email ELSE email END
+                                WHERE UPPER(LTRIM(RTRIM(code))) = UPPER(@code);
+                            ELSE
+                                INSERT INTO dbo.[Seller] (code, name, email, isActive)
+                                VALUES (@code, @name, @email, 1);
+                        `);
+                }
+            } finally {
+                await pool.close();
+            }
+        } else {
+            for (const zs of zeusSellers) {
+                const code = String(zs.code).trim();
+                const name = String(zs.name || code).trim();
+                const email = zs.email ? String(zs.email).trim() : null;
+                zeusCodes.add(code.toUpperCase());
+
+                const existing = await prisma.seller.findFirst({ where: { code } });
+                if (existing) {
+                    await prisma.seller.update({
+                        where: { id: existing.id },
+                        data: {
+                            name,
+                            email: (!existing.email && email) ? email : existing.email
+                        }
+                    });
+                } else {
+                    await prisma.seller.create({
+                        data: { code, name, email, isActive: true }
+                    });
+                }
+            }
+        }
+
+        return zeusCodes;
+    } catch (e: any) {
+        console.warn('[COMMISSIONS_SELLERS] Advertencia consultando vendedores de Zeus ERP:', e?.message || e);
+        return null;
+    }
+}
+
 export async function listSellersWithClassification() {
+    const zeusCodes = await syncZeusSellersToLocal();
+
+    let list: any[] = [];
     if (isSQLServerMode()) {
         const pool = await getSQLServerConnection();
         try {
@@ -173,15 +263,22 @@ export async function listSellersWithClassification() {
                 LEFT JOIN dbo.[SellerClassification] c ON c.id = s.classificationId
                 ORDER BY s.name ASC
             `);
-            return (res.recordset || []).map((r: any) => ({
+            list = (res.recordset || []).map((r: any) => ({
                 ...r,
                 classification: r.classificationId ? { id: r.classificationId, code: r.classCode, name: r.className } : null
             }));
         } finally {
             await pool.close();
         }
+    } else {
+        list = await prisma.seller.findMany({ include: { classification: true }, orderBy: { name: 'asc' } });
     }
-    return prisma.seller.findMany({ include: { classification: true }, orderBy: { name: 'asc' } });
+
+    // Si la fuente es ZEUS y se obtuvieron los vendedores de Zeus, mostrar los vendedores pertenecientes a Zeus
+    if (zeusCodes && zeusCodes.size > 0) {
+        return list.filter(s => s.code && zeusCodes.has(String(s.code).trim().toUpperCase()));
+    }
+    return list;
 }
 
 export async function updateSellerClassification(userId: number, body: { id: number; classificationId?: any; email?: any; isActive?: any }) {
@@ -400,16 +497,56 @@ export async function listCommissionOperations(filters: any) {
         try {
             const req = pool.request();
             const clauses: string[] = ['1=1'];
-            if (filters.sellerId) { clauses.push('sellerId = @sellerId'); req.input('sellerId', mssql.Int, Number(filters.sellerId)); }
-            if (filters.classificationId) { clauses.push('classificationId = @classificationId'); req.input('classificationId', mssql.Int, Number(filters.classificationId)); }
+            if (filters.sellerId) {
+                const ids = String(filters.sellerId).split(',').map(s => Number(s.trim())).filter(n => Number.isFinite(n) && n > 0);
+                if (ids.length === 1) {
+                    clauses.push('sellerId = @sellerId');
+                    req.input('sellerId', mssql.Int, ids[0]);
+                } else if (ids.length > 1) {
+                    const pNames = ids.map((id, idx) => { const p = `sid${idx}`; req.input(p, mssql.Int, id); return `@${p}`; });
+                    clauses.push(`sellerId IN (${pNames.join(',')})`);
+                }
+            }
+            if (filters.classificationId) {
+                const ids = String(filters.classificationId).split(',').map(s => Number(s.trim())).filter(n => Number.isFinite(n) && n > 0);
+                if (ids.length === 1) {
+                    clauses.push('classificationId = @classificationId');
+                    req.input('classificationId', mssql.Int, ids[0]);
+                } else if (ids.length > 1) {
+                    const pNames = ids.map((id, idx) => { const p = `cid${idx}`; req.input(p, mssql.Int, id); return `@${p}`; });
+                    clauses.push(`classificationId IN (${pNames.join(',')})`);
+                }
+            }
             if (filters.dateFrom) { clauses.push('invoiceDate >= @dateFrom'); req.input('dateFrom', mssql.DateTime, new Date(filters.dateFrom)); }
             if (filters.dateTo) { clauses.push('invoiceDate <= @dateTo'); req.input('dateTo', mssql.DateTime, new Date(`${filters.dateTo.slice(0, 10)}T23:59:59`)); }
             if (filters.invoiceNumber) { clauses.push('invoiceNumber LIKE @invoiceNumber'); req.input('invoiceNumber', mssql.NVarChar(120), `%${filters.invoiceNumber}%`); }
             if (filters.ticket) { clauses.push('ticketOrService LIKE @ticket'); req.input('ticket', mssql.NVarChar(255), `%${filters.ticket}%`); }
             if (filters.provider) { clauses.push('providerName LIKE @provider'); req.input('provider', mssql.NVarChar(255), `%${filters.provider}%`); }
-            if (filters.airline) { clauses.push('airlineCode LIKE @airline'); req.input('airline', mssql.NVarChar(60), `%${filters.airline}%`); }
+            if (filters.airline) {
+                const codes = String(filters.airline).split(',').map(s => s.trim()).filter(Boolean);
+                if (codes.length === 1) {
+                    clauses.push('airlineCode LIKE @airline');
+                    req.input('airline', mssql.NVarChar(60), `%${codes[0]}%`);
+                } else if (codes.length > 1) {
+                    const pNames = codes.map((c, idx) => { const p = `air${idx}`; req.input(p, mssql.NVarChar(60), c.toUpperCase()); return `@${p}`; });
+                    clauses.push(`UPPER(LTRIM(RTRIM(ISNULL(airlineCode, '')))) IN (${pNames.join(',')})`);
+                }
+            }
             if (filters.route) { clauses.push('routeDescription LIKE @route'); req.input('route', mssql.NVarChar(255), `%${filters.route}%`); }
-            if (filters.zeusConcept) { clauses.push('zeusConceptCode LIKE @zeusConcept'); req.input('zeusConcept', mssql.NVarChar(60), `%${filters.zeusConcept}%`); }
+            if (filters.zeusConcept) {
+                const codes = String(filters.zeusConcept).split(',').map(s => s.trim()).filter(Boolean);
+                if (codes.length === 1) {
+                    clauses.push('zeusConceptCode LIKE @zeusConcept');
+                    req.input('zeusConcept', mssql.NVarChar(60), `%${codes[0]}%`);
+                } else if (codes.length > 1) {
+                    const paramNames = codes.map((c, idx) => {
+                        const pName = `zc${idx}`;
+                        req.input(pName, mssql.NVarChar(60), c);
+                        return `@${pName}`;
+                    });
+                    clauses.push(`UPPER(LTRIM(RTRIM(ISNULL(zeusConceptCode, '')))) IN (${paramNames.join(',')})`);
+                }
+            }
             if (filters.korexProductId) { clauses.push('korexProductId = @korexProductId'); req.input('korexProductId', mssql.Int, Number(filters.korexProductId)); }
             if (filters.portfolioStatus) { clauses.push('portfolioStatus = @portfolioStatus'); req.input('portfolioStatus', mssql.NVarChar(30), filters.portfolioStatus); }
             if (filters.liquidationStatus) { clauses.push('liquidationStatus = @liquidationStatus'); req.input('liquidationStatus', mssql.NVarChar(30), filters.liquidationStatus); }
@@ -423,8 +560,16 @@ export async function listCommissionOperations(filters: any) {
     }
 
     const where: any = {};
-    if (filters.sellerId) where.sellerId = Number(filters.sellerId);
-    if (filters.classificationId) where.classificationId = Number(filters.classificationId);
+    if (filters.sellerId) {
+        const ids = String(filters.sellerId).split(',').map(s => Number(s.trim())).filter(n => Number.isFinite(n) && n > 0);
+        if (ids.length === 1) where.sellerId = ids[0];
+        else if (ids.length > 1) where.sellerId = { in: ids };
+    }
+    if (filters.classificationId) {
+        const ids = String(filters.classificationId).split(',').map(s => Number(s.trim())).filter(n => Number.isFinite(n) && n > 0);
+        if (ids.length === 1) where.classificationId = ids[0];
+        else if (ids.length > 1) where.classificationId = { in: ids };
+    }
     if (filters.dateFrom || filters.dateTo) {
         where.invoiceDate = {};
         if (filters.dateFrom) where.invoiceDate.gte = new Date(filters.dateFrom);
@@ -433,9 +578,20 @@ export async function listCommissionOperations(filters: any) {
     if (filters.invoiceNumber) where.invoiceNumber = { contains: filters.invoiceNumber, mode: 'insensitive' };
     if (filters.ticket) where.ticketOrService = { contains: filters.ticket, mode: 'insensitive' };
     if (filters.provider) where.providerName = { contains: filters.provider, mode: 'insensitive' };
-    if (filters.airline) where.airlineCode = { contains: filters.airline, mode: 'insensitive' };
+    if (filters.airline) {
+        const codes = String(filters.airline).split(',').map(s => s.trim()).filter(Boolean);
+        if (codes.length === 1) where.airlineCode = { contains: codes[0], mode: 'insensitive' };
+        else if (codes.length > 1) where.airlineCode = { in: codes };
+    }
     if (filters.route) where.routeDescription = { contains: filters.route, mode: 'insensitive' };
-    if (filters.zeusConcept) where.zeusConceptCode = { contains: filters.zeusConcept, mode: 'insensitive' };
+    if (filters.zeusConcept) {
+        const codes = String(filters.zeusConcept).split(',').map(s => s.trim()).filter(Boolean);
+        if (codes.length === 1) {
+            where.zeusConceptCode = { contains: codes[0], mode: 'insensitive' };
+        } else if (codes.length > 1) {
+            where.zeusConceptCode = { in: codes };
+        }
+    }
     if (filters.korexProductId) where.korexProductId = Number(filters.korexProductId);
     if (filters.portfolioStatus) where.portfolioStatus = filters.portfolioStatus;
     if (filters.liquidationStatus) where.liquidationStatus = filters.liquidationStatus;
@@ -622,4 +778,115 @@ export async function listAuditData() {
     ]);
     return { auditLogs, adjustments, reversals, emailLogs };
 }
+
+export async function getCommissionDynamicCatalogs() {
+    const cfg = await getCommissionSourceConfig();
+    let airlines: { code: string; name: string }[] = [];
+    let concepts: { code: string; name: string }[] = [];
+
+    if (cfg.sourceOrigin === 'ZEUS') {
+        try {
+            const zeusPool = await getZeusSQLServerConnection();
+            try {
+                const [cfRes, airRes, gaRes] = await Promise.all([
+                    zeusPool.request().query(`
+                        SELECT LTRIM(RTRIM(cd_codigo)) AS code, LTRIM(RTRIM(ds_nombre)) AS name
+                        FROM dbo.ConceptoFacturacion WITH (NOLOCK)
+                        WHERE ISNULL(bl_inactivo, 0) = 0 AND cd_codigo IS NOT NULL AND LTRIM(RTRIM(cd_codigo)) <> ''
+                        ORDER BY cd_codigo
+                    `),
+                    zeusPool.request().query(`
+                        SELECT DISTINCT
+                            COALESCE(NULLIF(LTRIM(RTRIM(e.cd_proveedor)), ''), LTRIM(RTRIM(e.cd_codigo))) AS code,
+                            LTRIM(RTRIM(ISNULL(e.cd_codigo, ''))) AS entityCode,
+                            LTRIM(RTRIM(ISNULL(e.cd_siglas, ''))) AS sigla,
+                            LTRIM(RTRIM(
+                                CASE WHEN e.cd_siglas IS NOT NULL AND LTRIM(RTRIM(e.cd_siglas)) <> ''
+                                    THEN LTRIM(RTRIM(e.cd_siglas)) + ' - ' + ISNULL(NULLIF(LTRIM(RTRIM(e.ds_Alias)), ''), ISNULL(p.RAZONCIAL, e.cd_codigo))
+                                    ELSE ISNULL(NULLIF(LTRIM(RTRIM(e.ds_Alias)), ''), ISNULL(p.RAZONCIAL, e.cd_codigo))
+                                END
+                            )) AS name
+                        FROM dbo.Entidades e WITH (NOLOCK)
+                        LEFT JOIN dbo.PROVEEDORES p WITH (NOLOCK) ON LTRIM(RTRIM(p.IDPROVE)) = LTRIM(RTRIM(e.cd_proveedor))
+                        WHERE ISNULL(e.bl_inactivo, 0) = 0
+                          AND (p.IDPROVE IS NULL OR ISNULL(p.Deshabilitado, 0) = 0)
+                          AND COALESCE(NULLIF(LTRIM(RTRIM(e.cd_proveedor)), ''), NULLIF(LTRIM(RTRIM(e.cd_codigo)), '')) IS NOT NULL
+                        ORDER BY name
+                    `),
+                    zeusPool.request().query(`
+                        IF OBJECT_ID('dbo.GrupoAerolinea', 'U') IS NOT NULL
+                            SELECT LTRIM(RTRIM(cd_codigo)) AS code, LTRIM(RTRIM(ds_nombre)) AS name
+                            FROM dbo.GrupoAerolinea WITH (NOLOCK)
+                            WHERE cd_codigo IS NOT NULL AND LTRIM(RTRIM(cd_codigo)) <> ''
+                            ORDER BY ds_nombre
+                    `).catch(() => ({ recordset: [] as any[] }))
+                ]);
+                concepts = cfRes.recordset || [];
+                const entRows = airRes.recordset || [];
+                const sourceAirRows = entRows.length > 0 ? entRows : (gaRes.recordset || []);
+                const mergedMap = new Map<string, { code: string; name: string; searchExtra?: string }>();
+                for (const row of sourceAirRows) {
+                    const c = String(row.code || '').trim();
+                    const ec = String(row.entityCode || '').trim();
+                    const sg = String(row.sigla || '').trim();
+                    const nm = String(row.name || c).trim();
+                    if (c) {
+                        const existing = mergedMap.get(c.toUpperCase());
+                        const extraTokens = [c, ec, sg, nm].filter(Boolean).join(' ');
+                        if (!existing) {
+                            mergedMap.set(c.toUpperCase(), { code: c, name: nm, searchExtra: extraTokens });
+                        } else {
+                            existing.searchExtra = `${existing.searchExtra || ''} ${extraTokens}`;
+                        }
+                    }
+                }
+                airlines = Array.from(mergedMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+            } finally {
+                await zeusPool.close();
+            }
+        } catch (e: any) {
+            console.warn('[COMMISSIONS_CATALOGS] Advertencia leyendo catálogos de Zeus ERP:', e?.message || e);
+        }
+    }
+
+    // Si fuente es KOREX o si en Zeus no había aerolíneas en Fac_Servicios aún, complementar con Korex Provider tipo Aerolínea
+    if (cfg.sourceOrigin === 'KOREX' || airlines.length === 0) {
+        if (isSQLServerMode()) {
+            const pool = await getSQLServerConnection();
+            try {
+                const provRes = await pool.request().query(`
+                    SELECT LTRIM(RTRIM(ISNULL(p.code, CAST(p.id AS NVARCHAR(20))))) AS code, LTRIM(RTRIM(p.name)) AS name
+                    FROM dbo.[Provider] p
+                    LEFT JOIN dbo.[ProviderType] pt ON pt.id = p.providerTypeId
+                    WHERE ISNULL(p.isActive, 1) = 1
+                      AND (pt.code IS NULL OR UPPER(pt.code) LIKE '%AER%' OR UPPER(ISNULL(pt.name, '')) LIKE '%AERO%')
+                    ORDER BY p.name
+                `);
+                if (airlines.length === 0) airlines = provRes.recordset || [];
+                if (cfg.sourceOrigin === 'KOREX') {
+                    const prodRes = await pool.request().query(`
+                        SELECT DISTINCT LTRIM(RTRIM(ISNULL(code, CAST(id AS NVARCHAR(20))))) AS code, LTRIM(RTRIM(description)) AS name
+                        FROM dbo.[Product]
+                        ORDER BY name
+                    `);
+                    concepts = prodRes.recordset || [];
+                }
+            } finally {
+                await pool.close();
+            }
+        } else {
+            const provs = await prisma.provider.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } });
+            if (airlines.length === 0) {
+                airlines = provs.map(p => ({ code: p.code || String(p.id), name: p.name }));
+            }
+            if (cfg.sourceOrigin === 'KOREX') {
+                const prods = await prisma.product.findMany({ orderBy: { description: 'asc' } });
+                concepts = prods.map(p => ({ code: p.code || String(p.id), name: p.description }));
+            }
+        }
+    }
+
+    return { sourceOrigin: cfg.sourceOrigin, airlines, concepts };
+}
+
 

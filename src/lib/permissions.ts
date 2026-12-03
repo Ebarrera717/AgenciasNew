@@ -67,6 +67,7 @@ export const ACTION_PERMISSIONS: { key: string; label: string; group: string }[]
     { key: 'commissions.liquidate', label: 'Liquidar Comisiones', group: 'Comisiones por Vendedores' },
     { key: 'commissions.liquidateZero', label: 'Liquidar en Cero (Autorizado)', group: 'Comisiones por Vendedores' },
     { key: 'commissions.modify', label: 'Modificar Liquidaciones', group: 'Comisiones por Vendedores' },
+    { key: 'commissions.editPercent', label: 'Cambiar % de Comisión Manualmente', group: 'Comisiones por Vendedores' },
     { key: 'commissions.reverse', label: 'Reversar Liquidaciones', group: 'Comisiones por Vendedores' },
     { key: 'commissions.pay', label: 'Registrar Pagos a Vendedores', group: 'Comisiones por Vendedores' },
     { key: 'commissions.sendEmail', label: 'Enviar Correos de Comisiones', group: 'Comisiones por Vendedores' },

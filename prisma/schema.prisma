@@ -1370,6 +1370,7 @@ model CommissionOperation {
   routeDescription  String?                     @db.VarChar(255)
   fareClass         String?                     @db.VarChar(50)
   serviceCategory   String                      @db.VarChar(30)
+  serviceTypeName   String?                     @db.VarChar(150)
   zeusConceptCode   String?                     @db.VarChar(50)
   korexProductId    Int?
   sellerId          Int?

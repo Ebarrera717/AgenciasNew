@@ -391,9 +391,15 @@ BEGIN
           OR (cr."priorityLevel" = 4 AND cr."classificationId" = p_classification_id)
           OR (cr."priorityLevel" = 5 AND cr."sellerId" IS NULL AND cr."classificationId" IS NULL)
       )
-      AND (cr."airlineCode" IS NULL OR TRIM(cr."airlineCode") = '' OR UPPER(TRIM(cr."airlineCode")) = UPPER(TRIM(COALESCE(p_airline_code, ''))))
+      AND (
+          cr."airlineCode" IS NULL OR TRIM(cr."airlineCode") = ''
+          OR UPPER(TRIM(COALESCE(p_airline_code, ''))) = ANY(string_to_array(UPPER(REPLACE(cr."airlineCode", ' ', '')), ','))
+      )
       AND (cr."airlineNationality" IS NULL OR TRIM(cr."airlineNationality") = '' OR UPPER(TRIM(cr."airlineNationality")) = 'TODAS' OR UPPER(TRIM(cr."airlineNationality")) = UPPER(TRIM(COALESCE(p_airline_nationality, ''))))
-      AND (cr."zeusConceptCode" IS NULL OR TRIM(cr."zeusConceptCode") = '' OR UPPER(TRIM(cr."zeusConceptCode")) = UPPER(TRIM(COALESCE(p_zeus_concept_code, ''))))
+      AND (
+          cr."zeusConceptCode" IS NULL OR TRIM(cr."zeusConceptCode") = ''
+          OR UPPER(TRIM(COALESCE(p_zeus_concept_code, ''))) = ANY(string_to_array(UPPER(REPLACE(cr."zeusConceptCode", ' ', '')), ','))
+      )
       AND (cr."korexProductId" IS NULL OR cr."korexProductId" = p_korex_product_id)
       AND (cr."serviceCategory" IS NULL OR TRIM(cr."serviceCategory") = '' OR UPPER(TRIM(cr."serviceCategory")) = 'TODAS' OR UPPER(TRIM(cr."serviceCategory")) = UPPER(TRIM(COALESCE(p_service_category, ''))))
       AND (cr."originCountry" IS NULL OR TRIM(cr."originCountry") = '' OR UPPER(TRIM(cr."originCountry")) = UPPER(TRIM(COALESCE(p_origin_country, ''))))

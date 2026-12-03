@@ -87,6 +87,7 @@ interface NormalizedSaleLine {
     routeDescription: string | null;
     fareClass: string | null;
     serviceCategory: 'TIQUETE' | 'QEE' | 'PROVEEDOR' | 'TARIFA_ADMIN';
+    serviceTypeName: string | null;
     zeusConceptCode: string | null;
     korexProductId: number | null;
     sellerCode: string | null;
@@ -105,11 +106,131 @@ async function fetchZeusOperations(dateFrom?: string | null, dateTo?: string | n
     const zeusPool = await getZeusSQLServerConnection();
     const lines: NormalizedSaleLine[] = [];
 
-    const fromDate = dateFrom ? new Date(dateFrom) : new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+    const fromDate = dateFrom ? new Date(`${dateFrom.slice(0, 10)}T00:00:00`) : new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
     const toDate = dateTo ? new Date(`${dateTo.slice(0, 10)}T23:59:59`) : new Date();
 
     try {
-        // 1. Servicios y Tiquetes desde Fac_Servicios + fac_factura + FACTURAS (cartera)
+        // 0. Cartera canónica de clientes en Zeus ERP en una sola pasada (replica exacta y set-based de dbo.fnza_get_factura_saldo):
+        //    - Filtra exclusivamente CLASECP = 'C' (excluye CxP de proveedores CLASECP = 'P' / cuentas 2815%)
+        //    - Cruza por igualdad exacta NUMEFAC + IDCLIPRV + TIPOFACT (Hash Join sin ORs; seguro incluso sin índices en dbo.FACTURAS)
+        //    - Toma el último período contable ANOMESFAC por cada clave (facId, CODICTA, VENCFAC, REFEFAC)
+        //    - Si una factura no tiene cartera abierta en FACTURAS (p. ej. contado sin CxC), su saldo pendiente es 0 (PAGADA)
+        //    - El resultado se reutiliza de forma idéntica para Fac_Servicios, QEE y fac_TAO garantizando 100% de consistencia
+        const carteraRes = await zeusPool.request()
+            .input('fromDate', fromDate)
+            .input('toDate', toDate)
+            .query(`
+                DECLARE @Facs TABLE (
+                    id INT PRIMARY KEY,
+                    numero VARCHAR(20),
+                    cd_cliente_codigo VARCHAR(30),
+                    cd_TipoFact VARCHAR(10)
+                );
+
+                INSERT INTO @Facs (id, numero, cd_cliente_codigo, cd_TipoFact)
+                SELECT
+                    f.id,
+                    LTRIM(RTRIM(f.numero)),
+                    LTRIM(RTRIM(ISNULL(f.cd_cliente_codigo, ''))),
+                    ISNULL(NULLIF(LTRIM(RTRIM(f.cd_TipoFact)), ''), 'FA')
+                FROM dbo.fac_factura f WITH (NOLOCK)
+                WHERE f.dt_fecha >= @fromDate
+                  AND f.dt_fecha <= @toDate
+                  AND (f.cd_fuente_anul IS NULL OR LTRIM(RTRIM(f.cd_fuente_anul)) = '')
+                  AND f.numero IS NOT NULL AND LTRIM(RTRIM(f.numero)) <> '';
+
+                ;WITH CarteraMatch AS (
+                    SELECT
+                        fr.id AS facId,
+                        car.CODICTA,
+                        car.VENCFAC,
+                        car.REFEFAC,
+                        car.ANOMESFAC,
+                        ISNULL(car.SACTFAC, 0) AS SACTFAC,
+                        ISNULL(car.MVDBFAC, 0) AS MVDBFAC,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY fr.id, car.CODICTA, car.VENCFAC, car.REFEFAC
+                            ORDER BY car.ANOMESFAC DESC
+                        ) AS rn
+                    FROM @Facs fr
+                    INNER JOIN dbo.FACTURAS car WITH (NOLOCK)
+                        ON car.NUMEFAC = fr.numero
+                       AND car.IDCLIPRV = fr.cd_cliente_codigo
+                       AND car.TIPOFACT = fr.cd_TipoFact
+                       AND car.CLASECP = 'C'
+                ),
+                CarteraAgg AS (
+                    SELECT
+                        facId,
+                        SUM(CASE WHEN rn = 1 THEN SACTFAC ELSE 0 END) AS pendingBalance,
+                        SUM(CASE WHEN MVDBFAC > 0 THEN MVDBFAC ELSE 0 END) AS totalDebito
+                    FROM CarteraMatch
+                    GROUP BY facId
+                )
+                SELECT
+                    fr.id AS invoiceId,
+                    ISNULL(ca.pendingBalance, 0) AS pendingBalance,
+                    ISNULL(ca.totalDebito, 0) AS totalInvoice
+                FROM @Facs fr
+                LEFT JOIN CarteraAgg ca ON ca.facId = fr.id
+                OPTION (RECOMPILE);
+            `);
+
+        const carteraByInvoiceId = new Map<number, { pendingBalance: number; totalInvoice: number }>();
+        const missingTotalIds: number[] = [];
+        for (const c of carteraRes.recordset || []) {
+            const invId = Number(c.invoiceId);
+            const totalInv = Number(c.totalInvoice || 0);
+            carteraByInvoiceId.set(invId, {
+                pendingBalance: Math.max(0, Number(c.pendingBalance || 0)),
+                totalInvoice: totalInv
+            });
+            if (totalInv <= 0) missingTotalIds.push(invId);
+        }
+
+        // Fallback rápido únicamente para facturas sin débito en FACTURAS (p. ej. contado/efectivo directo sin CxC)
+        for (let i = 0; i < missingTotalIds.length; i += 500) {
+            const idList = missingTotalIds.slice(i, i + 500).join(',');
+            const fallbackRes = await zeusPool.request().query(`
+                SELECT
+                    invId,
+                    SUM(val) AS totalInvoice
+                FROM (
+                    SELECT s.id_fac_factura AS invId, SUM(ISNULL(sc.am_valor, 0)) AS val
+                    FROM dbo.Fac_Servicios s WITH (NOLOCK)
+                    INNER JOIN dbo.Fac_ServiciosCargos sc WITH (NOLOCK) ON sc.id_Fac_Servicios = s.id
+                    WHERE s.id_fac_factura IN (${idList}) AND ISNULL(s.bl_anulado, 0) = 0
+                    GROUP BY s.id_fac_factura
+                    UNION ALL
+                    SELECT s.id_fac_factura AS invId, SUM(ISNULL(si.am_valor, 0)) AS val
+                    FROM dbo.Fac_Servicios s WITH (NOLOCK)
+                    INNER JOIN dbo.Fac_ServiciosCargos sc WITH (NOLOCK) ON sc.id_Fac_Servicios = s.id
+                    INNER JOIN dbo.Fac_ServiciosImpuestos si WITH (NOLOCK) ON si.id_FacServiciosCargos = sc.id
+                    WHERE s.id_fac_factura IN (${idList}) AND ISNULL(s.bl_anulado, 0) = 0
+                    GROUP BY s.id_fac_factura
+                    UNION ALL
+                    SELECT t.id_fac_factura AS invId, SUM(ISNULL(tc.am_valor, 0)) AS val
+                    FROM dbo.fac_TAO t WITH (NOLOCK)
+                    INNER JOIN dbo.Fac_TaoCargos tc WITH (NOLOCK) ON tc.Id_Fac_Tao = t.id
+                    WHERE t.id_fac_factura IN (${idList}) AND ISNULL(t.bl_anulado, 0) = 0
+                    GROUP BY t.id_fac_factura
+                    UNION ALL
+                    SELECT t.id_fac_factura AS invId, SUM(ISNULL(ti.am_valor, 0)) AS val
+                    FROM dbo.fac_TAO t WITH (NOLOCK)
+                    INNER JOIN dbo.Fac_TaoCargos tc WITH (NOLOCK) ON tc.Id_Fac_Tao = t.id
+                    INNER JOIN dbo.Fac_TaoImpuestos ti WITH (NOLOCK) ON ti.id_FacTaoCargos = tc.id
+                    WHERE t.id_fac_factura IN (${idList}) AND ISNULL(t.bl_anulado, 0) = 0
+                    GROUP BY t.id_fac_factura
+                ) T
+                GROUP BY invId
+            `);
+            for (const fRow of fallbackRes.recordset || []) {
+                const entry = carteraByInvoiceId.get(Number(fRow.invId));
+                if (entry) entry.totalInvoice = Number(fRow.totalInvoice || 0);
+            }
+        }
+
+        // 1. Servicios y Tiquetes desde Fac_Servicios + fac_factura
         const srvRes = await zeusPool.request()
             .input('fromDate', fromDate)
             .input('toDate', toDate)
@@ -133,6 +254,7 @@ async function fetchZeusOperations(dateFrom?: string | null, dateTo?: string | n
                     CASE WHEN ISNULL(s.in_nacionalidad, 1) = 1 THEN 'COLOMBIA' ELSE 'EXTERIOR' END AS originCountry,
                     LTRIM(RTRIM(ISNULL(s.ds_TipoTarifa, ''))) AS fareClass,
                     LTRIM(RTRIM(ISNULL(cf.cd_codigo, ''))) AS zeusConceptCode,
+                    LTRIM(RTRIM(ISNULL(ts.ds_nombre, ISNULL(cf.ds_nombre, ISNULL(s.ds_tiposervnm, ''))))) AS serviceTypeName,
                     ISNULL(s.bl_tiquete, 0) AS blTiquete,
                     -- Valor de tarifa exclusivamente
                     ISNULL((
@@ -149,23 +271,13 @@ async function fetchZeusOperations(dateFrom?: string | null, dateTo?: string | n
                         INNER JOIN dbo.CargosDesc cd WITH (NOLOCK) ON cd.id = sc.id_cargosdesc
                         WHERE sc.id_Fac_Servicios = s.id
                           AND (UPPER(LTRIM(RTRIM(cd.cd_codigo))) = 'QEE' OR UPPER(ISNULL(sc.ds_cargonm, '')) LIKE '%QEE%')
-                    ), 0) AS qeeAmount,
-                    -- Saldo pendiente en cartera sobre la factura completa
-                    ISNULL((
-                        SELECT SUM(ISNULL(car.SACTFAC, 0))
-                        FROM dbo.FACTURAS car WITH (NOLOCK)
-                        WHERE LTRIM(RTRIM(car.NUMEFAC)) = LTRIM(RTRIM(f.numero))
-                    ), 0) AS pendingBalance,
-                    ISNULL((
-                        SELECT SUM(ISNULL(car.MVDBFAC, 0))
-                        FROM dbo.FACTURAS car WITH (NOLOCK)
-                        WHERE LTRIM(RTRIM(car.NUMEFAC)) = LTRIM(RTRIM(f.numero))
-                    ), 0) AS totalInvoice
+                    ), 0) AS qeeAmount
                 FROM dbo.fac_factura f WITH (NOLOCK)
                 INNER JOIN dbo.Fac_Servicios s WITH (NOLOCK) ON s.id_fac_factura = f.id
                 LEFT JOIN dbo.MAEVENDE v WITH (NOLOCK) ON LTRIM(RTRIM(v.IDVENDE)) = LTRIM(RTRIM(f.cd_vendedor))
                 LEFT JOIN dbo.PROVEEDORES p WITH (NOLOCK) ON LTRIM(RTRIM(p.IDPROVE)) = LTRIM(RTRIM(ISNULL(s.cd_proveedores, s.cd_prov_air)))
                 LEFT JOIN dbo.ConceptoFacturacion cf WITH (NOLOCK) ON cf.id = s.id_ConceptoFacturacion
+                LEFT JOIN dbo.TiposServicios ts WITH (NOLOCK) ON ts.id = s.id_TiposServicio
                 WHERE f.dt_fecha >= @fromDate
                   AND f.dt_fecha <= @toDate
                   AND (f.cd_fuente_anul IS NULL OR LTRIM(RTRIM(f.cd_fuente_anul)) = '')
@@ -175,10 +287,22 @@ async function fetchZeusOperations(dateFrom?: string | null, dateTo?: string | n
 
         for (const r of srvRes.recordset || []) {
             const invNum = String(r.invoiceNumber || '').trim();
-            const pending = Number(r.pendingBalance || 0);
+            const cartera = carteraByInvoiceId.get(Number(r.invoiceId)) || { pendingBalance: 0, totalInvoice: 0 };
+            const pending = cartera.pendingBalance;
+            const totalInv = cartera.totalInvoice;
             const portfolioStatus: 'PAGADA' | 'EN_CARTERA' = pending <= 0.01 ? 'PAGADA' : 'EN_CARTERA';
             const route = [r.originCity, r.destinationCity].filter(Boolean).join(' - ') || r.serviceName || null;
-            const isTicket = r.blTiquete === true || r.blTiquete === 1 || (r.ticketNumber && r.ticketNumber.length > 0);
+            const svcText = `${r.serviceName || ''} ${r.serviceTypeName || ''} ${r.serviceDesc || ''}`.toUpperCase();
+            const conceptUp = (r.zeusConceptCode || '').trim().toUpperCase();
+            const isFeeOrService =
+                svcText.includes('FEE') ||
+                svcText.includes('TARIFA ADMIN') ||
+                svcText.includes('CARGO') ||
+                svcText.includes('ASISTENCIA') ||
+                svcText.includes('HOTEL') ||
+                svcText.includes('TRASLADO') ||
+                ['TAD', 'CAI', 'CAN', '001', '002', '003', '004', '005', '006', '010', '011', 'E01', 'E02', 'E04', 'E06', 'E07'].includes(conceptUp);
+            const isTicket = !isFeeOrService && (r.blTiquete === true || r.blTiquete === 1 || (Boolean(r.ticketNumber && r.ticketNumber.length > 0) && !r.serviceName));
             const fare = Number(r.fareAmount || 0);
             const qee = Number(r.qeeAmount || 0);
 
@@ -199,14 +323,15 @@ async function fetchZeusOperations(dateFrom?: string | null, dateTo?: string | n
                 originCountry: r.originCountry || null,
                 routeDescription: route,
                 fareClass: r.fareClass || null,
-                serviceCategory: isTicket ? 'TIQUETE' : 'PROVEEDOR',
+                serviceCategory: isTicket ? 'TIQUETE' : (svcText.includes('FEE') ? 'TARIFA_ADMIN' : 'PROVEEDOR'),
+                serviceTypeName: isTicket ? 'Tiquetes' : (r.serviceName && svcText.includes('FEE') ? r.serviceName : (r.serviceTypeName || r.serviceName || 'Servicios')),
                 zeusConceptCode: r.zeusConceptCode || null,
                 korexProductId: null,
                 sellerCode: r.sellerCode || null,
                 sellerName: r.sellerName || null,
                 fareAmount: fare,
-                totalInvoice: Number(r.totalInvoice || 0),
-                pendingBalance: Math.max(0, pending),
+                totalInvoice: totalInv,
+                pendingBalance: pending,
                 portfolioStatus
             });
 
@@ -229,19 +354,20 @@ async function fetchZeusOperations(dateFrom?: string | null, dateTo?: string | n
                     routeDescription: route,
                     fareClass: r.fareClass || null,
                     serviceCategory: 'QEE',
+                    serviceTypeName: 'QEE',
                     zeusConceptCode: 'QEE',
                     korexProductId: null,
                     sellerCode: r.sellerCode || null,
                     sellerName: r.sellerName || null,
                     fareAmount: qee,
-                    totalInvoice: Number(r.totalInvoice || 0),
-                    pendingBalance: Math.max(0, pending),
+                    totalInvoice: totalInv,
+                    pendingBalance: pending,
                     portfolioStatus
                 });
             }
         }
 
-        // 2. Tarifa Administrativa / TAO desde fac_TAO
+        // 2. Tarifa Administrativa / TAO desde fac_TAO (reutiliza carteraByInvoiceId)
         const taoRes = await zeusPool.request()
             .input('fromDate', fromDate)
             .input('toDate', toDate)
@@ -261,17 +387,7 @@ async function fetchZeusOperations(dateFrom?: string | null, dateTo?: string | n
                         SELECT SUM(ISNULL(tc.am_valor, 0))
                         FROM dbo.Fac_TaoCargos tc WITH (NOLOCK)
                         WHERE tc.Id_Fac_Tao = t.id
-                    ), ISNULL(t.am_basecomisionable, 0)) AS fareAmount,
-                    ISNULL((
-                        SELECT SUM(ISNULL(car.SACTFAC, 0))
-                        FROM dbo.FACTURAS car WITH (NOLOCK)
-                        WHERE LTRIM(RTRIM(car.NUMEFAC)) = LTRIM(RTRIM(f.numero))
-                    ), 0) AS pendingBalance,
-                    ISNULL((
-                        SELECT SUM(ISNULL(car.MVDBFAC, 0))
-                        FROM dbo.FACTURAS car WITH (NOLOCK)
-                        WHERE LTRIM(RTRIM(car.NUMEFAC)) = LTRIM(RTRIM(f.numero))
-                    ), 0) AS totalInvoice
+                    ), ISNULL(t.am_basecomisionable, 0)) AS fareAmount
                 FROM dbo.fac_factura f WITH (NOLOCK)
                 INNER JOIN dbo.fac_TAO t WITH (NOLOCK) ON t.id_fac_factura = f.id
                 LEFT JOIN dbo.MAEVENDE v WITH (NOLOCK) ON LTRIM(RTRIM(v.IDVENDE)) = LTRIM(RTRIM(f.cd_vendedor))
@@ -283,7 +399,9 @@ async function fetchZeusOperations(dateFrom?: string | null, dateTo?: string | n
             `);
 
         for (const r of taoRes.recordset || []) {
-            const pending = Number(r.pendingBalance || 0);
+            const cartera = carteraByInvoiceId.get(Number(r.invoiceId)) || { pendingBalance: 0, totalInvoice: 0 };
+            const pending = cartera.pendingBalance;
+            const totalInv = cartera.totalInvoice;
             const isQee = String(r.taoDesc || '').toUpperCase().includes('QEE');
             lines.push({
                 operationKey: `ZEUS:TAO:${r.invoiceId}:${r.lineId}`,
@@ -303,13 +421,14 @@ async function fetchZeusOperations(dateFrom?: string | null, dateTo?: string | n
                 routeDescription: r.taoDesc || 'Tarifa Administrativa',
                 fareClass: null,
                 serviceCategory: isQee ? 'QEE' : 'TARIFA_ADMIN',
+                serviceTypeName: isQee ? 'QEE' : 'Tarifa Administrativa',
                 zeusConceptCode: isQee ? 'QEE' : 'TAO',
                 korexProductId: null,
                 sellerCode: r.sellerCode || null,
                 sellerName: r.sellerName || null,
                 fareAmount: Number(r.fareAmount || 0),
-                totalInvoice: Number(r.totalInvoice || 0),
-                pendingBalance: Math.max(0, pending),
+                totalInvoice: totalInv,
+                pendingBalance: pending,
                 portfolioStatus: pending <= 0.01 ? 'PAGADA' : 'EN_CARTERA'
             });
         }
@@ -324,7 +443,7 @@ async function fetchZeusOperations(dateFrom?: string | null, dateTo?: string | n
  * Lee ventas directamente desde las tablas de Korex cuando ComisionesFuenteOrigen = 'KOREX'.
  */
 async function fetchKorexOperations(dateFrom?: string | null, dateTo?: string | null): Promise<NormalizedSaleLine[]> {
-    const fromDate = dateFrom ? new Date(dateFrom) : new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+    const fromDate = dateFrom ? new Date(`${dateFrom.slice(0, 10)}T00:00:00`) : new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
     const toDate = dateTo ? new Date(`${dateTo.slice(0, 10)}T23:59:59`) : new Date();
 
     let invoices: any[] = [];
@@ -421,6 +540,7 @@ async function fetchKorexOperations(dateFrom?: string | null, dateTo?: string | 
             routeDescription: ip.itinerary || (firstItin ? `${firstItin.origin || ''} - ${firstItin.destination || ''}` : ip.destination) || null,
             fareClass: ip.class || null,
             serviceCategory,
+            serviceTypeName: serviceCategory === 'TIQUETE' ? 'Tiquetes' : (ip.serviceType || catProd?.serviceType || catProd?.description || serviceCategory),
             zeusConceptCode: catProd?.billingConcept || null,
             korexProductId: ip.productId,
             sellerCode: seller?.code || null,
@@ -476,17 +596,22 @@ export async function syncAndEvaluateOperations(dateFrom?: string | null, dateTo
             }
 
             if (existing && (existing.liquidationStatus === 'LIQUIDADA_VALOR' || existing.liquidationStatus === 'LIQUIDADA_CERO')) {
-                if (existing.portfolioStatus !== line.portfolioStatus || Math.abs(existing.pendingBalance - line.pendingBalance) > 0.01) {
+                if (
+                    existing.portfolioStatus !== line.portfolioStatus ||
+                    Math.abs(Number(existing.pendingBalance || 0) - line.pendingBalance) > 0.01 ||
+                    Math.abs(Number(existing.totalInvoice || 0) - line.totalInvoice) > 0.01
+                ) {
                     if (sqlMode) {
                         await mssqlPool.request()
                             .input('id', existing.id)
                             .input('ps', line.portfolioStatus)
                             .input('pb', line.pendingBalance)
-                            .query(`UPDATE dbo.[CommissionOperation] SET portfolioStatus = @ps, pendingBalance = @pb, updatedAt = GETDATE() WHERE id = @id`);
+                            .input('ti', line.totalInvoice)
+                            .query(`UPDATE dbo.[CommissionOperation] SET portfolioStatus = @ps, pendingBalance = @pb, totalInvoice = @ti, updatedAt = GETDATE() WHERE id = @id`);
                     } else {
                         await prisma.commissionOperation.update({
                             where: { id: existing.id },
-                            data: { portfolioStatus: line.portfolioStatus, pendingBalance: line.pendingBalance, updatedAt: new Date() }
+                            data: { portfolioStatus: line.portfolioStatus, pendingBalance: line.pendingBalance, totalInvoice: line.totalInvoice, updatedAt: new Date() }
                         });
                     }
                 }
@@ -544,17 +669,19 @@ export async function syncAndEvaluateOperations(dateFrom?: string | null, dateTo
                         .input('sellerCode', line.sellerCode)
                         .input('sellerName', sName)
                         .input('classificationId', classificationId)
+                        .input('serviceTypeName', line.serviceTypeName)
                         .input('fareAmount', line.fareAmount)
                         .input('totalInvoice', line.totalInvoice)
                         .input('pendingBalance', line.pendingBalance)
                         .input('portfolioStatus', line.portfolioStatus)
                         .input('appliedRuleId', ruleId)
+                        .input('serviceCategory', line.serviceCategory)
                         .input('appliedPercent', appliedPercent)
                         .input('commissionAmount', commissionAmount)
                         .query(`
                             UPDATE dbo.[CommissionOperation]
                             SET sellerId=@sellerId, sellerCode=@sellerCode, sellerName=@sellerName, classificationId=@classificationId,
-                                fareAmount=@fareAmount, totalInvoice=@totalInvoice, pendingBalance=@pendingBalance,
+                                serviceCategory=@serviceCategory, serviceTypeName=@serviceTypeName, fareAmount=@fareAmount, totalInvoice=@totalInvoice, pendingBalance=@pendingBalance,
                                 portfolioStatus=@portfolioStatus, appliedRuleId=@appliedRuleId, appliedPercent=@appliedPercent,
                                 commissionAmount=@commissionAmount, calculatedAt=GETDATE(), updatedAt=GETDATE()
                             WHERE id=@id
@@ -564,6 +691,7 @@ export async function syncAndEvaluateOperations(dateFrom?: string | null, dateTo
                         where: { id: existing.id },
                         data: {
                             sellerId, sellerCode: line.sellerCode, sellerName: sName, classificationId,
+                            serviceCategory: line.serviceCategory, serviceTypeName: line.serviceTypeName,
                             fareAmount: line.fareAmount, totalInvoice: line.totalInvoice, pendingBalance: line.pendingBalance,
                             portfolioStatus: line.portfolioStatus, appliedRuleId: ruleId, appliedPercent,
                             commissionAmount, calculatedAt: new Date()
@@ -590,6 +718,7 @@ export async function syncAndEvaluateOperations(dateFrom?: string | null, dateTo
                         .input('routeDescription', line.routeDescription)
                         .input('fareClass', line.fareClass)
                         .input('serviceCategory', line.serviceCategory)
+                        .input('serviceTypeName', line.serviceTypeName)
                         .input('zeusConceptCode', line.zeusConceptCode)
                         .input('korexProductId', line.korexProductId)
                         .input('sellerId', sellerId)
@@ -607,14 +736,14 @@ export async function syncAndEvaluateOperations(dateFrom?: string | null, dateTo
                             INSERT INTO dbo.[CommissionOperation] (
                                 operationKey, sourceSystem, sourceInvoiceId, sourceLineId, invoiceNumber, invoiceDate,
                                 ticketOrService, passengerName, providerName, airlineCode, airlineNation, originCity,
-                                destinationCity, originCountry, routeDescription, fareClass, serviceCategory, zeusConceptCode,
+                                destinationCity, originCountry, routeDescription, fareClass, serviceCategory, serviceTypeName, zeusConceptCode,
                                 korexProductId, sellerId, sellerCode, sellerName, classificationId, fareAmount, totalInvoice,
                                 pendingBalance, portfolioStatus, appliedRuleId, appliedPercent, commissionAmount,
                                 liquidationStatus, paymentStatus, calculatedAt, createdAt, updatedAt
                             ) VALUES (
                                 @operationKey, @sourceSystem, @sourceInvoiceId, @sourceLineId, @invoiceNumber, @invoiceDate,
                                 @ticketOrService, @passengerName, @providerName, @airlineCode, @airlineNation, @originCity,
-                                @destinationCity, @originCountry, @routeDescription, @fareClass, @serviceCategory, @zeusConceptCode,
+                                @destinationCity, @originCountry, @routeDescription, @fareClass, @serviceCategory, @serviceTypeName, @zeusConceptCode,
                                 @korexProductId, @sellerId, @sellerCode, @sellerName, @classificationId, @fareAmount, @totalInvoice,
                                 @pendingBalance, @portfolioStatus, @appliedRuleId, @appliedPercent, @commissionAmount,
                                 'PENDIENTE', 'NO_APLICA', GETDATE(), GETDATE(), GETDATE()
@@ -631,7 +760,8 @@ export async function syncAndEvaluateOperations(dateFrom?: string | null, dateTo
                             airlineNation: line.airlineNation, originCity: line.originCity,
                             destinationCity: line.destinationCity, originCountry: line.originCountry,
                             routeDescription: line.routeDescription, fareClass: line.fareClass,
-                            serviceCategory: line.serviceCategory, zeusConceptCode: line.zeusConceptCode,
+                            serviceCategory: line.serviceCategory, serviceTypeName: line.serviceTypeName,
+                            zeusConceptCode: line.zeusConceptCode,
                             korexProductId: line.korexProductId, sellerId, sellerCode: line.sellerCode,
                             sellerName: sName, classificationId, fareAmount: line.fareAmount,
                             totalInvoice: line.totalInvoice, pendingBalance: line.pendingBalance,

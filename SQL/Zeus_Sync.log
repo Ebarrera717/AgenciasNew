@@ -550,3 +550,7 @@
 [2026-12-01T23:03:19.130Z] Sincronización completada: 195/196 lotes (0 ejecutados, 195 en caché) en [Korex_Pruebas] (ZEUSAGENCIAS10).
 [2026-12-01T23:04:20.396Z] Sincronización completada: 196/196 lotes (1 ejecutados, 195 en caché) en [Korex_Pruebas] (ZEUSAGENCIAS10).
 [2026-12-01T23:23:21.189Z] Sincronización completada: 197/197 lotes (1 ejecutados, 196 en caché) en [Korex_Pruebas] (ZEUSAGENCIAS10).
+[2026-12-02T15:17:45.425Z] Sincronización completada: 198/198 lotes (2 ejecutados, 196 en caché) en [Korex_Pruebas] (ZEUSAGENCIAS10).
+[2026-12-02T16:06:30.654Z] Sincronización completada: 197/198 lotes (0 ejecutados, 197 en caché) en [Korex_Pruebas] (ZEUSAGENCIAS10).
+[2026-12-02T16:07:52.060Z] Sincronización completada: 198/198 lotes (198 ejecutados, 0 en caché) en [Korex_Pruebas] (ZEUSAGENCIAS10).
+[2026-12-02T16:07:53.808Z] Sincronización completada: 12/12 lotes (12 ejecutados, 0 en caché) en [ZeusAgencias_23] (ZEUSAGENCIAS10).

@@ -3912,6 +3912,7 @@ BEGIN
         "routeDescription" character varying(255),
         "fareClass" character varying(50),
         "serviceCategory" character varying(30) NOT NULL,
+        "serviceTypeName" character varying(150),
         "zeusConceptCode" character varying(50),
         "korexProductId" integer,
         "sellerId" integer,
@@ -3932,6 +3933,7 @@ BEGIN
         "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
         "updatedAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
     );
+    ALTER TABLE public."CommissionOperation" ADD COLUMN IF NOT EXISTS "serviceTypeName" character varying(150);
     CREATE INDEX IF NOT EXISTS "idx_comm_op_invoice" ON public."CommissionOperation" ("invoiceNumber");
     CREATE INDEX IF NOT EXISTS "idx_comm_op_seller" ON public."CommissionOperation" ("sellerCode", "sellerId");
     CREATE INDEX IF NOT EXISTS "idx_comm_op_status" ON public."CommissionOperation" ("portfolioStatus", "liquidationStatus");
@@ -5966,9 +5968,15 @@ BEGIN
           OR (cr."priorityLevel" = 4 AND cr."classificationId" = p_classification_id)
           OR (cr."priorityLevel" = 5 AND cr."sellerId" IS NULL AND cr."classificationId" IS NULL)
       )
-      AND (cr."airlineCode" IS NULL OR TRIM(cr."airlineCode") = '' OR UPPER(TRIM(cr."airlineCode")) = UPPER(TRIM(COALESCE(p_airline_code, ''))))
+      AND (
+          cr."airlineCode" IS NULL OR TRIM(cr."airlineCode") = ''
+          OR UPPER(TRIM(COALESCE(p_airline_code, ''))) = ANY(string_to_array(UPPER(REPLACE(cr."airlineCode", ' ', '')), ','))
+      )
       AND (cr."airlineNationality" IS NULL OR TRIM(cr."airlineNationality") = '' OR UPPER(TRIM(cr."airlineNationality")) = 'TODAS' OR UPPER(TRIM(cr."airlineNationality")) = UPPER(TRIM(COALESCE(p_airline_nationality, ''))))
-      AND (cr."zeusConceptCode" IS NULL OR TRIM(cr."zeusConceptCode") = '' OR UPPER(TRIM(cr."zeusConceptCode")) = UPPER(TRIM(COALESCE(p_zeus_concept_code, ''))))
+      AND (
+          cr."zeusConceptCode" IS NULL OR TRIM(cr."zeusConceptCode") = ''
+          OR UPPER(TRIM(COALESCE(p_zeus_concept_code, ''))) = ANY(string_to_array(UPPER(REPLACE(cr."zeusConceptCode", ' ', '')), ','))
+      )
       AND (cr."korexProductId" IS NULL OR cr."korexProductId" = p_korex_product_id)
       AND (cr."serviceCategory" IS NULL OR TRIM(cr."serviceCategory") = '' OR UPPER(TRIM(cr."serviceCategory")) = 'TODAS' OR UPPER(TRIM(cr."serviceCategory")) = UPPER(TRIM(COALESCE(p_service_category, ''))))
       AND (cr."originCountry" IS NULL OR TRIM(cr."originCountry") = '' OR UPPER(TRIM(cr."originCountry")) = UPPER(TRIM(COALESCE(p_origin_country, ''))))

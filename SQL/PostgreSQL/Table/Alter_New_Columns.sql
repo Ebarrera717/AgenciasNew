@@ -3905,6 +3905,7 @@ BEGIN
         "routeDescription" character varying(255),
         "fareClass" character varying(50),
         "serviceCategory" character varying(30) NOT NULL,
+        "serviceTypeName" character varying(150),
         "zeusConceptCode" character varying(50),
         "korexProductId" integer,
         "sellerId" integer,
@@ -3925,6 +3926,7 @@ BEGIN
         "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
         "updatedAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
     );
+    ALTER TABLE public."CommissionOperation" ADD COLUMN IF NOT EXISTS "serviceTypeName" character varying(150);
     CREATE INDEX IF NOT EXISTS "idx_comm_op_invoice" ON public."CommissionOperation" ("invoiceNumber");
     CREATE INDEX IF NOT EXISTS "idx_comm_op_seller" ON public."CommissionOperation" ("sellerCode", "sellerId");
     CREATE INDEX IF NOT EXISTS "idx_comm_op_status" ON public."CommissionOperation" ("portfolioStatus", "liquidationStatus");

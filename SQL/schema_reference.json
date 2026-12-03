@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "generatedAt": "2026-12-01T23:23:21.456Z",
+    "generatedAt": "2026-12-02T16:06:31.149Z",
     "databaseName": "Korex_colaereo"
   },
   "tables": {
@@ -2462,6 +2462,12 @@
           "maxLength": null,
           "isNullable": "NO",
           "columnDefault": "CURRENT_TIMESTAMP"
+        },
+        "serviceTypeName": {
+          "dataType": "character varying",
+          "maxLength": 150,
+          "isNullable": "YES",
+          "columnDefault": null
         }
       },
       "primaryKey": [
@@ -8093,26 +8099,6 @@
       "tableName": "CommissionRuleHistory",
       "definition": "CREATE INDEX idx_commission_rule_hist_rule ON public.\"CommissionRuleHistory\" USING btree (\"ruleId\")"
     },
-    "idx_comm_liq_seller": {
-      "tableName": "CommissionLiquidation",
-      "definition": "CREATE INDEX idx_comm_liq_seller ON public.\"CommissionLiquidation\" USING btree (\"sellerId\", \"sellerCode\")"
-    },
-    "idx_comm_liq_status": {
-      "tableName": "CommissionLiquidation",
-      "definition": "CREATE INDEX idx_comm_liq_status ON public.\"CommissionLiquidation\" USING btree (status, \"paymentStatus\")"
-    },
-    "idx_comm_liq_period": {
-      "tableName": "CommissionLiquidation",
-      "definition": "CREATE INDEX idx_comm_liq_period ON public.\"CommissionLiquidation\" USING btree (\"periodStart\", \"periodEnd\")"
-    },
-    "idx_comm_liq_det_liq": {
-      "tableName": "CommissionLiquidationDetail",
-      "definition": "CREATE INDEX idx_comm_liq_det_liq ON public.\"CommissionLiquidationDetail\" USING btree (\"liquidationId\")"
-    },
-    "idx_comm_liq_det_op": {
-      "tableName": "CommissionLiquidationDetail",
-      "definition": "CREATE INDEX idx_comm_liq_det_op ON public.\"CommissionLiquidationDetail\" USING btree (\"operationId\")"
-    },
     "idx_comm_op_invoice": {
       "tableName": "CommissionOperation",
       "definition": "CREATE INDEX idx_comm_op_invoice ON public.\"CommissionOperation\" USING btree (\"invoiceNumber\")"
@@ -8132,6 +8118,26 @@
     "idx_comm_op_date": {
       "tableName": "CommissionOperation",
       "definition": "CREATE INDEX idx_comm_op_date ON public.\"CommissionOperation\" USING btree (\"invoiceDate\")"
+    },
+    "idx_comm_liq_seller": {
+      "tableName": "CommissionLiquidation",
+      "definition": "CREATE INDEX idx_comm_liq_seller ON public.\"CommissionLiquidation\" USING btree (\"sellerId\", \"sellerCode\")"
+    },
+    "idx_comm_liq_status": {
+      "tableName": "CommissionLiquidation",
+      "definition": "CREATE INDEX idx_comm_liq_status ON public.\"CommissionLiquidation\" USING btree (status, \"paymentStatus\")"
+    },
+    "idx_comm_liq_period": {
+      "tableName": "CommissionLiquidation",
+      "definition": "CREATE INDEX idx_comm_liq_period ON public.\"CommissionLiquidation\" USING btree (\"periodStart\", \"periodEnd\")"
+    },
+    "idx_comm_liq_det_liq": {
+      "tableName": "CommissionLiquidationDetail",
+      "definition": "CREATE INDEX idx_comm_liq_det_liq ON public.\"CommissionLiquidationDetail\" USING btree (\"liquidationId\")"
+    },
+    "idx_comm_liq_det_op": {
+      "tableName": "CommissionLiquidationDetail",
+      "definition": "CREATE INDEX idx_comm_liq_det_op ON public.\"CommissionLiquidationDetail\" USING btree (\"operationId\")"
     },
     "idx_comm_adj_liq": {
       "tableName": "CommissionLiquidationAdjustment",
@@ -8478,11 +8484,6 @@
       "returnType": "record",
       "definition": "CREATE OR REPLACE PROCEDURE public.\"spCotizacionAnular\"(IN p_quotation_id integer, IN p_motivo text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text)\n LANGUAGE plpgsql\nAS $procedure$\nBEGIN\n    CALL public.spCotizacionAnular(p_quotation_id, p_motivo, p_acting_user_id, p_mensaje_resultado);\nEND;\n$procedure$\n"
     },
-    "fncomisionresolverregla": {
-      "kind": "FUNCTION",
-      "returnType": "record",
-      "definition": "CREATE OR REPLACE FUNCTION public.fncomisionresolverregla(p_sale_date timestamp without time zone, p_seller_id integer DEFAULT NULL::integer, p_classification_id integer DEFAULT NULL::integer, p_airline_code character varying DEFAULT NULL::character varying, p_airline_nationality character varying DEFAULT NULL::character varying, p_zeus_concept_code character varying DEFAULT NULL::character varying, p_korex_product_id integer DEFAULT NULL::integer, p_service_category character varying DEFAULT NULL::character varying, p_origin_country character varying DEFAULT NULL::character varying, p_origin_city character varying DEFAULT NULL::character varying, p_destination_city character varying DEFAULT NULL::character varying, p_route_pattern character varying DEFAULT NULL::character varying, p_fare_class character varying DEFAULT NULL::character varying)\n RETURNS TABLE(rule_id integer, rule_name character varying, priority_level integer, commission_percent double precision, liquidation_policy character varying)\n LANGUAGE plpgsql\nAS $function$\nDECLARE\n    v_rule RECORD;\nBEGIN\n    SELECT\n        cr.\"id\",\n        cr.\"name\",\n        cr.\"priorityLevel\",\n        cr.\"commissionPercent\",\n        cr.\"liquidationPolicy\"\n    INTO v_rule\n    FROM public.\"CommissionRule\" cr\n    WHERE cr.\"isActive\" = true\n      AND cr.\"validFrom\" <= p_sale_date\n      AND (cr.\"validTo\" IS NULL OR cr.\"validTo\" >= p_sale_date)\n      AND (\n          (cr.\"priorityLevel\" = 1 AND cr.\"sellerId\" = p_seller_id)\n          OR (cr.\"priorityLevel\" = 2 AND cr.\"sellerId\" = p_seller_id)\n          OR (cr.\"priorityLevel\" = 3 AND cr.\"classificationId\" = p_classification_id)\n          OR (cr.\"priorityLevel\" = 4 AND cr.\"classificationId\" = p_classification_id)\n          OR (cr.\"priorityLevel\" = 5 AND cr.\"sellerId\" IS NULL AND cr.\"classificationId\" IS NULL)\n      )\n      AND (cr.\"airlineCode\" IS NULL OR TRIM(cr.\"airlineCode\") = '' OR UPPER(TRIM(cr.\"airlineCode\")) = UPPER(TRIM(COALESCE(p_airline_code, ''))))\n      AND (cr.\"airlineNationality\" IS NULL OR TRIM(cr.\"airlineNationality\") = '' OR UPPER(TRIM(cr.\"airlineNationality\")) = 'TODAS' OR UPPER(TRIM(cr.\"airlineNationality\")) = UPPER(TRIM(COALESCE(p_airline_nationality, ''))))\n      AND (cr.\"zeusConceptCode\" IS NULL OR TRIM(cr.\"zeusConceptCode\") = '' OR UPPER(TRIM(cr.\"zeusConceptCode\")) = UPPER(TRIM(COALESCE(p_zeus_concept_code, ''))))\n      AND (cr.\"korexProductId\" IS NULL OR cr.\"korexProductId\" = p_korex_product_id)\n      AND (cr.\"serviceCategory\" IS NULL OR TRIM(cr.\"serviceCategory\") = '' OR UPPER(TRIM(cr.\"serviceCategory\")) = 'TODAS' OR UPPER(TRIM(cr.\"serviceCategory\")) = UPPER(TRIM(COALESCE(p_service_category, ''))))\n      AND (cr.\"originCountry\" IS NULL OR TRIM(cr.\"originCountry\") = '' OR UPPER(TRIM(cr.\"originCountry\")) = UPPER(TRIM(COALESCE(p_origin_country, ''))))\n      AND (cr.\"originCity\" IS NULL OR TRIM(cr.\"originCity\") = '' OR UPPER(TRIM(cr.\"originCity\")) = UPPER(TRIM(COALESCE(p_origin_city, ''))))\n      AND (cr.\"destinationCity\" IS NULL OR TRIM(cr.\"destinationCity\") = '' OR UPPER(TRIM(cr.\"destinationCity\")) = UPPER(TRIM(COALESCE(p_destination_city, ''))))\n      AND (cr.\"routePattern\" IS NULL OR TRIM(cr.\"routePattern\") = '' OR UPPER(TRIM(cr.\"routePattern\")) = UPPER(TRIM(COALESCE(p_route_pattern, ''))))\n      AND (cr.\"fareClass\" IS NULL OR TRIM(cr.\"fareClass\") = '' OR UPPER(TRIM(cr.\"fareClass\")) = 'TODAS' OR UPPER(TRIM(cr.\"fareClass\")) = UPPER(TRIM(COALESCE(p_fare_class, ''))))\n    ORDER BY\n        cr.\"priorityLevel\" ASC,\n        -- Desempate por mayor especificidad dentro del mismo nivel\n        (\n            (CASE WHEN cr.\"airlineCode\" IS NOT NULL AND TRIM(cr.\"airlineCode\") <> '' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"routePattern\" IS NOT NULL AND TRIM(cr.\"routePattern\") <> '' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"originCity\" IS NOT NULL AND TRIM(cr.\"originCity\") <> '' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"destinationCity\" IS NOT NULL AND TRIM(cr.\"destinationCity\") <> '' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"fareClass\" IS NOT NULL AND TRIM(cr.\"fareClass\") <> '' AND UPPER(TRIM(cr.\"fareClass\")) <> 'TODAS' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"zeusConceptCode\" IS NOT NULL AND TRIM(cr.\"zeusConceptCode\") <> '' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"korexProductId\" IS NOT NULL THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"serviceCategory\" IS NOT NULL AND TRIM(cr.\"serviceCategory\") <> '' AND UPPER(TRIM(cr.\"serviceCategory\")) <> 'TODAS' THEN 1 ELSE 0 END)\n        ) DESC,\n        cr.\"id\" DESC\n    LIMIT 1;\n\n    IF FOUND THEN\n        -- Regla general de origen (Sección 4.2): si es regla general nivel 5 sin excepción explícita de origen y el origen no es Colombia -> 0%\n        IF v_rule.\"priorityLevel\" = 5 AND p_origin_country IS NOT NULL AND TRIM(p_origin_country) <> '' AND UPPER(TRIM(p_origin_country)) <> 'COLOMBIA' THEN\n            RETURN QUERY SELECT v_rule.\"id\", v_rule.\"name\"::VARCHAR, v_rule.\"priorityLevel\", 0::DOUBLE PRECISION, v_rule.\"liquidationPolicy\"::VARCHAR;\n            RETURN;\n        END IF;\n\n        RETURN QUERY SELECT v_rule.\"id\", v_rule.\"name\"::VARCHAR, v_rule.\"priorityLevel\", v_rule.\"commissionPercent\"::DOUBLE PRECISION, v_rule.\"liquidationPolicy\"::VARCHAR;\n        RETURN;\n    END IF;\n\n    -- Sin regla válida para la fecha de venta -> comisión 0\n    RETURN QUERY SELECT NULL::INTEGER, NULL::VARCHAR, NULL::INTEGER, 0::DOUBLE PRECISION, 'ONLY_PAID'::VARCHAR;\nEND;\n$function$\n"
-    },
     "spcomisionajustar": {
       "kind": "PROCEDURE",
       "returnType": "void",
@@ -8507,6 +8508,11 @@
       "kind": "FUNCTION",
       "returnType": "trigger",
       "definition": "CREATE OR REPLACE FUNCTION public.trg_prevent_commission_history_delete()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n    RAISE EXCEPTION 'OPERACIÓN PROHIBIDA: Los documentos históricos de liquidaciones, reversiones, ajustes y pagos de comisiones nunca pueden eliminarse físicamente.';\nEND;\n$function$\n"
+    },
+    "fncomisionresolverregla": {
+      "kind": "FUNCTION",
+      "returnType": "record",
+      "definition": "CREATE OR REPLACE FUNCTION public.fncomisionresolverregla(p_sale_date timestamp without time zone, p_seller_id integer DEFAULT NULL::integer, p_classification_id integer DEFAULT NULL::integer, p_airline_code character varying DEFAULT NULL::character varying, p_airline_nationality character varying DEFAULT NULL::character varying, p_zeus_concept_code character varying DEFAULT NULL::character varying, p_korex_product_id integer DEFAULT NULL::integer, p_service_category character varying DEFAULT NULL::character varying, p_origin_country character varying DEFAULT NULL::character varying, p_origin_city character varying DEFAULT NULL::character varying, p_destination_city character varying DEFAULT NULL::character varying, p_route_pattern character varying DEFAULT NULL::character varying, p_fare_class character varying DEFAULT NULL::character varying)\n RETURNS TABLE(rule_id integer, rule_name character varying, priority_level integer, commission_percent double precision, liquidation_policy character varying)\n LANGUAGE plpgsql\nAS $function$\nDECLARE\n    v_rule RECORD;\nBEGIN\n    SELECT\n        cr.\"id\",\n        cr.\"name\",\n        cr.\"priorityLevel\",\n        cr.\"commissionPercent\",\n        cr.\"liquidationPolicy\"\n    INTO v_rule\n    FROM public.\"CommissionRule\" cr\n    WHERE cr.\"isActive\" = true\n      AND cr.\"validFrom\" <= p_sale_date\n      AND (cr.\"validTo\" IS NULL OR cr.\"validTo\" >= p_sale_date)\n      AND (\n          (cr.\"priorityLevel\" = 1 AND cr.\"sellerId\" = p_seller_id)\n          OR (cr.\"priorityLevel\" = 2 AND cr.\"sellerId\" = p_seller_id)\n          OR (cr.\"priorityLevel\" = 3 AND cr.\"classificationId\" = p_classification_id)\n          OR (cr.\"priorityLevel\" = 4 AND cr.\"classificationId\" = p_classification_id)\n          OR (cr.\"priorityLevel\" = 5 AND cr.\"sellerId\" IS NULL AND cr.\"classificationId\" IS NULL)\n      )\n      AND (\n          cr.\"airlineCode\" IS NULL OR TRIM(cr.\"airlineCode\") = ''\n          OR UPPER(TRIM(COALESCE(p_airline_code, ''))) = ANY(string_to_array(UPPER(REPLACE(cr.\"airlineCode\", ' ', '')), ','))\n      )\n      AND (cr.\"airlineNationality\" IS NULL OR TRIM(cr.\"airlineNationality\") = '' OR UPPER(TRIM(cr.\"airlineNationality\")) = 'TODAS' OR UPPER(TRIM(cr.\"airlineNationality\")) = UPPER(TRIM(COALESCE(p_airline_nationality, ''))))\n      AND (\n          cr.\"zeusConceptCode\" IS NULL OR TRIM(cr.\"zeusConceptCode\") = ''\n          OR UPPER(TRIM(COALESCE(p_zeus_concept_code, ''))) = ANY(string_to_array(UPPER(REPLACE(cr.\"zeusConceptCode\", ' ', '')), ','))\n      )\n      AND (cr.\"korexProductId\" IS NULL OR cr.\"korexProductId\" = p_korex_product_id)\n      AND (cr.\"serviceCategory\" IS NULL OR TRIM(cr.\"serviceCategory\") = '' OR UPPER(TRIM(cr.\"serviceCategory\")) = 'TODAS' OR UPPER(TRIM(cr.\"serviceCategory\")) = UPPER(TRIM(COALESCE(p_service_category, ''))))\n      AND (cr.\"originCountry\" IS NULL OR TRIM(cr.\"originCountry\") = '' OR UPPER(TRIM(cr.\"originCountry\")) = UPPER(TRIM(COALESCE(p_origin_country, ''))))\n      AND (cr.\"originCity\" IS NULL OR TRIM(cr.\"originCity\") = '' OR UPPER(TRIM(cr.\"originCity\")) = UPPER(TRIM(COALESCE(p_origin_city, ''))))\n      AND (cr.\"destinationCity\" IS NULL OR TRIM(cr.\"destinationCity\") = '' OR UPPER(TRIM(cr.\"destinationCity\")) = UPPER(TRIM(COALESCE(p_destination_city, ''))))\n      AND (cr.\"routePattern\" IS NULL OR TRIM(cr.\"routePattern\") = '' OR UPPER(TRIM(cr.\"routePattern\")) = UPPER(TRIM(COALESCE(p_route_pattern, ''))))\n      AND (cr.\"fareClass\" IS NULL OR TRIM(cr.\"fareClass\") = '' OR UPPER(TRIM(cr.\"fareClass\")) = 'TODAS' OR UPPER(TRIM(cr.\"fareClass\")) = UPPER(TRIM(COALESCE(p_fare_class, ''))))\n    ORDER BY\n        cr.\"priorityLevel\" ASC,\n        -- Desempate por mayor especificidad dentro del mismo nivel\n        (\n            (CASE WHEN cr.\"airlineCode\" IS NOT NULL AND TRIM(cr.\"airlineCode\") <> '' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"routePattern\" IS NOT NULL AND TRIM(cr.\"routePattern\") <> '' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"originCity\" IS NOT NULL AND TRIM(cr.\"originCity\") <> '' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"destinationCity\" IS NOT NULL AND TRIM(cr.\"destinationCity\") <> '' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"fareClass\" IS NOT NULL AND TRIM(cr.\"fareClass\") <> '' AND UPPER(TRIM(cr.\"fareClass\")) <> 'TODAS' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"zeusConceptCode\" IS NOT NULL AND TRIM(cr.\"zeusConceptCode\") <> '' THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"korexProductId\" IS NOT NULL THEN 1 ELSE 0 END) +\n            (CASE WHEN cr.\"serviceCategory\" IS NOT NULL AND TRIM(cr.\"serviceCategory\") <> '' AND UPPER(TRIM(cr.\"serviceCategory\")) <> 'TODAS' THEN 1 ELSE 0 END)\n        ) DESC,\n        cr.\"id\" DESC\n    LIMIT 1;\n\n    IF FOUND THEN\n        -- Regla general de origen (Sección 4.2): si es regla general nivel 5 sin excepción explícita de origen y el origen no es Colombia -> 0%\n        IF v_rule.\"priorityLevel\" = 5 AND p_origin_country IS NOT NULL AND TRIM(p_origin_country) <> '' AND UPPER(TRIM(p_origin_country)) <> 'COLOMBIA' THEN\n            RETURN QUERY SELECT v_rule.\"id\", v_rule.\"name\"::VARCHAR, v_rule.\"priorityLevel\", 0::DOUBLE PRECISION, v_rule.\"liquidationPolicy\"::VARCHAR;\n            RETURN;\n        END IF;\n\n        RETURN QUERY SELECT v_rule.\"id\", v_rule.\"name\"::VARCHAR, v_rule.\"priorityLevel\", v_rule.\"commissionPercent\"::DOUBLE PRECISION, v_rule.\"liquidationPolicy\"::VARCHAR;\n        RETURN;\n    END IF;\n\n    -- Sin regla válida para la fecha de venta -> comisión 0\n    RETURN QUERY SELECT NULL::INTEGER, NULL::VARCHAR, NULL::INTEGER, 0::DOUBLE PRECISION, 'ONLY_PAID'::VARCHAR;\nEND;\n$function$\n"
     },
     "temp_test_sabre": {
       "kind": "FUNCTION",

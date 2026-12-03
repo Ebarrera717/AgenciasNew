@@ -24,12 +24,12 @@ export async function GET(req: NextRequest) {
         }
 
         const config = await getCommissionSourceConfig();
-        const { user, canViewAll } = await getUserPermissionsContext(userId);
+        const { user, canViewAll, canEditPercent } = await getUserPermissionsContext(userId);
 
-        let effectiveSellerId: number | null = searchParams.get('sellerId') ? Number(searchParams.get('sellerId')) : null;
+        let effectiveSellerId: string | null = searchParams.get('sellerId') || null;
         if (!canViewAll) {
             const matchedSeller = await findMatchedSellerForUser(user);
-            effectiveSellerId = matchedSeller ? matchedSeller.id : -1;
+            effectiveSellerId = matchedSeller ? String(matchedSeller.id) : '-1';
         }
 
         const operations = await listCommissionOperations({
@@ -52,30 +52,45 @@ export async function GET(req: NextRequest) {
         const paidInvoices = operations.filter((o: any) => o.portfolioStatus === 'PAGADA');
         const portfolioInvoices = operations.filter((o: any) => o.portfolioStatus !== 'PAGADA');
 
-        const totalsByCategory = {
-            TIQUETE: { count: 0, fare: 0, commission: 0 },
-            QEE: { count: 0, fare: 0, commission: 0 },
-            PROVEEDOR: { count: 0, fare: 0, commission: 0 },
-            TARIFA_ADMIN: { count: 0, fare: 0, commission: 0 }
-        };
+        const dynamicMap = new Map<string, { groupKey: string; label: string; count: number; fare: number; commission: number }>();
 
         for (const op of operations) {
-            const cat = (op.serviceCategory as keyof typeof totalsByCategory) || 'PROVEEDOR';
-            if (totalsByCategory[cat]) {
-                totalsByCategory[cat].count += 1;
-                totalsByCategory[cat].fare += Number(op.fareAmount || 0);
-                totalsByCategory[cat].commission += Number(op.commissionAmount || 0);
+            let groupKey = 'OTROS';
+            let label = 'Otros Servicios';
+            const opTxt = `${op.serviceTypeName || ''} ${op.routeDescription || ''} ${op.ticketOrService || ''}`.toUpperCase();
+            const isFee = op.serviceCategory === 'FEE' || opTxt.includes('FEE');
+            if (op.serviceCategory === 'TIQUETE' && !isFee) {
+                groupKey = 'TIQUETES';
+                label = 'Tiquetes';
+            } else {
+                const concept = (op.zeusConceptCode || '').trim();
+                const svcName = isFee
+                    ? (op.serviceTypeName && op.serviceTypeName.toUpperCase().includes('FEE') ? op.serviceTypeName : 'FEE POR SERVICIOS')
+                    : (op.serviceTypeName || op.serviceCategory || 'Servicios').trim();
+                groupKey = `${concept}|${svcName}`.toUpperCase();
+                label = concept && !svcName.toUpperCase().startsWith(concept.toUpperCase())
+                    ? `${concept} / ${svcName}`
+                    : svcName;
             }
+
+            const prev = dynamicMap.get(groupKey) || { groupKey, label, count: 0, fare: 0, commission: 0 };
+            prev.count += 1;
+            prev.fare += Number(op.fareAmount || 0);
+            prev.commission += Number(op.commissionAmount || 0);
+            dynamicMap.set(groupKey, prev);
         }
+
+        const dynamicTotals = Array.from(dynamicMap.values()).sort((a, b) => b.commission - a.commission || b.fare - a.fare);
 
         return NextResponse.json({
             config,
             syncInfo,
             canViewAll,
+            canEditPercent,
             operations,
             paidInvoices,
             portfolioInvoices,
-            totalsByCategory
+            dynamicTotals
         });
     } catch (error: any) {
         if (error instanceof MissingActingUserError) return NextResponse.json({ message: error.message }, { status: 401 });
