@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict W0l5rqHAu2hBc9ZD3MkW4HMeeQyOVnFNDs7u6RzsJuIk2s8dadjuQ9ij0120Z1H
+\restrict BpR3zpZpc7bqZXfZR0NvXyZ5aGXHW54WODB5rxbcB9kjiWZCQbpJSKZ3j7IZUdT
 
 -- Dumped from database version 18.2
 -- Dumped by pg_dump version 18.2
@@ -28,6 +28,7 @@ ALTER TABLE IF EXISTS ONLY public."TransactionConsecutive" DROP CONSTRAINT IF EX
 ALTER TABLE IF EXISTS ONLY public."SystemLog" DROP CONSTRAINT IF EXISTS "SystemLog_userId_fkey";
 ALTER TABLE IF EXISTS ONLY public."SysConsecutivo" DROP CONSTRAINT IF EXISTS "SysConsecutivo_implantId_fkey";
 ALTER TABLE IF EXISTS ONLY public."SysConsecutivo" DROP CONSTRAINT IF EXISTS "SysConsecutivo_branchId_fkey";
+ALTER TABLE IF EXISTS ONLY public."Seller" DROP CONSTRAINT IF EXISTS "Seller_classificationId_fkey";
 ALTER TABLE IF EXISTS ONLY public."ReportSorts" DROP CONSTRAINT IF EXISTS "ReportSorts_report_id_fkey";
 ALTER TABLE IF EXISTS ONLY public."ReportJoins" DROP CONSTRAINT IF EXISTS "ReportJoins_report_id_fkey";
 ALTER TABLE IF EXISTS ONLY public."ReportFilters" DROP CONSTRAINT IF EXISTS "ReportFilters_report_id_fkey";
@@ -76,9 +77,15 @@ ALTER TABLE IF EXISTS ONLY public."FormatCellCustomization" DROP CONSTRAINT IF E
 ALTER TABLE IF EXISTS ONLY public."ExecutionPreset" DROP CONSTRAINT IF EXISTS "ExecutionPreset_procedureId_fkey";
 ALTER TABLE IF EXISTS ONLY public."EquivalencesInterfaces" DROP CONSTRAINT IF EXISTS "EquivalencesInterfaces_id_master_fkey";
 ALTER TABLE IF EXISTS ONLY public."EquivalencesInterfaces" DROP CONSTRAINT IF EXISTS "EquivalencesInterfaces_id_interfaces_fkey";
+ALTER TABLE IF EXISTS ONLY public."DraftWork" DROP CONSTRAINT IF EXISTS "DraftWork_userId_fkey";
 ALTER TABLE IF EXISTS ONLY public."DocumentResolution" DROP CONSTRAINT IF EXISTS "DocumentResolution_implantId_fkey";
 ALTER TABLE IF EXISTS ONLY public."DocumentResolution" DROP CONSTRAINT IF EXISTS "DocumentResolution_branchId_fkey";
 ALTER TABLE IF EXISTS ONLY public."Countries" DROP CONSTRAINT IF EXISTS "Countries_curencyId_fkey";
+ALTER TABLE IF EXISTS ONLY public."CommissionRule" DROP CONSTRAINT IF EXISTS "CommissionRule_classificationId_fkey";
+ALTER TABLE IF EXISTS ONLY public."CommissionReversal" DROP CONSTRAINT IF EXISTS "CommissionReversal_liquidationId_fkey";
+ALTER TABLE IF EXISTS ONLY public."CommissionPayment" DROP CONSTRAINT IF EXISTS "CommissionPayment_liquidationId_fkey";
+ALTER TABLE IF EXISTS ONLY public."CommissionLiquidationDetail" DROP CONSTRAINT IF EXISTS "CommissionLiquidationDetail_operationId_fkey";
+ALTER TABLE IF EXISTS ONLY public."CommissionLiquidationDetail" DROP CONSTRAINT IF EXISTS "CommissionLiquidationDetail_liquidationId_fkey";
 ALTER TABLE IF EXISTS ONLY public."Combo" DROP CONSTRAINT IF EXISTS "Combo_currencyId_fkey";
 ALTER TABLE IF EXISTS ONLY public."ComboProduct" DROP CONSTRAINT IF EXISTS "ComboProduct_providerId_fkey";
 ALTER TABLE IF EXISTS ONLY public."ComboProduct" DROP CONSTRAINT IF EXISTS "ComboProduct_productId_fkey";
@@ -101,15 +108,46 @@ ALTER TABLE IF EXISTS ONLY public."BookingProductGDS" DROP CONSTRAINT IF EXISTS 
 ALTER TABLE IF EXISTS ONLY public."BookingProductFEEGDS" DROP CONSTRAINT IF EXISTS "BookingProductFEEGDS_bookingProductId_fkey";
 ALTER TABLE IF EXISTS ONLY public."Attachment" DROP CONSTRAINT IF EXISTS "Attachment_quotationId_fkey";
 ALTER TABLE IF EXISTS ONLY public."Airports" DROP CONSTRAINT IF EXISTS "Airports_citiesId_fkey";
+DROP TRIGGER IF EXISTS trg_prevent_quotation_delete ON public."Quotation";
+DROP TRIGGER IF EXISTS trg_prevent_comm_rev_delete ON public."CommissionReversal";
+DROP TRIGGER IF EXISTS trg_prevent_comm_pay_delete ON public."CommissionPayment";
+DROP TRIGGER IF EXISTS trg_prevent_comm_liq_det_delete ON public."CommissionLiquidationDetail";
+DROP TRIGGER IF EXISTS trg_prevent_comm_liq_delete ON public."CommissionLiquidation";
 DROP INDEX IF EXISTS public.idx_sysconsecutivo_implant;
 DROP INDEX IF EXISTS public.idx_sysconsecutivo_codigo;
 DROP INDEX IF EXISTS public.idx_sysconsecutivo_branch;
+DROP INDEX IF EXISTS public.idx_notas_credito_no_ref_factura;
+DROP INDEX IF EXISTS public.idx_notas_credito_no_ref_consecutivo;
+DROP INDEX IF EXISTS public.idx_commission_rule_seller;
+DROP INDEX IF EXISTS public.idx_commission_rule_priority;
+DROP INDEX IF EXISTS public.idx_commission_rule_hist_rule;
+DROP INDEX IF EXISTS public.idx_commission_rule_dates;
+DROP INDEX IF EXISTS public.idx_commission_rule_class;
+DROP INDEX IF EXISTS public.idx_comm_rev_liq;
+DROP INDEX IF EXISTS public.idx_comm_pay_seller;
+DROP INDEX IF EXISTS public.idx_comm_pay_liq;
+DROP INDEX IF EXISTS public.idx_comm_op_status;
+DROP INDEX IF EXISTS public.idx_comm_op_seller;
+DROP INDEX IF EXISTS public.idx_comm_op_invoice;
+DROP INDEX IF EXISTS public.idx_comm_op_date;
+DROP INDEX IF EXISTS public.idx_comm_op_category;
+DROP INDEX IF EXISTS public.idx_comm_liq_status;
+DROP INDEX IF EXISTS public.idx_comm_liq_seller;
+DROP INDEX IF EXISTS public.idx_comm_liq_period;
+DROP INDEX IF EXISTS public.idx_comm_liq_det_op;
+DROP INDEX IF EXISTS public.idx_comm_liq_det_liq;
+DROP INDEX IF EXISTS public.idx_comm_email_liq;
+DROP INDEX IF EXISTS public.idx_comm_audit_user;
+DROP INDEX IF EXISTS public.idx_comm_audit_entity;
+DROP INDEX IF EXISTS public.idx_comm_adj_liq;
 DROP INDEX IF EXISTS public."User_resetPasswordToken_key";
 DROP INDEX IF EXISTS public."User_email_key";
+DROP INDEX IF EXISTS public."TraceabilitySession_code_key";
 DROP INDEX IF EXISTS public."TicketType_code_key";
 DROP INDEX IF EXISTS public."TicketPrinter_code_key";
 DROP INDEX IF EXISTS public."SystemParameter_code_key";
 DROP INDEX IF EXISTS public."Seller_code_key";
+DROP INDEX IF EXISTS public."SellerClassification_code_key";
 DROP INDEX IF EXISTS public."Role_name_key";
 DROP INDEX IF EXISTS public."Resolution_code_key";
 DROP INDEX IF EXISTS public."Quotation_internalNumber_key";
@@ -132,9 +170,15 @@ DROP INDEX IF EXISTS public."Implant_code_key";
 DROP INDEX IF EXISTS public."Hotel_code_key";
 DROP INDEX IF EXISTS public."GDS_name_key";
 DROP INDEX IF EXISTS public."FormatCellCustomization_format_code_key";
+DROP INDEX IF EXISTS public."DraftWork_userId_module_contextKey_key";
+DROP INDEX IF EXISTS public."DraftWork_userId_idx";
 DROP INDEX IF EXISTS public."Currency_code_key";
 DROP INDEX IF EXISTS public."CreditCard_code_key";
 DROP INDEX IF EXISTS public."Countries_code_key";
+DROP INDEX IF EXISTS public."CommissionReversal_reversalNumber_key";
+DROP INDEX IF EXISTS public."CommissionPayment_paymentNumber_key";
+DROP INDEX IF EXISTS public."CommissionOperation_operationKey_key";
+DROP INDEX IF EXISTS public."CommissionLiquidation_liquidationNumber_key";
 DROP INDEX IF EXISTS public."Combo_code_key";
 DROP INDEX IF EXISTS public."Client_document_key";
 DROP INDEX IF EXISTS public."Cities_code_key";
@@ -148,12 +192,15 @@ ALTER TABLE IF EXISTS ONLY public."Master" DROP CONSTRAINT IF EXISTS master_pkey
 ALTER TABLE IF EXISTS ONLY public."Interfaces" DROP CONSTRAINT IF EXISTS interfaces_pkey;
 ALTER TABLE IF EXISTS ONLY public."User" DROP CONSTRAINT IF EXISTS "User_pkey";
 ALTER TABLE IF EXISTS ONLY public."TransactionConsecutive" DROP CONSTRAINT IF EXISTS "TransactionConsecutive_pkey";
+ALTER TABLE IF EXISTS ONLY public."TraceabilitySession" DROP CONSTRAINT IF EXISTS "TraceabilitySession_pkey";
+ALTER TABLE IF EXISTS ONLY public."TraceabilityLog" DROP CONSTRAINT IF EXISTS "TraceabilityLog_pkey";
 ALTER TABLE IF EXISTS ONLY public."TicketType" DROP CONSTRAINT IF EXISTS "TicketType_pkey";
 ALTER TABLE IF EXISTS ONLY public."TicketPrinter" DROP CONSTRAINT IF EXISTS "TicketPrinter_pkey";
 ALTER TABLE IF EXISTS ONLY public."SystemParameter" DROP CONSTRAINT IF EXISTS "SystemParameter_pkey";
 ALTER TABLE IF EXISTS ONLY public."SystemLog" DROP CONSTRAINT IF EXISTS "SystemLog_pkey";
 ALTER TABLE IF EXISTS ONLY public."SysConsecutivo" DROP CONSTRAINT IF EXISTS "SysConsecutivo_pkey";
 ALTER TABLE IF EXISTS ONLY public."Seller" DROP CONSTRAINT IF EXISTS "Seller_pkey";
+ALTER TABLE IF EXISTS ONLY public."SellerClassification" DROP CONSTRAINT IF EXISTS "SellerClassification_pkey";
 ALTER TABLE IF EXISTS ONLY public."Role" DROP CONSTRAINT IF EXISTS "Role_pkey";
 ALTER TABLE IF EXISTS ONLY public."Resolution" DROP CONSTRAINT IF EXISTS "Resolution_pkey";
 ALTER TABLE IF EXISTS ONLY public."Report" DROP CONSTRAINT IF EXISTS "Report_pkey";
@@ -181,8 +228,13 @@ ALTER TABLE IF EXISTS ONLY public."Prestadora" DROP CONSTRAINT IF EXISTS "Presta
 ALTER TABLE IF EXISTS ONLY public."PreQuotation" DROP CONSTRAINT IF EXISTS "PreQuotation_pkey";
 ALTER TABLE IF EXISTS ONLY public."PreQuotationStateHistory" DROP CONSTRAINT IF EXISTS "PreQuotationStateHistory_pkey";
 ALTER TABLE IF EXISTS ONLY public."Payment" DROP CONSTRAINT IF EXISTS "Payment_pkey";
+ALTER TABLE IF EXISTS ONLY public."NotasCreditoNoRef" DROP CONSTRAINT IF EXISTS "NotasCreditoNoRef_pkey";
 ALTER TABLE IF EXISTS ONLY public."Menu" DROP CONSTRAINT IF EXISTS "Menu_pkey";
 ALTER TABLE IF EXISTS ONLY public."MasterVariable" DROP CONSTRAINT IF EXISTS "MasterVariable_pkey";
+ALTER TABLE IF EXISTS ONLY public."Korex_UpdateObjects" DROP CONSTRAINT IF EXISTS "Korex_UpdateObjects_pkey";
+ALTER TABLE IF EXISTS ONLY public."Korex_UpdateHistory" DROP CONSTRAINT IF EXISTS "Korex_UpdateHistory_pkey";
+ALTER TABLE IF EXISTS ONLY public."Korex_UpdateErrors" DROP CONSTRAINT IF EXISTS "Korex_UpdateErrors_pkey";
+ALTER TABLE IF EXISTS ONLY public."Korex_Installation" DROP CONSTRAINT IF EXISTS "Korex_Installation_pkey";
 ALTER TABLE IF EXISTS ONLY public."Invoices" DROP CONSTRAINT IF EXISTS "Invoices_pkey";
 ALTER TABLE IF EXISTS ONLY public."InvoicesProduct" DROP CONSTRAINT IF EXISTS "InvoicesProduct_pkey";
 ALTER TABLE IF EXISTS ONLY public."InvoicesProductVariable" DROP CONSTRAINT IF EXISTS "InvoicesProductVariable_pkey";
@@ -199,10 +251,21 @@ ALTER TABLE IF EXISTS ONLY public."ExecutionProcedure" DROP CONSTRAINT IF EXISTS
 ALTER TABLE IF EXISTS ONLY public."ExecutionPreset" DROP CONSTRAINT IF EXISTS "ExecutionPreset_pkey";
 ALTER TABLE IF EXISTS ONLY public."EquivalenciasInterfaces_Log" DROP CONSTRAINT IF EXISTS "EquivalenciasInterfaces_Log_pkey";
 ALTER TABLE IF EXISTS ONLY public."EquivalencesInterfaces" DROP CONSTRAINT IF EXISTS "EquivalencesInterfaces_pkey";
+ALTER TABLE IF EXISTS ONLY public."DraftWork" DROP CONSTRAINT IF EXISTS "DraftWork_pkey";
 ALTER TABLE IF EXISTS ONLY public."DocumentResolution" DROP CONSTRAINT IF EXISTS "DocumentResolution_pkey";
 ALTER TABLE IF EXISTS ONLY public."Currency" DROP CONSTRAINT IF EXISTS "Currency_pkey";
 ALTER TABLE IF EXISTS ONLY public."CreditCard" DROP CONSTRAINT IF EXISTS "CreditCard_pkey";
 ALTER TABLE IF EXISTS ONLY public."Countries" DROP CONSTRAINT IF EXISTS "Countries_pkey";
+ALTER TABLE IF EXISTS ONLY public."CommissionRule" DROP CONSTRAINT IF EXISTS "CommissionRule_pkey";
+ALTER TABLE IF EXISTS ONLY public."CommissionRuleHistory" DROP CONSTRAINT IF EXISTS "CommissionRuleHistory_pkey";
+ALTER TABLE IF EXISTS ONLY public."CommissionReversal" DROP CONSTRAINT IF EXISTS "CommissionReversal_pkey";
+ALTER TABLE IF EXISTS ONLY public."CommissionPayment" DROP CONSTRAINT IF EXISTS "CommissionPayment_pkey";
+ALTER TABLE IF EXISTS ONLY public."CommissionOperation" DROP CONSTRAINT IF EXISTS "CommissionOperation_pkey";
+ALTER TABLE IF EXISTS ONLY public."CommissionLiquidation" DROP CONSTRAINT IF EXISTS "CommissionLiquidation_pkey";
+ALTER TABLE IF EXISTS ONLY public."CommissionLiquidationDetail" DROP CONSTRAINT IF EXISTS "CommissionLiquidationDetail_pkey";
+ALTER TABLE IF EXISTS ONLY public."CommissionLiquidationAdjustment" DROP CONSTRAINT IF EXISTS "CommissionLiquidationAdjustment_pkey";
+ALTER TABLE IF EXISTS ONLY public."CommissionEmailLog" DROP CONSTRAINT IF EXISTS "CommissionEmailLog_pkey";
+ALTER TABLE IF EXISTS ONLY public."CommissionAuditLog" DROP CONSTRAINT IF EXISTS "CommissionAuditLog_pkey";
 ALTER TABLE IF EXISTS ONLY public."Combo" DROP CONSTRAINT IF EXISTS "Combo_pkey";
 ALTER TABLE IF EXISTS ONLY public."ComboProduct" DROP CONSTRAINT IF EXISTS "ComboProduct_pkey";
 ALTER TABLE IF EXISTS ONLY public."ComboProductTax" DROP CONSTRAINT IF EXISTS "ComboProductTax_pkey";
@@ -227,11 +290,14 @@ ALTER TABLE IF EXISTS ONLY public."Attachment" DROP CONSTRAINT IF EXISTS "Attach
 ALTER TABLE IF EXISTS ONLY public."Airports" DROP CONSTRAINT IF EXISTS "Airports_pkey";
 ALTER TABLE IF EXISTS public."User" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."TransactionConsecutive" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."TraceabilitySession" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."TraceabilityLog" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."TicketType" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."TicketPrinter" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."SystemParameter" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."SystemLog" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."SysConsecutivo" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."SellerClassification" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."Seller" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."Role" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."Resolution" ALTER COLUMN id DROP DEFAULT;
@@ -260,6 +326,7 @@ ALTER TABLE IF EXISTS public."Prestadora" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."PreQuotationStateHistory" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."PreQuotation" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."Payment" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."NotasCreditoNoRef" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."Menu" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."MasterVariable" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."Master" ALTER COLUMN id DROP DEFAULT;
@@ -280,10 +347,21 @@ ALTER TABLE IF EXISTS public."ExecutionProcedure" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."ExecutionPreset" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."EquivalenciasInterfaces_Log" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."EquivalencesInterfaces" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."DraftWork" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."DocumentResolution" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."Currency" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."CreditCard" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."Countries" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."CommissionRuleHistory" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."CommissionRule" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."CommissionReversal" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."CommissionPayment" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."CommissionOperation" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."CommissionLiquidationDetail" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."CommissionLiquidationAdjustment" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."CommissionLiquidation" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."CommissionEmailLog" ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public."CommissionAuditLog" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."ComboProductTax" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."ComboProduct" ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public."Combo" ALTER COLUMN id DROP DEFAULT;
@@ -311,6 +389,10 @@ DROP SEQUENCE IF EXISTS public."User_id_seq";
 DROP TABLE IF EXISTS public."User";
 DROP SEQUENCE IF EXISTS public."TransactionConsecutive_id_seq";
 DROP TABLE IF EXISTS public."TransactionConsecutive";
+DROP SEQUENCE IF EXISTS public."TraceabilitySession_id_seq";
+DROP TABLE IF EXISTS public."TraceabilitySession";
+DROP SEQUENCE IF EXISTS public."TraceabilityLog_id_seq";
+DROP TABLE IF EXISTS public."TraceabilityLog";
 DROP SEQUENCE IF EXISTS public."TicketType_id_seq";
 DROP TABLE IF EXISTS public."TicketType";
 DROP SEQUENCE IF EXISTS public."TicketPrinter_id_seq";
@@ -320,6 +402,8 @@ DROP TABLE IF EXISTS public."SystemLog";
 DROP SEQUENCE IF EXISTS public."SysConsecutivo_id_seq";
 DROP TABLE IF EXISTS public."SysConsecutivo";
 DROP SEQUENCE IF EXISTS public."Seller_id_seq";
+DROP SEQUENCE IF EXISTS public."SellerClassification_id_seq";
+DROP TABLE IF EXISTS public."SellerClassification";
 DROP SEQUENCE IF EXISTS public."Role_id_seq";
 DROP TABLE IF EXISTS public."Role";
 DROP SEQUENCE IF EXISTS public."Resolution_id_seq";
@@ -372,10 +456,20 @@ DROP TABLE IF EXISTS public."PreQuotationStateHistory";
 DROP TABLE IF EXISTS public."PreQuotation";
 DROP SEQUENCE IF EXISTS public."Payment_id_seq";
 DROP TABLE IF EXISTS public."Payment";
+DROP SEQUENCE IF EXISTS public."NotasCreditoNoRef_id_seq";
+DROP TABLE IF EXISTS public."NotasCreditoNoRef";
 DROP SEQUENCE IF EXISTS public."Menu_id_seq";
 DROP SEQUENCE IF EXISTS public."Master_id_seq";
 DROP SEQUENCE IF EXISTS public."MasterVariable_id_seq";
 DROP TABLE IF EXISTS public."Master";
+DROP TABLE IF EXISTS public."Korex_UpdateObjects";
+DROP SEQUENCE IF EXISTS public."Korex_UpdateObjects_id_seq";
+DROP TABLE IF EXISTS public."Korex_UpdateHistory";
+DROP SEQUENCE IF EXISTS public."Korex_UpdateHistory_id_seq";
+DROP TABLE IF EXISTS public."Korex_UpdateErrors";
+DROP SEQUENCE IF EXISTS public."Korex_UpdateErrors_id_seq";
+DROP TABLE IF EXISTS public."Korex_Installation";
+DROP SEQUENCE IF EXISTS public."Korex_Installation_id_seq";
 DROP SEQUENCE IF EXISTS public."Invoices_id_seq";
 DROP SEQUENCE IF EXISTS public."InvoicesProduct_id_seq";
 DROP SEQUENCE IF EXISTS public."InvoicesProductVariable_id_seq";
@@ -409,6 +503,8 @@ DROP SEQUENCE IF EXISTS public."EquivalenciasInterfaces_Log_id_seq";
 DROP TABLE IF EXISTS public."EquivalenciasInterfaces_Log";
 DROP SEQUENCE IF EXISTS public."EquivalencesInterfaces_id_seq";
 DROP TABLE IF EXISTS public."EquivalencesInterfaces";
+DROP SEQUENCE IF EXISTS public."DraftWork_id_seq";
+DROP TABLE IF EXISTS public."DraftWork";
 DROP SEQUENCE IF EXISTS public."DocumentResolution_id_seq";
 DROP TABLE IF EXISTS public."DocumentResolution";
 DROP SEQUENCE IF EXISTS public."Currency_id_seq";
@@ -417,6 +513,26 @@ DROP SEQUENCE IF EXISTS public."CreditCard_id_seq";
 DROP TABLE IF EXISTS public."CreditCard";
 DROP SEQUENCE IF EXISTS public."Countries_id_seq";
 DROP TABLE IF EXISTS public."Countries";
+DROP SEQUENCE IF EXISTS public."CommissionRule_id_seq";
+DROP SEQUENCE IF EXISTS public."CommissionRuleHistory_id_seq";
+DROP TABLE IF EXISTS public."CommissionRuleHistory";
+DROP TABLE IF EXISTS public."CommissionRule";
+DROP SEQUENCE IF EXISTS public."CommissionReversal_id_seq";
+DROP TABLE IF EXISTS public."CommissionReversal";
+DROP SEQUENCE IF EXISTS public."CommissionPayment_id_seq";
+DROP TABLE IF EXISTS public."CommissionPayment";
+DROP SEQUENCE IF EXISTS public."CommissionOperation_id_seq";
+DROP TABLE IF EXISTS public."CommissionOperation";
+DROP SEQUENCE IF EXISTS public."CommissionLiquidation_id_seq";
+DROP SEQUENCE IF EXISTS public."CommissionLiquidationDetail_id_seq";
+DROP TABLE IF EXISTS public."CommissionLiquidationDetail";
+DROP SEQUENCE IF EXISTS public."CommissionLiquidationAdjustment_id_seq";
+DROP TABLE IF EXISTS public."CommissionLiquidationAdjustment";
+DROP TABLE IF EXISTS public."CommissionLiquidation";
+DROP SEQUENCE IF EXISTS public."CommissionEmailLog_id_seq";
+DROP TABLE IF EXISTS public."CommissionEmailLog";
+DROP SEQUENCE IF EXISTS public."CommissionAuditLog_id_seq";
+DROP TABLE IF EXISTS public."CommissionAuditLog";
 DROP SEQUENCE IF EXISTS public."Combo_id_seq";
 DROP SEQUENCE IF EXISTS public."ComboProduct_id_seq";
 DROP SEQUENCE IF EXISTS public."ComboProductTax_id_seq";
@@ -460,9 +576,11 @@ DROP SEQUENCE IF EXISTS public."Attachment_id_seq";
 DROP TABLE IF EXISTS public."Attachment";
 DROP SEQUENCE IF EXISTS public."Airports_id_seq";
 DROP TABLE IF EXISTS public."Airports";
+DROP FUNCTION IF EXISTS public.trg_prevent_quotation_delete();
+DROP FUNCTION IF EXISTS public.trg_prevent_commission_history_delete();
 DROP PROCEDURE IF EXISTS public.spvariableeliminar(IN p_id integer, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
-DROP PROCEDURE IF EXISTS public.spvariablecrear(IN p_code text, IN p_name text, IN p_acting_user_id integer, INOUT p_variable_id integer, INOUT p_mensaje_resultado text);
-DROP PROCEDURE IF EXISTS public.spvariableactualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
+DROP PROCEDURE IF EXISTS public.spvariablecrear(IN p_code text, IN p_name text, IN p_acting_user_id integer, INOUT p_variable_id integer, INOUT p_mensaje_resultado text, IN p_is_for_all_clients boolean);
+DROP PROCEDURE IF EXISTS public.spvariableactualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text, IN p_is_for_all_clients boolean);
 DROP PROCEDURE IF EXISTS public.spusuarioeliminar(IN p_user_id integer, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public.spusuariocrear(IN p_name text, IN p_email text, IN p_password_hash text, IN p_role_id integer, IN p_branch_id integer, IN p_implant_id integer, IN p_ticket_printer_id integer, IN p_acting_user_id integer, INOUT p_user_id integer, INOUT p_mensaje_resultado text);
 DROP FUNCTION IF EXISTS public.spusuarioconsultar(p_id integer, p_email text);
@@ -515,24 +633,33 @@ DROP PROCEDURE IF EXISTS public.spimplantactualizar(IN p_id integer, IN p_code t
 DROP PROCEDURE IF EXISTS public.spexportquotation(IN quotation_id text, IN user_id integer, INOUT mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public.spexportinvoices(IN envoices_id text, IN user_id integer, INOUT mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public.spcotizacioneliminar(IN p_quotation_id integer, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
-DROP PROCEDURE IF EXISTS public.spcotizacionduplicar(IN p_quotation_id integer, IN p_acting_user_id integer, INOUT p_new_quotation_id integer, INOUT p_mensaje_resultado text);
+DROP PROCEDURE IF EXISTS public.spcotizacionanular(IN p_quotation_id integer, IN p_motivo text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public.spcotizacionactualizarestadomanual(IN p_quotation_id integer, IN p_state text, IN p_description text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public.spcotizacionactualizarestado(IN p_response jsonb);
-DROP PROCEDURE IF EXISTS public.spcotizacionactualizar(IN p_id integer, IN p_data jsonb, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
+DROP PROCEDURE IF EXISTS public.spcomisionreversar(IN p_user_id integer, IN p_authorized_by integer, IN p_liquidation_id integer, IN p_reason text, INOUT p_reversal_id integer, INOUT p_reversal_number character varying);
+DROP PROCEDURE IF EXISTS public.spcomisionpagoregistrar(IN p_user_id integer, IN p_liquidation_id integer, IN p_payment_date timestamp without time zone, IN p_amount double precision, IN p_payment_method character varying, IN p_reference character varying, IN p_notes text, IN p_is_adjustment boolean, INOUT p_payment_id integer, INOUT p_payment_number character varying);
+DROP PROCEDURE IF EXISTS public.spcomisionliquidar(IN p_user_id integer, IN p_source_system character varying, IN p_seller_id integer, IN p_seller_code character varying, IN p_seller_name character varying, IN p_period_type character varying, IN p_period_start timestamp without time zone, IN p_period_end timestamp without time zone, IN p_period_label character varying, IN p_operation_ids_csv text, IN p_is_zero boolean, IN p_zero_reason text, IN p_observations text, IN p_parent_liquidation_id integer, INOUT p_liquidation_id integer, INOUT p_liquidation_number character varying);
+DROP PROCEDURE IF EXISTS public.spcomisionajustar(IN p_user_id integer, IN p_liquidation_detail_id integer, IN p_new_percent double precision, IN p_new_amount double precision, IN p_reason text);
 DROP PROCEDURE IF EXISTS public.spcomboeliminar(IN p_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public.spcombocrear(IN p_code text, IN p_name text, IN p_cupos integer, IN p_currency_id integer, IN p_products jsonb, IN p_acting_user_id integer, INOUT p_combo_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public.spcomboactualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_cupos integer, IN p_currency_id integer, IN p_products jsonb, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public.spclienteeliminar(IN p_id integer, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
-DROP PROCEDURE IF EXISTS public.spclientecrear(IN p_name text, IN p_document text, IN p_contact_info text, IN p_address text, IN p_mandatory_variables jsonb, IN p_acting_user_id integer, IN p_seller_id integer, IN p_is_active boolean, INOUT p_client_id integer, INOUT p_mensaje_resultado text);
-DROP PROCEDURE IF EXISTS public.spclienteactualizar(IN p_id integer, IN p_name text, IN p_document text, IN p_contact_info text, IN p_address text, IN p_mandatory_variables jsonb, IN p_acting_user_id integer, IN p_seller_id integer, IN p_is_active boolean, INOUT p_mensaje_resultado text);
+DROP PROCEDURE IF EXISTS public.spclientecrear(IN p_name text, IN p_document text, IN p_contact_info text, IN p_address text, IN p_mandatory_variables jsonb, IN p_acting_user_id integer, IN p_seller_id integer, IN p_is_active boolean, IN p_credit_days integer, INOUT p_client_id integer, INOUT p_mensaje_resultado text);
+DROP PROCEDURE IF EXISTS public.spclienteactualizar(IN p_id integer, IN p_name text, IN p_document text, IN p_contact_info text, IN p_address text, IN p_mandatory_variables jsonb, IN p_acting_user_id integer, IN p_seller_id integer, IN p_is_active boolean, IN p_credit_days integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public.spcellcustomizationupsert(IN p_code text, IN p_name text, IN p_value text, IN p_branch_id integer, IN p_implant_id integer);
 DROP PROCEDURE IF EXISTS public.spcellcustomizationdelete(IN p_code text, IN p_branch_id integer, IN p_implant_id integer);
 DROP PROCEDURE IF EXISTS public.spbrancheliminar(IN p_id integer, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public.spbranchcrear(IN p_code text, IN p_name text, IN p_logo bytea, IN p_template bytea, IN p_template_config jsonb, IN p_html_template text, IN p_resolution_id integer, IN p_invoice_template bytea, IN p_invoice_template_config jsonb, IN p_invoice_html_template text, IN p_is_active boolean, IN p_acting_user_id integer, INOUT p_branch_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public.spbranchactualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_logo bytea, IN p_template bytea, IN p_template_config jsonb, IN p_html_template text, IN p_resolution_id integer, IN p_invoice_template bytea, IN p_invoice_template_config jsonb, IN p_invoice_html_template text, IN p_is_active boolean, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
+DROP PROCEDURE IF EXISTS public.spborradorguardar(IN p_user_id integer, IN p_module text, IN p_context_key text, IN p_payload jsonb, IN p_base_updated_at timestamp without time zone, INOUT p_mensaje_resultado text);
+DROP PROCEDURE IF EXISTS public.spborradordescartar(IN p_user_id integer, IN p_module text, IN p_context_key text, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spTransactionConsecutiveEliminar"(IN p_id integer, IN p_user_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spTransactionConsecutiveCrear"(IN p_transaction_type text, IN p_description text, IN p_prefix text, IN p_initial_number integer, IN p_branch_id integer, IN p_implant_id integer, IN p_is_active boolean, IN p_user_id integer, INOUT p_consecutivo_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spTransactionConsecutiveActualizar"(IN p_id integer, IN p_transaction_type text, IN p_description text, IN p_prefix text, IN p_initial_number integer, IN p_current_number integer, IN p_branch_id integer, IN p_implant_id integer, IN p_is_active boolean, IN p_user_id integer, INOUT p_mensaje_resultado text);
+DROP PROCEDURE IF EXISTS public."spTraceabilityLog"(IN p_code text, IN p_user_id integer, IN p_origin text, IN p_module text, IN p_screen text, IN p_action text, IN p_process text, IN p_event_type text, IN p_step_name text, IN p_sp_name text, IN p_endpoint text, IN p_duration_ms double precision, IN p_status text, IN p_input_data jsonb, IN p_output_data jsonb, IN p_tech_message text, IN p_functional_message text, IN p_stack_trace text, IN p_affected_id text, INOUT p_mensaje_resultado text);
+DROP FUNCTION IF EXISTS public."spTraceabilityList"(p_code text, p_user_id integer, p_module text, p_status text, p_start_date timestamp without time zone, p_end_date timestamp without time zone);
+DROP FUNCTION IF EXISTS public."spTraceabilityGetDetails"(p_code text);
+DROP PROCEDURE IF EXISTS public."spTraceabilityClean"(IN p_days integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spTicketTypeEliminar"(IN p_id integer, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spTicketTypeCrear"(IN p_code text, IN p_name text, IN p_description text, IN p_isactive boolean, IN p_acting_user_id integer, INOUT p_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spTicketTypeActualizar"(IN p_id integer, IN p_code text, IN p_name text, IN p_description text, IN p_isactive boolean, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
@@ -540,7 +667,8 @@ DROP PROCEDURE IF EXISTS public."spSiteModuleMasterToggle"(IN p_type text, IN p_
 DROP PROCEDURE IF EXISTS public."spRoleGuardarYPermisos"(IN p_id integer, IN p_name character varying, IN p_description text, IN p_permissions jsonb, OUT p_res_id integer, OUT p_message text);
 DROP PROCEDURE IF EXISTS public."spQuotationStateEliminar"(IN p_id integer, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spQuotationStateCrear"(IN p_code text, IN p_name text, IN p_color text, IN p_acting_user_id integer, INOUT p_id integer, INOUT p_mensaje_resultado text);
-DROP PROCEDURE IF EXISTS public."spQuotationStateActualizar"(IN p_id integer, IN p_code text, IN p_name text, IN p_color text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
+DROP PROCEDURE IF EXISTS public."spQuotationStateActualizar"(IN p_id integer, IN p_code text, IN p_name text, IN p_color text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text, IN p_is_active boolean);
+DROP PROCEDURE IF EXISTS public."spPreCotizacionEliminar"(IN p_id integer, OUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spPreCotizacionCrear"(IN p_data jsonb, IN p_acting_user_id integer, OUT p_pre_quotation_id integer, OUT p_consecutivo integer, OUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spPreCotizacionConvertir"(IN p_pre_quotation_id integer, IN p_quotation_id integer, IN p_acting_user_id integer, IN p_notice_response text, OUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spPaymentEliminar"(IN p_id integer, IN p_user_id integer, INOUT p_mensaje_resultado text);
@@ -568,10 +696,18 @@ DROP PROCEDURE IF EXISTS public."spCountryActualizar"(IN p_id integer, IN p_code
 DROP PROCEDURE IF EXISTS public."spCountriesEliminar"(IN p_id integer, IN p_user_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spCountriesCrear"(IN p_code text, IN p_name text, IN p_dane text, IN p_region text, IN p_prefix text, IN p_curencyid integer, IN p_user_id integer, INOUT p_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spCountriesActualizar"(IN p_id integer, IN p_code text, IN p_name text, IN p_dane text, IN p_region text, IN p_prefix text, IN p_curencyid integer, IN p_user_id integer, INOUT p_mensaje_resultado text);
+DROP PROCEDURE IF EXISTS public."spCotizacionEliminar"(IN p_quotation_id integer, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
+DROP PROCEDURE IF EXISTS public."spCotizacionDuplicar"(IN p_quotation_id integer, IN p_acting_user_id integer, INOUT p_new_quotation_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spCotizacionCrear"(IN p_data jsonb, IN p_acting_user_id integer, INOUT p_quotation_id integer, INOUT p_mensaje_resultado text);
+DROP PROCEDURE IF EXISTS public."spCotizacionAnular"(IN p_quotation_id integer, IN p_motivo text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
+DROP PROCEDURE IF EXISTS public."spCotizacionActualizarEstadoManual"(IN p_quotation_id integer, IN p_state text, IN p_description text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
+DROP PROCEDURE IF EXISTS public."spCotizacionActualizarEstado"(IN p_response jsonb);
+DROP PROCEDURE IF EXISTS public."spCotizacionActualizar"(IN p_id integer, IN p_data jsonb, IN p_acting_user_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spCityEliminar"(IN p_id integer, IN p_user_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spCityCrear"(IN p_code text, IN p_name text, IN p_countriesid integer, IN p_statecode text, IN p_iata text, IN p_user_id integer, INOUT p_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spCityActualizar"(IN p_id integer, IN p_code text, IN p_name text, IN p_countriesid integer, IN p_statecode text, IN p_iata text, IN p_user_id integer, INOUT p_mensaje_resultado text);
+DROP PROCEDURE IF EXISTS public."spBorradorGuardar"(IN p_user_id integer, IN p_module text, IN p_context_key text, IN p_payload jsonb, IN p_base_updated_at timestamp without time zone, INOUT p_mensaje_resultado text);
+DROP PROCEDURE IF EXISTS public."spBorradorDescartar"(IN p_user_id integer, IN p_module text, IN p_context_key text, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spAirportEliminar"(IN p_id integer, IN p_user_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spAirportCrear"(IN p_code text, IN p_name text, IN p_citiesid integer, IN p_user_id integer, INOUT p_id integer, INOUT p_mensaje_resultado text);
 DROP PROCEDURE IF EXISTS public."spAirportActualizar"(IN p_id integer, IN p_code text, IN p_name text, IN p_citiesid integer, IN p_user_id integer, INOUT p_mensaje_resultado text);
@@ -604,11 +740,13 @@ DROP TABLE IF EXISTS public."Implant";
 DROP FUNCTION IF EXISTS public.fncotizacionlistar(p_referencia character varying, p_fecha_desde date, p_fecha_hasta date, p_cliente character varying, p_elaborado_por character varying, p_monto_total numeric, p_estado character varying);
 DROP FUNCTION IF EXISTS public.fncotizacionhistorial(p_referencia character varying, p_fecha_desde date, p_fecha_hasta date, p_cliente character varying, p_elaborado_por character varying, p_monto_total numeric, p_estado character varying, p_reserva character varying, p_pasajero character varying);
 DROP FUNCTION IF EXISTS public.fncotizacion(p_quotation_id integer);
+DROP FUNCTION IF EXISTS public.fncomisionresolverregla(p_sale_date timestamp without time zone, p_seller_id integer, p_classification_id integer, p_airline_code character varying, p_airline_nationality character varying, p_zeus_concept_code character varying, p_korex_product_id integer, p_service_category character varying, p_origin_country character varying, p_origin_city character varying, p_destination_city character varying, p_route_pattern character varying, p_fare_class character varying);
 DROP FUNCTION IF EXISTS public.fncombolistar();
 DROP FUNCTION IF EXISTS public.fnclientelistar();
 DROP FUNCTION IF EXISTS public.fncellcustomizationlistar(p_branch_id integer, p_implant_id integer);
 DROP FUNCTION IF EXISTS public.fnbranchlistar();
 DROP TABLE IF EXISTS public."Branch";
+DROP FUNCTION IF EXISTS public.fnborradorobtener(p_user_id integer, p_module text, p_context_key text);
 DROP FUNCTION IF EXISTS public.fn_obtener_historial_estados(p_quotation_id integer);
 DROP FUNCTION IF EXISTS public.fn_obtener_decimales_moneda(p_currency_code text);
 DROP FUNCTION IF EXISTS public."fnUserPermissions"(p_user_id integer);
@@ -623,6 +761,7 @@ DROP FUNCTION IF EXISTS public."fnPreCotizacionListar"(p_search text, p_state te
 DROP FUNCTION IF EXISTS public."fnPaymentListar"();
 DROP FUNCTION IF EXISTS public."fnObtenerSiguienteConsecutivo"(p_transaction_type text, p_branch_id integer, p_implant_id integer);
 DROP FUNCTION IF EXISTS public."fnMasterList"();
+DROP FUNCTION IF EXISTS public."fnInvoicesListar"();
 DROP FUNCTION IF EXISTS public."fnInterfacesList"();
 DROP FUNCTION IF EXISTS public."fnInterfaceExtractParamValue"(p_interface_id integer, p_field_code text, p_booking_file text);
 DROP FUNCTION IF EXISTS public."fnGetSQLServerConfig"();
@@ -979,6 +1118,19 @@ $$;
 
 
 --
+-- Name: fnInvoicesListar(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public."fnInvoicesListar"() RETURNS SETOF jsonb
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RETURN QUERY SELECT * FROM public.fnInvoicesListar();
+END;
+$$;
+
+
+--
 -- Name: fnMasterList(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1004,65 +1156,96 @@ $$;
 
 CREATE FUNCTION public."fnObtenerSiguienteConsecutivo"(p_transaction_type text, p_branch_id integer DEFAULT NULL::integer, p_implant_id integer DEFAULT NULL::integer) RETURNS jsonb
     LANGUAGE plpgsql
-    AS $$
-DECLARE
-    v_rec RECORD;
-    v_next_val integer;
-    v_prefix text := '';
-    v_res_json jsonb;
-BEGIN
-    p_transaction_type := UPPER(TRIM(COALESCE(p_transaction_type, 'INVOICE')));
-
-    -- 1. Intentar buscar un consecutivo específico para la combinación sucursal e implante
-    SELECT * INTO v_rec
-    FROM public."TransactionConsecutive"
-    WHERE UPPER("transactionType") = p_transaction_type
-      AND "isActive" = true
-      AND (
-          (p_branch_id IS NOT NULL AND "branchId" = p_branch_id)
-          OR ("branchId" IS NULL)
-      )
-      AND (
-          (p_implant_id IS NOT NULL AND "implantId" = p_implant_id)
-          OR ("implantId" IS NULL)
-      )
-    ORDER BY 
-        CASE WHEN "branchId" = p_branch_id THEN 1 ELSE 2 END,
-        CASE WHEN "implantId" = p_implant_id THEN 1 ELSE 2 END,
-        id ASC
-    LIMIT 1
-    FOR UPDATE;
-
-    -- Si existe un registro configurado
-    IF v_rec.id IS NOT NULL THEN
-        v_next_val := v_rec."currentNumber";
-        v_prefix := COALESCE(v_rec.prefix, '');
-
-        -- Incrementar atómicamente para la siguiente transacción
-        UPDATE public."TransactionConsecutive"
-        SET "currentNumber" = "currentNumber" + 1
-        WHERE id = v_rec.id;
-    ELSE
-        -- Fallback si no existe parámetro de consecutivo configurado todavía
-        v_prefix := CASE 
-            WHEN p_transaction_type = 'INVOICE' THEN 'INV'
-            WHEN p_transaction_type = 'CREDIT_NOTE' THEN 'NC'
-            WHEN p_transaction_type = 'QUOTATION' THEN 'COT'
-            ELSE 'DOC'
-        END;
-
-        -- Usar la secuencia PostgreSQL si no hay registro manual
-        v_next_val := nextval('public."Invoices_id_seq"');
-    END IF;
-
-    v_res_json := jsonb_build_object(
-        'consecutivoNumber', v_next_val,
-        'prefix', v_prefix,
-        'formattedConsecutive', CASE WHEN v_prefix <> '' THEN v_prefix || '-' || v_next_val::text ELSE v_next_val::text END
-    );
-
-    RETURN v_res_json;
-END;
+    AS $$
+DECLARE
+    v_rec RECORD;
+    v_next_val integer;
+    v_prefix text := '';
+    v_padding integer := 0;
+    v_num_str text;
+    v_formatted text;
+    v_res_json jsonb;
+    v_norm_type text;
+BEGIN
+    v_norm_type := UPPER(TRIM(COALESCE(p_transaction_type, 'INVOICE')));
+
+    -- 1. Intentar buscar un consecutivo específico para la combinación sucursal e implante
+    SELECT * INTO v_rec
+    FROM public."TransactionConsecutive"
+    WHERE "isActive" = true
+      AND (
+          UPPER("transactionType") = v_norm_type
+          OR (v_norm_type IN ('INVOICE', 'FACTURA', 'FACTURACION', 'FACTURACION ELECTRONICA') AND UPPER("transactionType") IN ('INVOICE', 'FACTURA', 'FACTURACION', 'FACTURACION ELECTRONICA'))
+          OR (v_norm_type IN ('QUOTATION', 'COTIZACION') AND UPPER("transactionType") IN ('QUOTATION', 'COTIZACION'))
+          OR (v_norm_type IN ('PREQUOTATION', 'PRECOTIZACION') AND UPPER("transactionType") IN ('PREQUOTATION', 'PRECOTIZACION'))
+          OR (v_norm_type IN ('CREDIT_NOTE', 'NOTA_CREDITO') AND UPPER("transactionType") IN ('CREDIT_NOTE', 'NOTA_CREDITO'))
+      )
+      AND (
+          (p_branch_id IS NOT NULL AND "branchId" = p_branch_id)
+          OR ("branchId" IS NULL)
+      )
+      AND (
+          (p_implant_id IS NOT NULL AND "implantId" = p_implant_id)
+          OR ("implantId" IS NULL)
+      )
+    ORDER BY 
+        CASE WHEN p_implant_id IS NOT NULL AND "implantId" = p_implant_id THEN 1 WHEN "implantId" IS NOT NULL THEN 3 ELSE 2 END,
+        CASE WHEN p_branch_id IS NOT NULL AND "branchId" = p_branch_id THEN 1 WHEN "branchId" IS NOT NULL THEN 3 ELSE 2 END,
+        id ASC
+    LIMIT 1
+    FOR UPDATE;
+
+    -- Si existe un registro configurado
+    IF v_rec.id IS NOT NULL THEN
+        v_next_val := COALESCE(v_rec."currentNumber", v_rec."initialNumber", 1);
+        v_prefix := COALESCE(TRIM(v_rec.prefix), '');
+        v_padding := COALESCE(v_rec.padding, 0);
+
+        -- Incrementar atómicamente para la siguiente transacción
+        UPDATE public."TransactionConsecutive"
+        SET "currentNumber" = "currentNumber" + 1,
+            "updatedAt" = CURRENT_TIMESTAMP
+        WHERE id = v_rec.id;
+    ELSE
+        -- Fallback si no existe parámetro de consecutivo configurado todavía
+        v_prefix := CASE 
+            WHEN v_norm_type IN ('QUOTATION', 'COTIZACION') THEN 'COT'
+            WHEN v_norm_type IN ('INVOICE', 'FACTURA', 'FACTURACION') THEN 'FAC'
+            WHEN v_norm_type IN ('CREDIT_NOTE', 'NOTA_CREDITO') THEN 'NC'
+            ELSE 'DOC'
+        END;
+
+        IF v_norm_type IN ('QUOTATION', 'COTIZACION') THEN
+            SELECT COALESCE(MAX(id), 0) + 1 INTO v_next_val FROM public."Quotation";
+        ELSE
+            SELECT COALESCE(MAX(id), 0) + 1 INTO v_next_val FROM public."Invoices";
+        END IF;
+    END IF;
+
+    v_num_str := v_next_val::text;
+    IF v_padding > 0 AND length(v_num_str) < v_padding THEN
+        v_num_str := lpad(v_num_str, v_padding, '0');
+    END IF;
+
+    IF v_prefix <> '' THEN
+        IF v_prefix LIKE '%-' OR v_prefix LIKE '%/' THEN
+            v_formatted := v_prefix || v_num_str;
+        ELSE
+            v_formatted := v_prefix || '-' || v_num_str;
+        END IF;
+    ELSE
+        v_formatted := v_num_str;
+    END IF;
+
+    v_res_json := jsonb_build_object(
+        'consecutivoNumber', v_next_val,
+        'prefix', v_prefix,
+        'formattedConsecutive', v_formatted,
+        'consecutivoId', v_rec.id
+    );
+
+    RETURN v_res_json;
+END;
 $$;
 
 
@@ -1352,7 +1535,7 @@ $$;
 -- Name: fnRptCotizacion(integer, integer); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public."fnRptCotizacion"(p_id_ini integer, p_id_fin integer) RETURNS TABLE("idCotizacion" integer, "internalNumber" text, asesor text, fecha timestamp without time zone, currency text, "tCambio" double precision, state text, "descripcionPlan" text, observaciones text, "baseCommissionable" double precision, "commissionPercentage" double precision, "totalAmount" double precision, "costoTotal" double precision, "valorBase" double precision, utilidad double precision, "comisionFreelanceValue" double precision, "comisionPropiaValue" double precision, "comisionTotalPercentage" double precision, "comisionFreelancePercentage" double precision, "comisionPropiaPercentage" double precision, "comisionUtilidadPercentage" double precision, "clienteNombre" text, "clienteIdentificacion" text, "clienteDireccion" text, "clienteTelefono" text, pasajeros text, "totalAdultos" integer, "totalNinos" integer, "baseComisionable" double precision, "comisionAsesor" double precision, "fechasViaje" text, "hotelesServicios" text, vendedor text, logo bytea, "destinoCabecera" text, "fechaInicioCabecera" timestamp without time zone, "fechaFinCabecera" timestamp without time zone, "pasajeroCabecera" text, "paxAdultosCabecera" integer, "paxNinosCabecera" integer, "reservacionCabecera" text, "descripcionManualCabecera" text, "idProducto" integer, "productDescripcion" text, "productTipo" text, "productCodigo" text, "productConcepto" text, "productItinerario" text, "productClase" text, "productVuelo" text, precio double precision, cantidad integer, costo double precision, "checkIn" text, "checkOut" text, noches integer, "paxAdultos" integer, "paxNinos" integer, destino text, "codigoReserva" text, "tipoServicio" text, servicio text, descripcion text, "proveedorNombre" text, "proveedorNIT" text, "proveedorContacto" text, "prestadoraNombre" text, "prestadoraCategoria" text, "prestadoraUbicacion" text, "tarifaNeta" double precision, impuestos double precision, "adicionalesServ" double precision, comision double precision, descuento double precision, sobrecomision double precision, fee double precision, total double precision)
+CREATE FUNCTION public."fnRptCotizacion"(p_id_ini integer, p_id_fin integer) RETURNS TABLE("idCotizacion" integer, "internalNumber" text, asesor text, fecha timestamp without time zone, currency text, "tCambio" double precision, state text, "descripcionPlan" text, observaciones text, "baseCommissionable" double precision, "commissionPercentage" double precision, "totalAmount" double precision, "costoTotal" double precision, "valorBase" double precision, utilidad double precision, "comisionFreelanceValue" double precision, "comisionPropiaValue" double precision, "comisionTotalPercentage" double precision, "comisionFreelancePercentage" double precision, "comisionPropiaPercentage" double precision, "comisionUtilidadPercentage" double precision, "clienteNombre" text, "clienteIdentificacion" text, "clienteDireccion" text, "clienteTelefono" text, pasajeros text, "pasajerosNombres" text, "pasajerosApellidos" text, "totalAdultos" integer, "totalNinos" integer, "baseComisionable" double precision, "comisionAsesor" double precision, "fechasViaje" text, "hotelesServicios" text, vendedor text, logo bytea, "destinoCabecera" text, "fechaInicioCabecera" timestamp without time zone, "fechaFinCabecera" timestamp without time zone, "pasajeroCabecera" text, "pasajeroCabeceraNombres" text, "pasajeroCabeceraApellidos" text, "paxAdultosCabecera" integer, "paxNinosCabecera" integer, "reservacionCabecera" text, "descripcionManualCabecera" text, "idProducto" integer, "productDescripcion" text, "productTipo" text, "productCodigo" text, "productConcepto" text, "productItinerario" text, "productClase" text, "productVuelo" text, precio double precision, cantidad integer, costo double precision, "checkIn" text, "checkOut" text, noches integer, "paxAdultos" integer, "paxNinos" integer, destino text, "codigoReserva" text, "tipoServicio" text, servicio text, descripcion text, "proveedorNombre" text, "proveedorNIT" text, "proveedorContacto" text, "prestadoraNombre" text, "prestadoraCategoria" text, "prestadoraUbicacion" text, "tarifaNeta" double precision, impuestos double precision, "adicionalesServ" double precision, comision double precision, descuento double precision, sobrecomision double precision, fee double precision, total double precision)
     LANGUAGE plpgsql
     AS $$
 BEGIN
@@ -1426,7 +1609,17 @@ BEGIN
             SELECT string_agg(p.name, ', ')
             FROM "QuotationProductPassenger" p
             WHERE p."quotationProductId" = qp.id
-        )::text AS "pasajeros",
+        )::text AS "pasajeros",
+        (
+            SELECT string_agg(COALESCE(NULLIF(TRIM(p."firstName"), ''), p.name), ', ')
+            FROM "QuotationProductPassenger" p
+            WHERE p."quotationProductId" = qp.id
+        )::text AS "pasajerosNombres",
+        (
+            SELECT string_agg(COALESCE(NULLIF(TRIM(p."lastName"), ''), ''), ', ')
+            FROM "QuotationProductPassenger" p
+            WHERE p."quotationProductId" = qp.id
+        )::text AS "pasajerosApellidos",
         COALESCE(qp."paxAdults", 0)::integer AS "totalAdultos",
         COALESCE(qp."paxChildren", 0)::integer AS "totalNinos",
         COALESCE(q."baseCommissionable", 0)::double precision AS "baseComisionable",
@@ -1438,7 +1631,9 @@ BEGIN
         COALESCE(q.destination, '')::text AS "destinoCabecera",
         q."startDate" AS "fechaInicioCabecera",
         q."endDate" AS "fechaFinCabecera",
-        COALESCE(q.passenger, '')::text AS "pasajeroCabecera",
+        COALESCE(q.passenger, '')::text AS "pasajeroCabecera",
+        COALESCE(q."passengerFirstName", '')::text AS "pasajeroCabeceraNombres",
+        COALESCE(q."passengerLastName", '')::text AS "pasajeroCabeceraApellidos",
         COALESCE(q."paxAdults", 0)::integer AS "paxAdultosCabecera",
         COALESCE(q."paxChildren", 0)::integer AS "paxNinosCabecera",
         COALESCE(q."reservationCode", '')::text AS "reservacionCabecera",
@@ -1636,23 +1831,75 @@ $$;
 -- Name: fn_obtener_historial_estados(integer); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.fn_obtener_historial_estados(p_quotation_id integer) RETURNS TABLE(id integer, state character varying, description text, "createdAt" timestamp without time zone, "userId" integer, "userName" text)
+CREATE FUNCTION public.fn_obtener_historial_estados(p_quotation_id integer) RETURNS TABLE(id integer, state character varying, "previousState" character varying, reason text, description text, "createdAt" timestamp without time zone, "userId" integer, "userName" text, metadata jsonb)
     LANGUAGE plpgsql
-    AS $$
-BEGIN
-    RETURN QUERY
-    SELECT 
-        qsh.id,
-        qsh.state,
-        qsh.description,
-        qsh."createdAt",
-        qsh."userId",
-        COALESCE(u.name, 'Sistema'::TEXT) AS "userName"
-    FROM public."QuotationStateHistory" qsh
-    LEFT JOIN public."User" u ON qsh."userId" = u.id
-    WHERE qsh."quotationId" = p_quotation_id
-    ORDER BY qsh."createdAt" DESC;
-END;
+    AS $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM public."QuotationStateHistory" WHERE "quotationId" = p_quotation_id) THEN
+        RETURN QUERY
+        SELECT 
+            qsh.id,
+            qsh.state,
+            COALESCE(qsh."previousState", 'Nuevo')::VARCHAR(25) AS "previousState",
+            qsh.reason,
+            qsh.description,
+            qsh."createdAt",
+            qsh."userId",
+            COALESCE(u.name, 'Sistema'::TEXT) AS "userName",
+            qsh.metadata
+        FROM public."QuotationStateHistory" qsh
+        LEFT JOIN public."User" u ON qsh."userId" = u.id
+        WHERE qsh."quotationId" = p_quotation_id
+        ORDER BY qsh."createdAt" DESC, qsh.id DESC;
+    ELSE
+        RETURN QUERY
+        SELECT 
+            COALESCE(q.id, 1) AS id,
+            COALESCE(q.state, 'NUEVO')::VARCHAR(25) AS state,
+            'Nuevo'::VARCHAR(25) AS "previousState",
+            q."stateDescription" AS reason,
+            COALESCE(q."stateDescription", 'Creación de cotización')::TEXT AS description,
+            COALESCE(q."stateUpdatedAt", q.date, NOW())::TIMESTAMP AS "createdAt",
+            q."userId",
+            COALESCE(u.name, 'Sistema'::TEXT) AS "userName",
+            jsonb_build_object(
+                'initialState', COALESCE(q.state, 'NUEVO'),
+                'totalAmount', q."totalAmount",
+                'destination', q.destination,
+                'passenger', q.passenger
+            ) AS metadata
+        FROM public."Quotation" q
+        LEFT JOIN public."User" u ON q."userId" = u.id
+        WHERE q.id = p_quotation_id;
+    END IF;
+END;
+$$;
+
+
+--
+-- Name: fnborradorobtener(integer, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.fnborradorobtener(p_user_id integer, p_module text, p_context_key text) RETURNS TABLE(id integer, "userId" integer, module character varying, "contextKey" character varying, payload jsonb, version integer, "baseUpdatedAt" timestamp without time zone, "createdAt" timestamp without time zone, "updatedAt" timestamp without time zone)
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RETURN QUERY
+    SELECT 
+        d.id,
+        d."userId",
+        d.module,
+        d."contextKey",
+        d.payload,
+        d.version,
+        d."baseUpdatedAt",
+        d."createdAt",
+        d."updatedAt"
+    FROM public."DraftWork" d
+    WHERE d."userId" = p_user_id
+      AND d.module = LOWER(TRIM(COALESCE(p_module, '')))
+      AND d."contextKey" = TRIM(COALESCE(p_context_key, 'new'));
+END;
 $$;
 
 
@@ -1723,7 +1970,7 @@ $$;
 -- Name: fnclientelistar(); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.fnclientelistar() RETURNS TABLE(id integer, name text, document text, "contactInfo" text, address text, "mandatoryVariables" jsonb, "sellerId" integer, "sellerCode" text, "sellerName" text, "isActive" boolean)
+CREATE FUNCTION public.fnclientelistar() RETURNS TABLE(id integer, name text, document text, "contactInfo" text, address text, "mandatoryVariables" jsonb, "sellerId" integer, "sellerCode" text, "sellerName" text, "isActive" boolean, "creditDays" integer)
     LANGUAGE plpgsql
     AS $$
 BEGIN
@@ -1738,7 +1985,8 @@ BEGIN
         c."sellerId",
         s.code::text AS "sellerCode",
         s.name::text AS "sellerName",
-        COALESCE(c."isActive", true) AS "isActive"
+        COALESCE(c."isActive", true) AS "isActive",
+        COALESCE(c."creditDays", 0)::integer AS "creditDays"
     FROM public."Client" c
     LEFT JOIN public."Seller" s ON s.id = c."sellerId"
     ORDER BY c.id DESC;
@@ -1810,127 +2058,311 @@ $$;
 
 
 --
+-- Name: fncomisionresolverregla(timestamp without time zone, integer, integer, character varying, character varying, character varying, integer, character varying, character varying, character varying, character varying, character varying, character varying); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.fncomisionresolverregla(p_sale_date timestamp without time zone, p_seller_id integer DEFAULT NULL::integer, p_classification_id integer DEFAULT NULL::integer, p_airline_code character varying DEFAULT NULL::character varying, p_airline_nationality character varying DEFAULT NULL::character varying, p_zeus_concept_code character varying DEFAULT NULL::character varying, p_korex_product_id integer DEFAULT NULL::integer, p_service_category character varying DEFAULT NULL::character varying, p_origin_country character varying DEFAULT NULL::character varying, p_origin_city character varying DEFAULT NULL::character varying, p_destination_city character varying DEFAULT NULL::character varying, p_route_pattern character varying DEFAULT NULL::character varying, p_fare_class character varying DEFAULT NULL::character varying) RETURNS TABLE(rule_id integer, rule_name character varying, priority_level integer, commission_percent double precision, liquidation_policy character varying)
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    v_rule RECORD;
+BEGIN
+    SELECT
+        cr."id",
+        cr."name",
+        cr."priorityLevel",
+        cr."commissionPercent",
+        cr."liquidationPolicy"
+    INTO v_rule
+    FROM public."CommissionRule" cr
+    WHERE cr."isActive" = true
+      AND cr."validFrom" <= p_sale_date
+      AND (cr."validTo" IS NULL OR cr."validTo" >= p_sale_date)
+      AND (
+          (cr."priorityLevel" = 1 AND cr."sellerId" = p_seller_id)
+          OR (cr."priorityLevel" = 2 AND cr."sellerId" = p_seller_id)
+          OR (cr."priorityLevel" = 3 AND cr."classificationId" = p_classification_id)
+          OR (cr."priorityLevel" = 4 AND cr."classificationId" = p_classification_id)
+          OR (cr."priorityLevel" = 5 AND cr."sellerId" IS NULL AND cr."classificationId" IS NULL)
+      )
+      AND (
+          cr."airlineCode" IS NULL OR TRIM(cr."airlineCode") = ''
+          OR (
+              UPPER(TRIM(cr."airlineCode")) = 'TODAS'
+              AND (
+                  (p_airline_code IS NOT NULL AND TRIM(p_airline_code) <> '')
+                  OR UPPER(TRIM(COALESCE(p_service_category, ''))) = 'TIQUETE'
+              )
+          )
+          OR UPPER(TRIM(COALESCE(p_airline_code, ''))) = ANY(string_to_array(UPPER(REPLACE(cr."airlineCode", ' ', '')), ','))
+      )
+      AND (cr."airlineNationality" IS NULL OR TRIM(cr."airlineNationality") = '' OR UPPER(TRIM(cr."airlineNationality")) = 'TODAS' OR UPPER(TRIM(cr."airlineNationality")) = UPPER(TRIM(COALESCE(p_airline_nationality, ''))))
+      AND (
+          cr."zeusConceptCode" IS NULL OR TRIM(cr."zeusConceptCode") = ''
+          OR UPPER(TRIM(COALESCE(p_zeus_concept_code, ''))) = ANY(string_to_array(UPPER(REPLACE(cr."zeusConceptCode", ' ', '')), ','))
+          OR (
+              UPPER(TRIM(COALESCE(p_zeus_concept_code, ''))) = 'TAO'
+              AND (
+                  'TAD' = ANY(string_to_array(UPPER(REPLACE(cr."zeusConceptCode", ' ', '')), ','))
+                  OR (UPPER(TRIM(COALESCE(p_airline_nationality, ''))) = 'NACIONAL' AND 'CAN' = ANY(string_to_array(UPPER(REPLACE(cr."zeusConceptCode", ' ', '')), ',')))
+                  OR (UPPER(TRIM(COALESCE(p_airline_nationality, ''))) = 'INTERNACIONAL' AND 'CAI' = ANY(string_to_array(UPPER(REPLACE(cr."zeusConceptCode", ' ', '')), ',')))
+              )
+          )
+      )
+      AND (cr."korexProductId" IS NULL OR cr."korexProductId" = p_korex_product_id)
+      AND (cr."serviceCategory" IS NULL OR TRIM(cr."serviceCategory") = '' OR UPPER(TRIM(cr."serviceCategory")) = 'TODAS' OR UPPER(TRIM(cr."serviceCategory")) = UPPER(TRIM(COALESCE(p_service_category, ''))))
+      AND (cr."originCountry" IS NULL OR TRIM(cr."originCountry") = '' OR UPPER(TRIM(cr."originCountry")) = UPPER(TRIM(COALESCE(p_origin_country, ''))))
+      AND (cr."originCity" IS NULL OR TRIM(cr."originCity") = '' OR UPPER(TRIM(cr."originCity")) = UPPER(TRIM(COALESCE(p_origin_city, ''))))
+      AND (cr."destinationCity" IS NULL OR TRIM(cr."destinationCity") = '' OR UPPER(TRIM(cr."destinationCity")) = UPPER(TRIM(COALESCE(p_destination_city, ''))))
+      AND (cr."routePattern" IS NULL OR TRIM(cr."routePattern") = '' OR UPPER(TRIM(cr."routePattern")) = UPPER(TRIM(COALESCE(p_route_pattern, ''))))
+      AND (cr."fareClass" IS NULL OR TRIM(cr."fareClass") = '' OR UPPER(TRIM(cr."fareClass")) = 'TODAS' OR UPPER(TRIM(cr."fareClass")) = UPPER(TRIM(COALESCE(p_fare_class, ''))))
+    ORDER BY
+        cr."priorityLevel" ASC,
+        -- Desempate por mayor especificidad dentro del mismo nivel
+        (
+            (CASE WHEN cr."airlineCode" IS NOT NULL AND TRIM(cr."airlineCode") <> '' THEN (CASE WHEN UPPER(TRIM(cr."airlineCode")) = 'TODAS' THEN 1 ELSE 2 END) ELSE 0 END) +
+            (CASE WHEN cr."routePattern" IS NOT NULL AND TRIM(cr."routePattern") <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr."originCity" IS NOT NULL AND TRIM(cr."originCity") <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr."destinationCity" IS NOT NULL AND TRIM(cr."destinationCity") <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr."fareClass" IS NOT NULL AND TRIM(cr."fareClass") <> '' AND UPPER(TRIM(cr."fareClass")) <> 'TODAS' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr."zeusConceptCode" IS NOT NULL AND TRIM(cr."zeusConceptCode") <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr."korexProductId" IS NOT NULL THEN 1 ELSE 0 END) +
+            (CASE WHEN cr."serviceCategory" IS NOT NULL AND TRIM(cr."serviceCategory") <> '' AND UPPER(TRIM(cr."serviceCategory")) <> 'TODAS' THEN 1 ELSE 0 END)
+        ) DESC,
+        cr."id" DESC
+    LIMIT 1;
+
+    IF FOUND THEN
+        -- Regla general de origen (Sección 4.2): si es regla general nivel 5 sin excepción explícita de origen y el origen no es Colombia -> 0%
+        IF v_rule."priorityLevel" = 5 AND p_origin_country IS NOT NULL AND TRIM(p_origin_country) <> '' AND UPPER(TRIM(p_origin_country)) <> 'COLOMBIA' THEN
+            RETURN QUERY SELECT v_rule."id", v_rule."name"::VARCHAR, v_rule."priorityLevel", 0::DOUBLE PRECISION, v_rule."liquidationPolicy"::VARCHAR;
+            RETURN;
+        END IF;
+
+        RETURN QUERY SELECT v_rule."id", v_rule."name"::VARCHAR, v_rule."priorityLevel", v_rule."commissionPercent"::DOUBLE PRECISION, v_rule."liquidationPolicy"::VARCHAR;
+        RETURN;
+    END IF;
+
+    -- Sin regla válida para la fecha de venta -> comisión 0
+    RETURN QUERY SELECT NULL::INTEGER, NULL::VARCHAR, NULL::INTEGER, 0::DOUBLE PRECISION, 'ONLY_PAID'::VARCHAR;
+END;
+$$;
+
+
+--
 -- Name: fncotizacion(integer); Type: FUNCTION; Schema: public; Owner: -
 --
 
 CREATE FUNCTION public.fncotizacion(p_quotation_id integer) RETURNS jsonb
     LANGUAGE plpgsql
-    AS $$
-DECLARE
-    v_result JSONB;
-BEGIN
-    SELECT 
-        jsonb_build_object(
-            'id', q.id,
-            'internalNumber', q."internalNumber",
-            'date', q.date,
-            'clientId', q."clientId",
-            'currency', q.currency,
-            'exchangeRate', q."exchangeRate",
-            'branchId', q."branchId",
-            'implantId', q."implantId",
-            'sellerId', q."sellerId",
-            'ticketPrinterId', q."ticketPrinterId",
-            'commissionPercentage', q."commissionPercentage",
-            'chargesAndTaxes', q."chargesAndTaxes",
-            'totalAmount', q."totalAmount",
-            'state', q.state,
-            'stateDescription', q."stateDescription",
-            'stateUpdatedAt', q."stateUpdatedAt",
-            'client', CASE WHEN c.id IS NOT NULL THEN jsonb_build_object(
-                'id', c.id,
-                'name', c.name,
-                'document', c.document
-            ) ELSE jsonb_build_object('id', null, 'name', 'Cliente desconocido', 'document', '') END,
-            'combos', COALESCE((
-                SELECT jsonb_agg(jsonb_build_object('id', qc."comboId", 'comboId', qc."comboId", 'name', cb.name))
-                FROM public."QuotationCombo" qc
-                JOIN public."Combo" cb ON qc."comboId" = cb.id
-                WHERE qc."quotationId" = q.id
-            ), '[]'::jsonb),
-            'products', COALESCE(
-                (
-                    SELECT jsonb_agg(
-                        jsonb_build_object(
-                            'id', qp.id,
-                            'productId', qp."productId",
-                            'product', jsonb_build_object(
-                                'id', p.id,
-                                'description', p.description,
-                                'code', p.code
-                            ),
-                            'provider', CASE WHEN prov.id IS NOT NULL THEN jsonb_build_object('id', prov.id, 'name', prov.name) ELSE NULL END,
-                            'prestadora', CASE WHEN h.id IS NOT NULL THEN jsonb_build_object('id', h.id, 'name', h.name) ELSE NULL END,
-                            'providerId', qp."providerId",
-                            'prestadoraId', qp."prestadoraId",
-                            'quantity', qp.quantity,
-                            'price', qp.price,
-                            'cost', qp.cost,
-                            'checkInDate', qp."checkInDate",
-                            'checkOutDate', qp."checkOutDate",
-                            'nights', qp.nights,
-                            'paxAdults', qp."paxAdults",
-                            'paxChildren', qp."paxChildren",
-                            'serviceType', qp."serviceType",
-                            'destination', qp.destination,
-                            'reservationCode', qp."reservationCode",
-                            'sellerCommission', qp."sellerCommission",
-                            'ticketPrinterCommission', qp."ticketPrinterCommission",
-                            'comboId', qp."comboId",
-                            'mainTaxId', qp."mainTaxId",
-                            'inNationality', COALESCE(qp."inNationality", 1),
-                            'service', COALESCE(qp.service, qp.servicios),
-                            'servicios', COALESCE(qp.servicios, qp.service),
-                            'descripcion', qp.descripcion,
-                            'passengers', COALESCE((
-                                SELECT jsonb_agg(jsonb_build_object('id', qpax.id, 'name', qpax.name, 'document', qpax.document))
-                                FROM public."QuotationProductPassenger" qpax
-                                WHERE qpax."quotationProductId" = qp.id
-                            ), '[]'::jsonb),
-                            'variables', COALESCE((
-                                SELECT jsonb_agg(jsonb_build_object('id', qvar.id, 'masterVariableId', qvar."masterVariableId", 'value', qvar.value))
-                                FROM public."QuotationProductVariable" qvar
-                                WHERE qvar."quotationProductId" = qp.id
-                            ), '[]'::jsonb),
-                            'appliedTaxes', COALESCE((
-                                SELECT jsonb_agg(jsonb_build_object('id', qpt."chargeAndTaxId", 'chargeAndTaxId', qpt."chargeAndTaxId", 'explicitAmount', qpt."explicitAmount", 'valueSnapshot', qpt."valueSnapshot", 'valueTypeSnapshot', qpt."valueTypeSnapshot", 'isMain', qpt."isMain"))
-                                FROM public."QuotationProductTax" qpt
-                                WHERE qpt."quotationProductId" = qp.id
-                            ), '[]'::jsonb),
-                            'payments', COALESCE((
-                                SELECT jsonb_agg(jsonb_build_object(
-                                    'id', qpmt.id,
-                                    'amount', qpmt.amount,
-                                    'paymentMethod', qpmt."paymentMethod",
-                                    'date', qpmt.date,
-                                    'reference', qpmt.reference,
-                                    'creditCardId', qpmt."creditCardId",
-                                    'cardNumber', qpmt."cardNumber",
-                                    'authorizationCode', qpmt."authorizationCode",
-                                    'voucher', qpmt.voucher,
-                                    'expirationDate', qpmt."expirationDate"
-                                ))
-                                FROM public."QuotationProductPayment" qpmt
-                                WHERE qpmt."quotationProductId" = qp.id
-                            ), '[]'::jsonb)
-                        )
-                    )
-                    FROM public."QuotationProduct" qp
-                    LEFT JOIN public."Product" p ON qp."productId" = p.id
-                    LEFT JOIN public."Provider" prov ON qp."providerId" = prov.id
-                    LEFT JOIN public."Prestadora" h ON qp."prestadoraId" = h.id
-                    WHERE qp."quotationId" = q.id
-                ),
-                '[]'::jsonb
-            )
-        )
-    INTO v_result
-    FROM public."Quotation" q
-    LEFT JOIN public."Client" c ON q."clientId" = c.id
-    WHERE q.id = p_quotation_id;
-
-    RETURN v_result;
-END;
+    AS $$
+DECLARE
+    v_result JSONB;
+BEGIN
+    SELECT 
+        jsonb_build_object(
+            'id', q.id,
+            'internalNumber', q."internalNumber",
+            'date', q.date,
+            'clientId', q."clientId",
+            'currency', q.currency,
+            'exchangeRate', q."exchangeRate",
+            'branchId', q."branchId",
+            'implantId', q."implantId",
+            'sellerId', q."sellerId",
+            'ticketPrinterId', q."ticketPrinterId",
+            'commissionPercentage', q."commissionPercentage",
+            'chargesAndTaxes', q."chargesAndTaxes",
+            'totalAmount', q."totalAmount",
+            'state', q.state,
+            'stateDescription', q."stateDescription",
+            'stateUpdatedAt', q."stateUpdatedAt",
+            'costoTotal', COALESCE(q."costoTotal", 0),
+            'valorBase', COALESCE(q."valorBase", 0),
+            'utilidad', COALESCE(q.utilidad, 0),
+            'comisionTotalPercentage', COALESCE(q."comisionTotalPercentage", q."commissionPercentage", 0),
+            'comisionFreelancePercentage', COALESCE(q."comisionFreelancePercentage", 0),
+            'comisionFreelanceValue', COALESCE(q."comisionFreelanceValue", 0),
+            'comisionPropiaPercentage', COALESCE(q."comisionPropiaPercentage", q."commissionPercentage", 0),
+            'comisionPropiaValue', COALESCE(q."comisionPropiaValue", 0),
+            'comisionUtilidadPercentage', COALESCE(q."comisionUtilidadPercentage", 0),
+            'destination', q.destination,
+            'startDate', q."startDate",
+            'endDate', q."endDate",
+            'passengerFirstName', COALESCE(NULLIF(TRIM(q."passengerFirstName"), ''), CASE WHEN q.passenger IS NOT NULL AND TRIM(q.passenger) <> '' THEN SPLIT_PART(TRIM(q.passenger), ' ', 1) ELSE '' END),
+            'passengerLastName', COALESCE(NULLIF(TRIM(q."passengerLastName"), ''), CASE WHEN q.passenger IS NOT NULL AND POSITION(' ' IN TRIM(q.passenger)) > 0 THEN SUBSTRING(TRIM(q.passenger) FROM POSITION(' ' IN TRIM(q.passenger)) + 1) ELSE '' END),
+            'passenger', q.passenger,
+            'paxAdults', q."paxAdults",
+            'paxChildren', q."paxChildren",
+            'reservationCode', q."reservationCode",
+            'copyFieldsToProducts', COALESCE(q."copyFieldsToProducts", true),
+            'manualDescription', q."manualDescription",
+            'observations', q."observations",
+            'zeusInvoiceNumber', q."zeusInvoiceNumber",
+            'zeusInvoiceDate', q."zeusInvoiceDate"
+        ) || jsonb_build_object(
+            'client', CASE WHEN c.id IS NOT NULL THEN jsonb_build_object(
+                'id', c.id,
+                'name', c.name,
+                'document', c.document
+            ) ELSE jsonb_build_object('id', null, 'name', 'Cliente desconocido', 'document', '') END,
+            'seller', CASE WHEN s.id IS NOT NULL THEN jsonb_build_object('id', s.id, 'name', s.name, 'code', s.code) ELSE NULL END,
+            'branch', CASE WHEN b.id IS NOT NULL THEN jsonb_build_object('id', b.id, 'name', b.name, 'code', b.code) ELSE NULL END,
+            'implant', CASE WHEN imp.id IS NOT NULL THEN jsonb_build_object('id', imp.id, 'name', imp.name, 'code', imp.code, 'branchId', imp."branchId") ELSE NULL END,
+            'ticketPrinter', CASE WHEN tp.id IS NOT NULL THEN jsonb_build_object('id', tp.id, 'name', tp.name, 'code', tp.code) ELSE NULL END,
+            'user', CASE WHEN qu.id IS NOT NULL THEN jsonb_build_object('id', qu.id, 'name', qu.name) ELSE NULL END,
+            'userName', COALESCE(qu.name, 'Sistema'),
+            'combos', COALESCE((
+                SELECT jsonb_agg(jsonb_build_object('id', qc."comboId", 'comboId', qc."comboId", 'name', cb.name))
+                FROM public."QuotationCombo" qc
+                JOIN public."Combo" cb ON qc."comboId" = cb.id
+                WHERE qc."quotationId" = q.id
+            ), '[]'::jsonb),
+            'manualServices', COALESCE((
+                SELECT jsonb_agg(
+                    jsonb_build_object(
+                        'id', ms.id,
+                        'serviceName', ms."serviceName",
+                        'name', ms."serviceName",
+                        'salePrice', ms."salePrice",
+                        'amount', ms."salePrice",
+                        'cost', ms.cost,
+                        'utility', ms.utility,
+                        'providerName', ms."providerName"
+                    )
+                )
+                FROM public."QuotationManualService" ms
+                WHERE ms."quotationId" = q.id
+            ), '[]'::jsonb),
+            'stateHistory', COALESCE(
+                (
+                    SELECT jsonb_agg(
+                        jsonb_build_object(
+                            'id', qsh.id,
+                            'quotationId', qsh."quotationId",
+                            'state', qsh.state,
+                            'description', qsh.description,
+                            'userId', qsh."userId",
+                            'userName', COALESCE(u.name, 'Sistema'),
+                            'createdAt', qsh."createdAt",
+                            'metadata', qsh.metadata
+                        ) ORDER BY qsh."createdAt" DESC, qsh.id DESC
+                    )
+                    FROM public."QuotationStateHistory" qsh
+                    LEFT JOIN public."User" u ON qsh."userId" = u.id
+                    WHERE qsh."quotationId" = q.id
+                ),
+                jsonb_build_array(
+                    jsonb_build_object(
+                        'id', q.id,
+                        'quotationId', q.id,
+                        'state', COALESCE(q.state, 'NUEVO'),
+                        'description', COALESCE(q."stateDescription", 'Creación de cotización'),
+                        'userId', q."userId",
+                        'userName', COALESCE(qu.name, 'Sistema'),
+                        'createdAt', COALESCE(q."stateUpdatedAt", q.date, NOW()),
+                        'metadata', jsonb_build_object(
+                            'initialState', COALESCE(q.state, 'NUEVO'),
+                            'totalAmount', q."totalAmount",
+                            'destination', q.destination,
+                            'passenger', q.passenger
+                        )
+                    )
+                )
+            ),
+            'products', COALESCE(
+                (
+                    SELECT jsonb_agg(
+                        jsonb_build_object(
+                            'id', qp.id,
+                            'productId', qp."productId",
+                            'product', jsonb_build_object(
+                                'id', p.id,
+                                'description', p.description,
+                                'code', p.code
+                            ),
+                            'provider', CASE WHEN prov.id IS NOT NULL THEN jsonb_build_object('id', prov.id, 'name', prov.name) ELSE NULL END,
+                            'prestadora', CASE WHEN h.id IS NOT NULL THEN jsonb_build_object('id', h.id, 'name', h.name) ELSE NULL END,
+                            'providerId', qp."providerId",
+                            'prestadoraId', qp."prestadoraId",
+                            'quantity', qp.quantity,
+                            'price', qp.price,
+                            'cost', qp.cost,
+                            'checkInDate', qp."checkInDate",
+                            'checkOutDate', qp."checkOutDate",
+                            'nights', qp.nights,
+                            'paxAdults', qp."paxAdults",
+                            'paxChildren', qp."paxChildren",
+                            'serviceType', qp."serviceType",
+                            'destination', qp.destination,
+                            'reservationCode', qp."reservationCode",
+                            'sellerCommission', qp."sellerCommission",
+                            'ticketPrinterCommission', qp."ticketPrinterCommission",
+                            'comboId', qp."comboId",
+                            'mainTaxId', qp."mainTaxId",
+                            'inNationality', COALESCE(qp."inNationality", 1),
+                            'service', COALESCE(qp.service, qp.servicios),
+                            'servicios', COALESCE(qp.servicios, qp.service),
+                            'descripcion', qp.descripcion,
+                            'passengerFirstName', qp."passengerFirstName",
+                            'passengerLastName', qp."passengerLastName",
+                            'passenger', qp.passenger,
+                            'providerDueDate', qp."providerDueDate",
+                            'providerInvoice', qp."providerInvoice",
+                            'passengers', COALESCE((
+                                SELECT jsonb_agg(jsonb_build_object('id', qpax.id, 'firstName', qpax."firstName", 'lastName', qpax."lastName", 'name', qpax.name, 'document', qpax.document))
+                                FROM public."QuotationProductPassenger" qpax
+                                WHERE qpax."quotationProductId" = qp.id
+                            ), '[]'::jsonb),
+                            'variables', COALESCE((
+                                SELECT jsonb_agg(jsonb_build_object('id', qvar.id, 'masterVariableId', qvar."masterVariableId", 'value', qvar.value))
+                                FROM public."QuotationProductVariable" qvar
+                                WHERE qvar."quotationProductId" = qp.id
+                            ), '[]'::jsonb),
+                            'appliedTaxes', COALESCE((
+                                SELECT jsonb_agg(jsonb_build_object('id', qpt."chargeAndTaxId", 'chargeAndTaxId', qpt."chargeAndTaxId", 'explicitAmount', qpt."explicitAmount", 'valueSnapshot', qpt."valueSnapshot", 'valueTypeSnapshot', qpt."valueTypeSnapshot", 'isMain', qpt."isMain"))
+                                FROM public."QuotationProductTax" qpt
+                                WHERE qpt."quotationProductId" = qp.id
+                            ), '[]'::jsonb),
+                            'payments', COALESCE((
+                                SELECT jsonb_agg(jsonb_build_object(
+                                    'id', qpmt.id,
+                                    'amount', qpmt.amount,
+                                    'paymentMethod', qpmt."paymentMethod",
+                                    'date', qpmt.date,
+                                    'reference', qpmt.reference,
+                                    'creditCardId', qpmt."creditCardId",
+                                    'cardNumber', qpmt."cardNumber",
+                                    'authorizationCode', qpmt."authorizationCode",
+                                    'voucher', qpmt.voucher,
+                                    'expirationDate', qpmt."expirationDate"
+                                ))
+                                FROM public."QuotationProductPayment" qpmt
+                                WHERE qpmt."quotationProductId" = qp.id
+                            ), '[]'::jsonb)
+                        )
+                    )
+                    FROM public."QuotationProduct" qp
+                    LEFT JOIN public."Product" p ON qp."productId" = p.id
+                    LEFT JOIN public."Provider" prov ON qp."providerId" = prov.id
+                    LEFT JOIN public."Prestadora" h ON qp."prestadoraId" = h.id
+                    WHERE qp."quotationId" = q.id
+                ),
+                '[]'::jsonb
+            )
+        )
+    INTO v_result
+    FROM public."Quotation" q
+    LEFT JOIN public."Client" c ON q."clientId" = c.id
+    LEFT JOIN public."Seller" s ON q."sellerId" = s.id
+    LEFT JOIN public."Branch" b ON q."branchId" = b.id
+    LEFT JOIN public."Implant" imp ON q."implantId" = imp.id
+    LEFT JOIN public."TicketPrinter" tp ON q."ticketPrinterId" = tp.id
+    LEFT JOIN public."User" qu ON q."userId" = qu.id
+    WHERE q.id = p_quotation_id;
+
+    RETURN v_result;
+END;
 $$;
 
 
@@ -1940,128 +2372,195 @@ $$;
 
 CREATE FUNCTION public.fncotizacionhistorial(p_referencia character varying DEFAULT NULL::character varying, p_fecha_desde date DEFAULT NULL::date, p_fecha_hasta date DEFAULT NULL::date, p_cliente character varying DEFAULT NULL::character varying, p_elaborado_por character varying DEFAULT NULL::character varying, p_monto_total numeric DEFAULT NULL::numeric, p_estado character varying DEFAULT NULL::character varying, p_reserva character varying DEFAULT NULL::character varying, p_pasajero character varying DEFAULT NULL::character varying) RETURNS SETOF jsonb
     LANGUAGE plpgsql
-    AS $_$
-DECLARE
-    v_ref_clean VARCHAR;
-    v_range_match TEXT[];
-    v_id_start INT := NULL;
-    v_id_end INT := NULL;
-    v_single_id INT := NULL;
-BEGIN
-    IF p_referencia IS NOT NULL AND TRIM(p_referencia) <> '' THEN
-        v_ref_clean := TRIM(p_referencia);
-        -- Regex match for range e.g. "1-10", "01-10", "1 a 10", "1..10", "#1 - #10"
-        v_range_match := regexp_match(v_ref_clean, '^\s*#?\s*(\d+)\s*(?:-|a|\.\.|\:|\s+a\s+)\s*#?\s*(\d+)\s*$', 'i');
-        
-        IF v_range_match IS NOT NULL THEN
-            v_id_start := v_range_match[1]::INT;
-            v_id_end := v_range_match[2]::INT;
-            -- Ensure start is <= end
-            IF v_id_start > v_id_end THEN
-                v_single_id := v_id_start;
-                v_id_start := v_id_end;
-                v_id_end := v_single_id;
-                v_single_id := NULL;
-            END IF;
-        ELSIF v_ref_clean ~ '^\s*#?\s*(\d+)\s*$' THEN
-            v_single_id := (regexp_match(v_ref_clean, '(\d+)'))[1]::INT;
-        END IF;
-    END IF;
-
-    RETURN QUERY
-    SELECT 
-        jsonb_build_object(
-            'id', q.id,
-            'internalNumber', q."internalNumber",
-            'clientName', COALESCE(c.name, 'Cliente desconocido'),
-            'providerName', COALESCE((
-                SELECT prov.name 
-                FROM public."QuotationProduct" qp
-                JOIN public."Provider" prov ON qp."providerId" = prov.id
-                WHERE qp."quotationId" = q.id
-                LIMIT 1
-            ), 'Proveedor Desconocido'),
-            'createdAt', q.date,
-            'totalAmount', q."totalAmount",
-            'currency', q.currency,
-            'userName', COALESCE(u.name, 'Sistema'),
-            'state', COALESCE(q.state, 'NUEVO'),
-            'stateDescription', q."stateDescription",
-            'stateUpdatedAt', q."stateUpdatedAt",
-            'nights', COALESCE((
-                SELECT qp.nights 
-                FROM public."QuotationProduct" qp
-                WHERE qp."quotationId" = q.id
-                LIMIT 1
-            ), 1),
-            'reservationCode', COALESCE(
-                NULLIF(q."reservationCode", ''),
-                (
-                    SELECT qp."reservationCode" 
-                    FROM public."QuotationProduct" qp 
-                    WHERE qp."quotationId" = q.id 
-                    AND NULLIF(qp."reservationCode", '') IS NOT NULL 
-                    LIMIT 1
-                ),
-                ''
-            ),
-            'passengerName', COALESCE(
-                NULLIF(q.passenger, ''),
-                (
-                    SELECT qpax.name 
-                    FROM public."QuotationProduct" qp
-                    JOIN public."QuotationProductPassenger" qpax ON qpax."quotationProductId" = qp.id
-                    WHERE qp."quotationId" = q.id
-                    ORDER BY qpax.id ASC
-                    LIMIT 1
-                ),
-                COALESCE((
-                    SELECT qp.passenger 
-                    FROM public."QuotationProduct" qp 
-                    WHERE qp."quotationId" = q.id 
-                    AND NULLIF(qp.passenger, '') IS NOT NULL 
-                    LIMIT 1
-                ), 'Mismo titular')
-            )
-        )
-    FROM public."Quotation" q
-    LEFT JOIN public."Client" c ON q."clientId" = c.id
-    LEFT JOIN public."User" u ON q."userId" = u.id
-    WHERE 
-        (
-            p_referencia IS NULL OR TRIM(p_referencia) = ''
-            OR (v_id_start IS NOT NULL AND v_id_end IS NOT NULL AND q.id BETWEEN v_id_start AND v_id_end)
-            OR (v_single_id IS NOT NULL AND q.id = v_single_id)
-            OR (v_id_start IS NULL AND v_single_id IS NULL AND (
-                q.id::text ILIKE '%' || p_referencia || '%' OR q."internalNumber" ILIKE '%' || p_referencia || '%'
-            ))
-        )
-        AND (p_fecha_desde IS NULL OR q.date::date >= p_fecha_desde)
-        AND (p_fecha_hasta IS NULL OR q.date::date <= p_fecha_hasta)
-        AND (p_cliente IS NULL OR TRIM(p_cliente) = '' OR (c.name IS NOT NULL AND c.name ILIKE '%' || TRIM(p_cliente) || '%'))
-        AND (p_elaborado_por IS NULL OR TRIM(p_elaborado_por) = '' OR (u.name IS NOT NULL AND u.name ILIKE '%' || TRIM(p_elaborado_por) || '%'))
-        AND (p_monto_total IS NULL OR q."totalAmount" = p_monto_total)
-        AND (p_estado IS NULL OR TRIM(p_estado) = '' OR q.state ILIKE '%' || TRIM(p_estado) || '%')
-        AND (
-            p_reserva IS NULL OR TRIM(p_reserva) = ''
-            OR q."reservationCode" ILIKE '%' || TRIM(p_reserva) || '%'
-            OR EXISTS (
-                SELECT 1 FROM public."QuotationProduct" qp 
-                WHERE qp."quotationId" = q.id AND qp."reservationCode" ILIKE '%' || TRIM(p_reserva) || '%'
-            )
-        )
-        AND (
-            p_pasajero IS NULL OR TRIM(p_pasajero) = ''
-            OR q.passenger ILIKE '%' || TRIM(p_pasajero) || '%'
-            OR EXISTS (
-                SELECT 1 FROM public."QuotationProduct" qp 
-                LEFT JOIN public."QuotationProductPassenger" qpax ON qpax."quotationProductId" = qp.id
-                WHERE qp."quotationId" = q.id 
-                AND (qpax.name ILIKE '%' || TRIM(p_pasajero) || '%' OR qp.passenger ILIKE '%' || TRIM(p_pasajero) || '%')
-            )
-        )
-    ORDER BY q.id DESC;
-END;
+    AS $_$
+DECLARE
+    v_ref_clean VARCHAR;
+    v_range_match TEXT[];
+    v_id_start INT := NULL;
+    v_id_end INT := NULL;
+    v_single_id INT := NULL;
+BEGIN
+    IF p_referencia IS NOT NULL AND TRIM(p_referencia) <> '' THEN
+        v_ref_clean := TRIM(p_referencia);
+        -- Regex match for range e.g. "1-10", "01-10", "1 a 10", "1..10", "#1 - #10"
+        v_range_match := regexp_match(v_ref_clean, '^\s*#?\s*(\d+)\s*(?:-|a|\.\.|\:|\s+a\s+)\s*#?\s*(\d+)\s*$', 'i');
+        
+        IF v_range_match IS NOT NULL THEN
+            v_id_start := v_range_match[1]::INT;
+            v_id_end := v_range_match[2]::INT;
+            -- Ensure start is <= end
+            IF v_id_start > v_id_end THEN
+                v_single_id := v_id_start;
+                v_id_start := v_id_end;
+                v_id_end := v_single_id;
+                v_single_id := NULL;
+            END IF;
+        ELSIF v_ref_clean ~ '^\s*#?\s*(\d+)\s*$' THEN
+            v_single_id := (regexp_match(v_ref_clean, '(\d+)'))[1]::INT;
+        END IF;
+    END IF;
+
+    -- Auto-reparación de cotizaciones cuyo userId quedó en NULL o en el fallback 1 cuando el Tiqueteador corresponde a otro Usuario creador registrado
+    UPDATE public."Quotation" q_fix
+    SET "userId" = sub.real_user_id
+    FROM (
+        SELECT q2.id AS quotation_id, u2.id AS real_user_id
+        FROM public."Quotation" q2
+        LEFT JOIN public."TicketPrinter" tp ON tp.id = q2."ticketPrinterId"
+        LEFT JOIN public."User" u2 ON (
+            u2."ticketPrinterId" = tp.id
+            OR (NULLIF(TRIM(tp.email), '') IS NOT NULL AND LOWER(TRIM(u2.email)) = LOWER(TRIM(tp.email)))
+            OR (NULLIF(TRIM(tp.name), '') IS NOT NULL AND UPPER(TRIM(u2.name)) = UPPER(TRIM(tp.name)))
+        )
+        WHERE (q2."userId" IS NULL OR q2."userId" = 1)
+          AND tp.id IS NOT NULL
+          AND u2.id IS NOT NULL
+          AND u2.id <> 1
+    ) sub
+    WHERE q_fix.id = sub.quotation_id
+      AND COALESCE(q_fix."userId", 0) <> sub.real_user_id;
+
+    UPDATE public."QuotationStateHistory" qsh_fix
+    SET "userId" = q_src."userId"
+    FROM public."Quotation" q_src
+    WHERE qsh_fix."quotationId" = q_src.id
+      AND qsh_fix.state = 'NUEVO'
+      AND (qsh_fix."userId" IS NULL OR qsh_fix."userId" = 1)
+      AND q_src."userId" IS NOT NULL
+      AND q_src."userId" <> 1;
+
+    RETURN QUERY
+    SELECT 
+        jsonb_build_object(
+            'id', q.id,
+            'internalNumber', q.id::text,
+            'clientName', COALESCE(c.name, 'Cliente desconocido'),
+            'providerName', COALESCE((
+                SELECT prov.name 
+                FROM public."QuotationProduct" qp
+                JOIN public."Provider" prov ON qp."providerId" = prov.id
+                WHERE qp."quotationId" = q.id
+                LIMIT 1
+            ), 'Proveedor Desconocido'),
+            'createdAt', q.date,
+            'totalAmount', COALESCE(
+                NULLIF(q."totalAmount", 0),
+                (
+                    SELECT COALESCE(SUM(qpt."explicitAmount"), 0)
+                    FROM public."QuotationProductTax" qpt
+                    JOIN public."QuotationProduct" qp ON qpt."quotationProductId" = qp.id
+                    WHERE qp."quotationId" = q.id
+                ),
+                (
+                    SELECT COALESCE(SUM(qp.price * qp.quantity), 0)
+                    FROM public."QuotationProduct" qp
+                    WHERE qp."quotationId" = q.id
+                ),
+                0
+            ),
+            'currency', q.currency,
+            'userName', COALESCE(
+                (
+                    SELECT u_init.name
+                    FROM public."QuotationStateHistory" qsh_init
+                    LEFT JOIN public."User" u_init ON u_init.id = qsh_init."userId"
+                    WHERE qsh_init."quotationId" = q.id
+                      AND qsh_init.state = 'NUEVO'
+                      AND qsh_init."userId" IS NOT NULL
+                      AND u_init.id IS NOT NULL
+                      AND (qsh_init."userId" <> 1 OR q."userId" = 1)
+                    ORDER BY qsh_init.id ASC
+                    LIMIT 1
+                ),
+                u.name,
+                'Sistema'
+            ),
+            'state', COALESCE(q.state, 'NUEVO'),
+            'stateColor', (
+                SELECT qs.color
+                FROM public."QuotationState" qs
+                WHERE UPPER(TRIM(qs.code)) = UPPER(TRIM(COALESCE(q.state, 'NUEVO')))
+                   OR UPPER(TRIM(qs.name)) = UPPER(TRIM(COALESCE(q.state, 'NUEVO')))
+                LIMIT 1
+            ),
+            'stateDescription', q."stateDescription",
+            'stateUpdatedAt', q."stateUpdatedAt",
+            'nights', COALESCE((
+                SELECT qp.nights 
+                FROM public."QuotationProduct" qp
+                WHERE qp."quotationId" = q.id
+                LIMIT 1
+            ), 1),
+            'reservationCode', COALESCE(
+                NULLIF(q."reservationCode", ''),
+                (
+                    SELECT qp."reservationCode" 
+                    FROM public."QuotationProduct" qp 
+                    WHERE qp."quotationId" = q.id 
+                    AND NULLIF(qp."reservationCode", '') IS NOT NULL 
+                    LIMIT 1
+                ),
+                ''
+            ),
+            'passengerName', COALESCE(
+                NULLIF(q.passenger, ''),
+                (
+                    SELECT qpax.name 
+                    FROM public."QuotationProduct" qp
+                    JOIN public."QuotationProductPassenger" qpax ON qpax."quotationProductId" = qp.id
+                    WHERE qp."quotationId" = q.id
+                    ORDER BY qpax.id ASC
+                    LIMIT 1
+                ),
+                COALESCE((
+                    SELECT qp.passenger 
+                    FROM public."QuotationProduct" qp 
+                    WHERE qp."quotationId" = q.id 
+                    AND NULLIF(qp.passenger, '') IS NOT NULL 
+                    LIMIT 1
+                ), 'Mismo titular')
+            ),
+            'zeusInvoiceNumber', q."zeusInvoiceNumber",
+            'zeusInvoiceDate', q."zeusInvoiceDate"
+        )
+    FROM public."Quotation" q
+    LEFT JOIN public."Client" c ON q."clientId" = c.id
+    LEFT JOIN public."User" u ON q."userId" = u.id
+    WHERE 
+        (
+            p_referencia IS NULL OR TRIM(p_referencia) = ''
+            OR (v_id_start IS NOT NULL AND v_id_end IS NOT NULL AND q.id BETWEEN v_id_start AND v_id_end)
+            OR (v_single_id IS NOT NULL AND q.id = v_single_id)
+            OR (v_id_start IS NULL AND v_single_id IS NULL AND (
+                q.id::text ILIKE '%' || p_referencia || '%' OR q."internalNumber" ILIKE '%' || p_referencia || '%'
+            ))
+        )
+        AND (p_fecha_desde IS NULL OR q.date::date >= p_fecha_desde)
+        AND (p_fecha_hasta IS NULL OR q.date::date <= p_fecha_hasta)
+        AND (p_cliente IS NULL OR TRIM(p_cliente) = '' OR (c.name IS NOT NULL AND c.name ILIKE '%' || TRIM(p_cliente) || '%'))
+        AND (p_elaborado_por IS NULL OR TRIM(p_elaborado_por) = '' OR (u.name IS NOT NULL AND u.name ILIKE '%' || TRIM(p_elaborado_por) || '%'))
+        AND (p_monto_total IS NULL OR q."totalAmount" = p_monto_total)
+        AND (p_estado IS NULL OR TRIM(p_estado) = '' OR q.state ILIKE '%' || TRIM(p_estado) || '%')
+        AND (
+            p_reserva IS NULL OR TRIM(p_reserva) = ''
+            OR q."reservationCode" ILIKE '%' || TRIM(p_reserva) || '%'
+            OR EXISTS (
+                SELECT 1 FROM public."QuotationProduct" qp 
+                WHERE qp."quotationId" = q.id AND qp."reservationCode" ILIKE '%' || TRIM(p_reserva) || '%'
+            )
+        )
+        AND (
+            p_pasajero IS NULL OR TRIM(p_pasajero) = ''
+            OR q.passenger ILIKE '%' || TRIM(p_pasajero) || '%'
+            OR EXISTS (
+                SELECT 1 FROM public."QuotationProduct" qp 
+                LEFT JOIN public."QuotationProductPassenger" qpax ON qpax."quotationProductId" = qp.id
+                WHERE qp."quotationId" = q.id 
+                AND (qpax.name ILIKE '%' || TRIM(p_pasajero) || '%' OR qp.passenger ILIKE '%' || TRIM(p_pasajero) || '%')
+            )
+        )
+    ORDER BY q.id DESC;
+END;
 $_$;
 
 
@@ -2071,84 +2570,133 @@ $_$;
 
 CREATE FUNCTION public.fncotizacionlistar(p_referencia character varying DEFAULT NULL::character varying, p_fecha_desde date DEFAULT NULL::date, p_fecha_hasta date DEFAULT NULL::date, p_cliente character varying DEFAULT NULL::character varying, p_elaborado_por character varying DEFAULT NULL::character varying, p_monto_total numeric DEFAULT NULL::numeric, p_estado character varying DEFAULT NULL::character varying) RETURNS SETOF jsonb
     LANGUAGE plpgsql
-    AS $$
-BEGIN
-    RETURN QUERY
-    SELECT 
-        jsonb_build_object(
-            'id', q.id,
-            'internalNumber', q."internalNumber",
-            'date', q.date,
-            'clientId', q."clientId",
-            'currency', q.currency,
-            'exchangeRate', q."exchangeRate",
-            'totalAmount', q."totalAmount",
-            'state', q.state,
-            'stateDescription', q."stateDescription",
-            'stateUpdatedAt', q."stateUpdatedAt",
-            'user', CASE WHEN u.id IS NOT NULL THEN jsonb_build_object('id', u.id, 'name', u.name) ELSE NULL END,
-            'client', CASE WHEN c.id IS NOT NULL THEN jsonb_build_object(
-                'id', c.id,
-                'name', c.name,
-                'document', c.document
-            ) ELSE jsonb_build_object('id', null, 'name', 'Cliente desconocido', 'document', '') END,
-            'products', COALESCE(
-                (
-                    SELECT jsonb_agg(
-                        jsonb_build_object(
-                            'id', qp.id,
-                            'productId', qp."productId",
-                            'product', jsonb_build_object(
-                                'id', p.id,
-                                'description', p.description
-                            ),
-                            'provider', CASE WHEN prov.id IS NOT NULL THEN jsonb_build_object('id', prov.id, 'name', prov.name) ELSE NULL END,
-                            'prestadora', CASE WHEN h.id IS NOT NULL THEN jsonb_build_object('id', h.id, 'name', h.name) ELSE NULL END,
-                            'quantity', qp.quantity,
-                            'price', qp.price,
-                            'checkInDate', qp."checkInDate",
-                            'checkOutDate', qp."checkOutDate",
-                            'inNationality', COALESCE(qp."inNationality", 1),
-                            'mainTaxId', qp."mainTaxId",
-                            'passengers', COALESCE((
-                                SELECT jsonb_agg(jsonb_build_object('id', qpax.id, 'name', qpax.name, 'document', qpax.document))
-                                FROM public."QuotationProductPassenger" qpax
-                                WHERE qpax."quotationProductId" = qp.id
-                            ), '[]'::jsonb),
-                            'variables', COALESCE((
-                                SELECT jsonb_agg(jsonb_build_object('id', qvar.id, 'masterVariableId', qvar."masterVariableId", 'value', qvar.value))
-                                FROM public."QuotationProductVariable" qvar
-                                WHERE qvar."quotationProductId" = qp.id
-                            ), '[]'::jsonb),
-                            'appliedTaxes', COALESCE((
-                                SELECT jsonb_agg(jsonb_build_object('chargeAndTaxId', qpt."chargeAndTaxId", 'explicitAmount', qpt."explicitAmount", 'isMain', qpt."isMain"))
-                                FROM public."QuotationProductTax" qpt
-                                WHERE qpt."quotationProductId" = qp.id
-                            ), '[]'::jsonb)
-                        )
-                    )
-                    FROM public."QuotationProduct" qp
-                    LEFT JOIN public."Product" p ON qp."productId" = p.id
-                    LEFT JOIN public."Provider" prov ON qp."providerId" = prov.id
-                    LEFT JOIN public."Prestadora" h ON qp."prestadoraId" = h.id
-                    WHERE qp."quotationId" = q.id
-                ),
-                '[]'::jsonb
-            )
-        )
-    FROM public."Quotation" q
-    LEFT JOIN public."Client" c ON q."clientId" = c.id
-    LEFT JOIN public."User" u ON q."userId" = u.id
-    WHERE 
-        (p_referencia IS NULL OR q.id::text ILIKE '%' || p_referencia || '%')
-        AND (p_fecha_desde IS NULL OR q.date::date >= p_fecha_desde)
-        AND (p_fecha_hasta IS NULL OR q.date::date <= p_fecha_hasta)
-        AND (p_cliente IS NULL OR TRIM(p_cliente) = '' OR (c.name IS NOT NULL AND c.name ILIKE '%' || TRIM(p_cliente) || '%'))
-        AND (p_elaborado_por IS NULL OR TRIM(p_elaborado_por) = '' OR (u.name IS NOT NULL AND u.name ILIKE '%' || TRIM(p_elaborado_por) || '%'))
-        AND (p_monto_total IS NULL OR q."totalAmount" = p_monto_total)
-        AND (p_estado IS NULL OR TRIM(p_estado) = '' OR q.state ILIKE '%' || TRIM(p_estado) || '%')
-    ORDER BY q.date DESC;
-END;
+    AS $$
+BEGIN
+    -- Auto-reparación de cotizaciones cuyo userId quedó en NULL o en el fallback 1 cuando el Tiqueteador corresponde a otro Usuario creador registrado
+    UPDATE public."Quotation" q_fix
+    SET "userId" = sub.real_user_id
+    FROM (
+        SELECT q2.id AS quotation_id, u2.id AS real_user_id
+        FROM public."Quotation" q2
+        LEFT JOIN public."TicketPrinter" tp ON tp.id = q2."ticketPrinterId"
+        LEFT JOIN public."User" u2 ON (
+            u2."ticketPrinterId" = tp.id
+            OR (NULLIF(TRIM(tp.email), '') IS NOT NULL AND LOWER(TRIM(u2.email)) = LOWER(TRIM(tp.email)))
+            OR (NULLIF(TRIM(tp.name), '') IS NOT NULL AND UPPER(TRIM(u2.name)) = UPPER(TRIM(tp.name)))
+        )
+        WHERE (q2."userId" IS NULL OR q2."userId" = 1)
+          AND tp.id IS NOT NULL
+          AND u2.id IS NOT NULL
+          AND u2.id <> 1
+    ) sub
+    WHERE q_fix.id = sub.quotation_id
+      AND COALESCE(q_fix."userId", 0) <> sub.real_user_id;
+
+    RETURN QUERY
+    SELECT 
+        jsonb_build_object(
+            'id', q.id,
+            'internalNumber', q.id::text,
+            'date', q.date,
+            'clientId', q."clientId",
+            'currency', q.currency,
+            'exchangeRate', q."exchangeRate",
+            'totalAmount', COALESCE(
+                NULLIF(q."totalAmount", 0),
+                (
+                    SELECT COALESCE(SUM(qpt."explicitAmount"), 0)
+                    FROM public."QuotationProductTax" qpt
+                    JOIN public."QuotationProduct" qp ON qpt."quotationProductId" = qp.id
+                    WHERE qp."quotationId" = q.id
+                ),
+                (
+                    SELECT COALESCE(SUM(qp.price * qp.quantity), 0)
+                    FROM public."QuotationProduct" qp
+                    WHERE qp."quotationId" = q.id
+                ),
+                0
+            ),
+            'state', q.state,
+            'stateColor', (
+                SELECT qs.color
+                FROM public."QuotationState" qs
+                WHERE UPPER(TRIM(qs.code)) = UPPER(TRIM(COALESCE(q.state, 'NUEVO')))
+                   OR UPPER(TRIM(qs.name)) = UPPER(TRIM(COALESCE(q.state, 'NUEVO')))
+                LIMIT 1
+            ),
+            'stateDescription', q."stateDescription",
+            'stateUpdatedAt', q."stateUpdatedAt",
+            'zeusInvoiceNumber', q."zeusInvoiceNumber",
+            'zeusInvoiceDate', q."zeusInvoiceDate",
+            'passengerFirstName', q."passengerFirstName",
+            'passengerLastName', q."passengerLastName",
+            'passenger', q.passenger,
+            'user', CASE WHEN u.id IS NOT NULL THEN jsonb_build_object('id', u.id, 'name', u.name) ELSE NULL END,
+            'client', CASE WHEN c.id IS NOT NULL THEN jsonb_build_object(
+                'id', c.id,
+                'name', c.name,
+                'document', c.document
+            ) ELSE jsonb_build_object('id', null, 'name', 'Cliente desconocido', 'document', '') END,
+            'products', COALESCE(
+                (
+                    SELECT jsonb_agg(
+                        jsonb_build_object(
+                            'id', qp.id,
+                            'productId', qp."productId",
+                            'product', jsonb_build_object(
+                                'id', p.id,
+                                'description', p.description
+                            ),
+                            'provider', CASE WHEN prov.id IS NOT NULL THEN jsonb_build_object('id', prov.id, 'name', prov.name) ELSE NULL END,
+                            'prestadora', CASE WHEN h.id IS NOT NULL THEN jsonb_build_object('id', h.id, 'name', h.name) ELSE NULL END,
+                            'quantity', qp.quantity,
+                            'price', qp.price,
+                            'checkInDate', qp."checkInDate",
+                            'checkOutDate', qp."checkOutDate",
+                            'inNationality', COALESCE(qp."inNationality", 1),
+                            'mainTaxId', qp."mainTaxId",
+                            'passengerFirstName', qp."passengerFirstName",
+                            'passengerLastName', qp."passengerLastName",
+                            'passenger', qp.passenger,
+                            'passengers', COALESCE((
+                                SELECT jsonb_agg(jsonb_build_object('id', qpax.id, 'firstName', qpax."firstName", 'lastName', qpax."lastName", 'name', qpax.name, 'document', qpax.document))
+                                FROM public."QuotationProductPassenger" qpax
+                                WHERE qpax."quotationProductId" = qp.id
+                            ), '[]'::jsonb),
+                            'variables', COALESCE((
+                                SELECT jsonb_agg(jsonb_build_object('id', qvar.id, 'masterVariableId', qvar."masterVariableId", 'value', qvar.value))
+                                FROM public."QuotationProductVariable" qvar
+                                WHERE qvar."quotationProductId" = qp.id
+                            ), '[]'::jsonb),
+                            'appliedTaxes', COALESCE((
+                                SELECT jsonb_agg(jsonb_build_object('chargeAndTaxId', qpt."chargeAndTaxId", 'explicitAmount', qpt."explicitAmount", 'isMain', qpt."isMain"))
+                                FROM public."QuotationProductTax" qpt
+                                WHERE qpt."quotationProductId" = qp.id
+                            ), '[]'::jsonb)
+                        )
+                    )
+                    FROM public."QuotationProduct" qp
+                    LEFT JOIN public."Product" p ON qp."productId" = p.id
+                    LEFT JOIN public."Provider" prov ON qp."providerId" = prov.id
+                    LEFT JOIN public."Prestadora" h ON qp."prestadoraId" = h.id
+                    WHERE qp."quotationId" = q.id
+                ),
+                '[]'::jsonb
+            )
+        )
+    FROM public."Quotation" q
+    LEFT JOIN public."Client" c ON q."clientId" = c.id
+    LEFT JOIN public."User" u ON q."userId" = u.id
+    WHERE 
+        (p_referencia IS NULL OR q.id::text ILIKE '%' || p_referencia || '%')
+        AND (p_fecha_desde IS NULL OR q.date::date >= p_fecha_desde)
+        AND (p_fecha_hasta IS NULL OR q.date::date <= p_fecha_hasta)
+        AND (p_cliente IS NULL OR TRIM(p_cliente) = '' OR (c.name IS NOT NULL AND c.name ILIKE '%' || TRIM(p_cliente) || '%'))
+        AND (p_elaborado_por IS NULL OR TRIM(p_elaborado_por) = '' OR (u.name IS NOT NULL AND u.name ILIKE '%' || TRIM(p_elaborado_por) || '%'))
+        AND (p_monto_total IS NULL OR q."totalAmount" = p_monto_total)
+        AND (p_estado IS NULL OR TRIM(p_estado) = '' OR q.state ILIKE '%' || TRIM(p_estado) || '%')
+    ORDER BY q.date DESC;
+END;
 $$;
 
 
@@ -2241,14 +2789,51 @@ BEGIN
     SELECT 
         jsonb_build_object(
             'id', i.id,
-            'code', i.code,
-            'createdAt', i."createdAt",
-            'updatedAt', i."updatedAt",
-            'state', i.state,
-            'clientName', COALESCE(c.name, ''),
-            'total', COALESCE(i.total, 0)
+            'internalNumber', i."internalNumber",
+            'date', i.date,
+            'dueDate', i."dueDate",
+            'observations', COALESCE(i.observations, ''),
+            'state', COALESCE(i.state, 'NUEVO'),
+            'isExcelImport', COALESCE(i."isExcelImport", false),
+            'zeusInvoiceNumber', i."zeusInvoiceNumber",
+            'fuente', i.fuente,
+            'serie', i.serie,
+            'consecutivo', i.consecutivo,
+            'client', CASE WHEN c.id IS NOT NULL THEN jsonb_build_object('id', c.id, 'name', c.name, 'document', c.document) ELSE jsonb_build_object('id', null, 'name', 'Consumidor Final', 'document', '') END,
+            'clientName', COALESCE(c.name, 'Consumidor Final'),
+            'totalAmount', COALESCE(i."totalAmount", 0),
+            'currency', COALESCE(i.currency, 'COP'),
+            'products', COALESCE(
+                (
+                    SELECT jsonb_agg(
+                        jsonb_build_object(
+                            'id', ip.id,
+                            'productId', ip."productId",
+                            'ticketCode', ip."ticketCode",
+                            'checkInDate', ip."checkInDate",
+                            'checkOutDate', ip."checkOutDate",
+                            'nights', ip.nights,
+                            'paxAdults', ip."paxAdults",
+                            'paxChildren', ip."paxChildren",
+                            'mainTaxId', ip."mainTaxId",
+                            'provider', CASE WHEN prov.id IS NOT NULL THEN jsonb_build_object('id', prov.id, 'name', prov.name) ELSE NULL END,
+                            'prestadora', CASE WHEN h.id IS NOT NULL THEN jsonb_build_object('id', h.id, 'name', h.name) ELSE NULL END,
+                            'passengers', COALESCE((
+                                SELECT jsonb_agg(jsonb_build_object('id', pax.id, 'firstName', pax."firstName", 'lastName', pax."lastName", 'name', pax.name, 'document', pax.document))
+                                FROM public."InvoicesProductPasenger" pax
+                                WHERE pax."invoiceProductId" = ip.id
+                            ), '[]'::jsonb)
+                        )
+                    )
+                    FROM public."InvoicesProduct" ip
+                    LEFT JOIN public."Provider" prov ON ip."providerId" = prov.id
+                    LEFT JOIN public."Prestadora" h ON ip."prestadoraId" = h.id
+                    WHERE ip."invoiceId" = i.id
+                ),
+                '[]'::jsonb
+            )
         )
-    FROM public."Invoice" i
+    FROM public."Invoices" i
     LEFT JOIN public."Client" c ON c.id = i."clientId"
     ORDER BY i.id DESC;
 END;
@@ -2530,7 +3115,7 @@ BEGIN
                         'passengers', COALESCE((
                             SELECT jsonb_agg(
                                 jsonb_build_object(
-                                    'name', TRIM(COALESCE(bpp2.firstnm, '') || ' ' || COALESCE(bpp2.lastnm, '')),
+                                    'firstName', COALESCE(bpp2.firstnm, ''), 'lastName', COALESCE(bpp2.lastnm, ''), 'name', TRIM(COALESCE(bpp2.firstnm, '') || ' ' || COALESCE(bpp2.lastnm, '')),
                                     'document', COALESCE(bpp2.identification, '')
                                 )
                             )
@@ -2692,7 +3277,8 @@ CREATE TABLE public."Seller" (
     code text,
     name text NOT NULL,
     email text,
-    "isActive" boolean DEFAULT true NOT NULL
+    "isActive" boolean DEFAULT true NOT NULL,
+    "classificationId" integer
 );
 
 
@@ -2820,7 +3406,8 @@ CREATE TABLE public."MasterVariable" (
     id integer NOT NULL,
     code text NOT NULL,
     name text NOT NULL,
-    "isActive" boolean DEFAULT true NOT NULL
+    "isActive" boolean DEFAULT true NOT NULL,
+    "isForAllClients" boolean DEFAULT false NOT NULL
 );
 
 
@@ -2885,6 +3472,32 @@ EXCEPTION WHEN foreign_key_violation THEN p_mensaje_resultado := 'ERROR: En uso.
 
 
 --
+-- Name: spBorradorDescartar(integer, text, text, text); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public."spBorradorDescartar"(IN p_user_id integer, IN p_module text, IN p_context_key text, INOUT p_mensaje_resultado text)
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    CALL public.spBorradorDescartar(p_user_id, p_module, p_context_key, p_mensaje_resultado);
+END;
+$$;
+
+
+--
+-- Name: spBorradorGuardar(integer, text, text, jsonb, timestamp without time zone, text); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public."spBorradorGuardar"(IN p_user_id integer, IN p_module text, IN p_context_key text, IN p_payload jsonb, IN p_base_updated_at timestamp without time zone, INOUT p_mensaje_resultado text)
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    CALL public.spBorradorGuardar(p_user_id, p_module, p_context_key, p_payload, p_base_updated_at, p_mensaje_resultado);
+END;
+$$;
+
+
+--
 -- Name: spCityActualizar(integer, text, text, integer, text, text, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
@@ -2931,420 +3544,1350 @@ EXCEPTION WHEN foreign_key_violation THEN p_mensaje_resultado := 'ERROR: En uso.
 
 
 --
+-- Name: spCotizacionActualizar(integer, jsonb, integer, text); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public."spCotizacionActualizar"(IN p_id integer, IN p_data jsonb, IN p_acting_user_id integer, INOUT p_mensaje_resultado text DEFAULT ''::text)
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    v_item RECORD;
+    v_tax RECORD;
+    v_pax RECORD;
+    v_var RECORD;
+    v_pmt RECORD;
+    v_combo RECORD;
+    v_manual RECORD;
+    v_quotation_product_id INT;
+    -- Variables para validación de campos obligatorios dinámicos
+    v_val_item JSONB;
+    v_val_prod_id INT;
+    v_mandatory_fields JSONB;
+    v_field_key TEXT;
+    v_model TEXT;
+    v_field_name TEXT;
+    v_prod_desc TEXT;
+    v_has_passengers BOOLEAN;
+    v_has_empty_pax_name BOOLEAN;
+    v_has_payments BOOLEAN;
+    v_json_field_name TEXT;
+    -- Variables para validación de variables obligatorias específicas del cliente
+    v_client_id INT;
+    v_client_mandatory_vars JSONB;
+    v_client_var_id_text TEXT;
+    v_req_var_id INT;
+    v_req_var_name TEXT;
+    v_item_json JSONB;
+    v_item_prod_id INT;
+    v_item_prod_desc TEXT;
+    v_has_var BOOLEAN;
+    v_old_state TEXT;
+    -- Variables para cálculos financieros
+    v_mostrar_totalizacion BOOLEAN;
+    v_comision_utilidad DOUBLE PRECISION;
+    v_comision_freelance DOUBLE PRECISION;
+    v_comision_propia DOUBLE PRECISION;
+    v_costo_total DOUBLE PRECISION;
+    v_valor_base DOUBLE PRECISION;
+    v_decimals INT;
+    v_acting_user_id INT := NULL;
+    v_permitir_sin_productos TEXT := '1';
+    -- Variables para nombres y apellidos separados de pasajeros
+    v_pax_first_name TEXT;
+    v_pax_last_name TEXT;
+    v_pax_full_name TEXT;
+    v_item_pax_first TEXT;
+    v_item_pax_last TEXT;
+    v_item_pax_full TEXT;
+    v_sub_pax_first TEXT;
+    v_sub_pax_last TEXT;
+    v_sub_pax_full TEXT;
+BEGIN
+    -- Resolución segura de p_acting_user_id para evitar violación de Quotation_userId_fkey
+    IF p_acting_user_id IS NOT NULL THEN
+        SELECT id INTO v_acting_user_id FROM public."User" WHERE id = p_acting_user_id;
+        IF v_acting_user_id IS NULL AND NULLIF(p_data->>'userEmail', '') IS NOT NULL THEN
+            SELECT id INTO v_acting_user_id FROM public."User" WHERE UPPER(email) = UPPER(p_data->>'userEmail');
+        END IF;
+    END IF;
+
+    IF v_acting_user_id IS NULL THEN
+        SELECT id INTO v_acting_user_id FROM public."User" ORDER BY id ASC LIMIT 1;
+    END IF;
+
+    -- Validaciones
+    IF NOT EXISTS (SELECT 1 FROM public."Quotation" WHERE id = p_id) THEN
+        p_mensaje_resultado := 'ERROR: La cotización con ID ' || p_id || ' no existe.';
+        RETURN;
+    END IF;
+
+    SELECT "state" INTO v_old_state FROM public."Quotation" WHERE id = p_id;
+
+    IF NULLIF(p_data->>'clientId', '') IS NULL THEN
+        p_mensaje_resultado := 'ERROR: El campo Cliente es obligatorio.';
+        RETURN;
+    END IF;
+
+    -- Parámetro del Sistema para permitir o no cotizaciones sin productos
+    SELECT COALESCE(value, '1') INTO v_permitir_sin_productos
+    FROM public."SystemParameter"
+    WHERE code IN ('PERMITIR_COTIZACION_SIN_PRODUCTOS', 'PermitirCotizacionSinProductos')
+    LIMIT 1;
+
+    IF v_permitir_sin_productos IS NULL THEN
+        v_permitir_sin_productos := '1';
+    END IF;
+
+    IF p_data->'items' IS NULL OR jsonb_array_length(COALESCE(p_data->'items', '[]'::jsonb)) = 0 THEN
+        IF v_permitir_sin_productos NOT IN ('1', 'true', 'TRUE', 't', 'SI', 'si') THEN
+            p_mensaje_resultado := 'ERROR: La cotización debe tener al menos un producto.';
+            RETURN;
+        END IF;
+    ELSE
+        IF EXISTS (
+            SELECT 1 FROM jsonb_to_recordset(p_data->'items') AS x("productId" INT, "mainTaxId" TEXT)
+            WHERE "productId" IS NULL OR NULLIF("mainTaxId", '') IS NULL
+        ) THEN
+            p_mensaje_resultado := 'ERROR: Todos los productos deben tener un producto y un Cargo Principal seleccionado.';
+            RETURN;
+        END IF;
+    END IF;
+
+    -- Validación de campos obligatorios dinámicos por producto
+    IF p_data->'items' IS NOT NULL AND jsonb_typeof(p_data->'items') = 'array' AND jsonb_array_length(p_data->'items') > 0 THEN
+        FOR v_val_item IN SELECT jsonb_array_elements(p_data->'items')
+        LOOP
+            v_val_prod_id := (v_val_item->>'productId')::INT;
+            
+            SELECT "mandatoryFields", "description" 
+            INTO v_mandatory_fields, v_prod_desc 
+            FROM public."Product" 
+            WHERE id = v_val_prod_id;
+
+            v_prod_desc := COALESCE(v_prod_desc, 'Producto #' || v_val_prod_id);
+
+            IF v_mandatory_fields IS NOT NULL AND jsonb_typeof(v_mandatory_fields) = 'array' THEN
+                FOR v_field_key IN SELECT jsonb_array_elements_text(v_mandatory_fields)
+                LOOP
+                    v_model := split_part(v_field_key, '.', 1);
+                    v_field_name := split_part(v_field_key, '.', 2);
+
+                    IF v_model = 'Quotation' THEN
+                        IF NULLIF(p_data->>v_field_name, '') IS NULL THEN
+                            p_mensaje_resultado := 'ERROR: El producto "' || v_prod_desc || '" requiere completar el campo general "' || v_field_name || '".';
+                            RETURN;
+                        END IF;
+                    ELSIF v_model = 'QuotationProduct' THEN
+                        v_json_field_name := v_field_name;
+                        IF v_field_name = 'checkInDate' THEN
+                            v_json_field_name := 'checkIn';
+                        ELSIF v_field_name = 'checkOutDate' THEN
+                            v_json_field_name := 'checkOut';
+                        ELSIF v_field_name = 'description' THEN
+                            v_json_field_name := 'descripcion';
+                        ELSIF v_field_name = 'service' THEN
+                            IF NULLIF(v_val_item->>'service', '') IS NULL AND v_val_item->>'servicios' IS NOT NULL THEN
+                                v_json_field_name := 'servicios';
+                            END IF;
+                        END IF;
+
+                        IF v_field_name = 'passengers' THEN
+                            v_has_passengers := FALSE;
+                            v_has_empty_pax_name := FALSE;
+                            
+                            IF v_val_item->'passengers' IS NOT NULL AND jsonb_typeof(v_val_item->'passengers') = 'array' THEN
+                                SELECT COALESCE(jsonb_array_length(v_val_item->'passengers') > 0, FALSE) INTO v_has_passengers;
+                                SELECT EXISTS (
+                                    SELECT 1 FROM jsonb_to_recordset(v_val_item->'passengers') AS p("firstName" TEXT, "lastName" TEXT, name TEXT)
+                                    WHERE (p."firstName" IS NULL OR trim(p."firstName") = '') AND (p.name IS NULL OR trim(p.name) = '')
+                                ) INTO v_has_empty_pax_name;
+                            END IF;
+
+                            IF NOT v_has_passengers OR v_has_empty_pax_name THEN
+                                p_mensaje_resultado := 'ERROR: El producto "' || v_prod_desc || '" requiere registrar al menos un pasajero con su nombre.';
+                                RETURN;
+                            END IF;
+                        ELSIF v_field_name = 'payments' THEN
+                            v_has_payments := FALSE;
+                            IF v_val_item->'payments' IS NOT NULL AND jsonb_typeof(v_val_item->'payments') = 'array' THEN
+                                SELECT COALESCE(jsonb_array_length(v_val_item->'payments') > 0, FALSE) INTO v_has_payments;
+                            END IF;
+
+                            IF NOT v_has_payments THEN
+                                p_mensaje_resultado := 'ERROR: El producto "' || v_prod_desc || '" requiere registrar al menos un pago.';
+                                RETURN;
+                            END IF;
+                        ELSE
+                            IF NULLIF(v_val_item->>v_json_field_name, '') IS NULL THEN
+                                p_mensaje_resultado := 'ERROR: El producto "' || v_prod_desc || '" requiere completar el campo "' || v_field_name || '".';
+                                RETURN;
+                            END IF;
+                        END IF;
+                    END IF;
+                END LOOP;
+            END IF;
+        END LOOP;
+    END IF;
+
+    -- Validación de variables obligatorias específicas del cliente para cotizaciones
+    v_client_id := NULLIF(p_data->>'clientId', '')::INT;
+    IF v_client_id IS NOT NULL THEN
+        SELECT "mandatoryVariables" INTO v_client_mandatory_vars
+        FROM public."Client"
+        WHERE id = v_client_id;
+
+        -- Normalizar variables obligatorias para cotización (soporta formato objeto {"quotation": [...], "invoice": [...]} y legado array [...])
+        IF v_client_mandatory_vars IS NOT NULL THEN
+            IF jsonb_typeof(v_client_mandatory_vars) = 'object' AND v_client_mandatory_vars->'quotation' IS NOT NULL AND jsonb_typeof(v_client_mandatory_vars->'quotation') = 'array' THEN
+                v_client_mandatory_vars := v_client_mandatory_vars->'quotation';
+            ELSIF jsonb_typeof(v_client_mandatory_vars) = 'array' THEN
+                v_client_mandatory_vars := v_client_mandatory_vars;
+            ELSE
+                v_client_mandatory_vars := '[]'::jsonb;
+            END IF;
+        ELSE
+            v_client_mandatory_vars := '[]'::jsonb;
+        END IF;
+
+        IF p_data->'items' IS NOT NULL AND jsonb_typeof(p_data->'items') = 'array' AND jsonb_array_length(p_data->'items') > 0 AND jsonb_typeof(v_client_mandatory_vars) = 'array' AND jsonb_array_length(v_client_mandatory_vars) > 0 THEN
+            FOR v_client_var_id_text IN SELECT jsonb_array_elements_text(v_client_mandatory_vars)
+            LOOP
+                v_req_var_id := v_client_var_id_text::INT;
+                
+                SELECT "name" INTO v_req_var_name FROM public."MasterVariable" WHERE id = v_req_var_id;
+                v_req_var_name := COALESCE(v_req_var_name, 'Variable #' || v_req_var_id);
+
+                FOR v_item_json IN SELECT jsonb_array_elements(p_data->'items')
+                LOOP
+                    v_item_prod_id := (v_item_json->>'productId')::INT;
+                    SELECT "description" INTO v_item_prod_desc FROM public."Product" WHERE id = v_item_prod_id;
+                    v_item_prod_desc := COALESCE(v_item_prod_desc, 'Producto #' || v_item_prod_id);
+
+                    SELECT EXISTS (
+                        SELECT 1 FROM jsonb_to_recordset(v_item_json->'variables') AS v("masterVariableId" INT, value TEXT)
+                        WHERE v."masterVariableId" = v_req_var_id AND NULLIF(trim(v.value), '') IS NOT NULL
+                    ) INTO v_has_var;
+
+                    IF NOT v_has_var THEN
+                        p_mensaje_resultado := 'ERROR: El cliente requiere completar la variable adicional "' || v_req_var_name || '" en el producto "' || v_item_prod_desc || '".';
+                        RETURN;
+                    END IF;
+                END LOOP;
+            END LOOP;
+        END IF;
+    END IF;
+
+    -- Obtener decimales de la moneda
+    v_decimals := COALESCE(public.fn_obtener_decimales_moneda(p_data->>'currency'), 2);
+
+    -- Resolución inteligente de nombres y apellidos del pasajero principal
+    v_pax_first_name := NULLIF(TRIM(p_data->>'passengerFirstName'), '');
+    v_pax_last_name := NULLIF(TRIM(p_data->>'passengerLastName'), '');
+    IF v_pax_first_name IS NULL AND v_pax_last_name IS NULL AND NULLIF(TRIM(p_data->>'passenger'), '') IS NOT NULL THEN
+        IF POSITION(' ' IN TRIM(p_data->>'passenger')) = 0 THEN
+            v_pax_first_name := TRIM(p_data->>'passenger');
+            v_pax_last_name := '';
+        ELSE
+            v_pax_first_name := SPLIT_PART(TRIM(p_data->>'passenger'), ' ', 1);
+            v_pax_last_name := SUBSTRING(TRIM(p_data->>'passenger') FROM POSITION(' ' IN TRIM(p_data->>'passenger')) + 1);
+        END IF;
+    END IF;
+    v_pax_full_name := NULLIF(TRIM(COALESCE(v_pax_first_name, '') || ' ' || COALESCE(v_pax_last_name, '')), '');
+
+    UPDATE public."Quotation" SET
+        "clientId" = (SELECT id FROM public."Client" WHERE id = NULLIF(p_data->>'clientId', '')::INT OR (document IS NOT NULL AND document = p_data->>'clientDocument') LIMIT 1),
+        "currency" = p_data->>'currency',
+        "exchangeRate" = NULLIF(p_data->>'exchangeRate', '')::FLOAT,
+        "branchId" = (SELECT id FROM public."Branch" WHERE id = NULLIF(p_data->>'branchId', '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(p_data->>'branchCode')) LIMIT 1),
+        "implantId" = (SELECT id FROM public."Implant" WHERE id = NULLIF(p_data->>'implantId', '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(p_data->>'implantCode')) LIMIT 1),
+        "sellerId" = (SELECT id FROM public."Seller" WHERE id = NULLIF(p_data->>'sellerId', '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(p_data->>'sellerCode')) LIMIT 1),
+        "ticketPrinterId" = (SELECT id FROM public."TicketPrinter" WHERE id = NULLIF(p_data->>'ticketPrinterId', '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(p_data->>'ticketPrinterCode')) LIMIT 1),
+        "commissionPercentage" = NULLIF(p_data->>'commissionPercentage', '')::FLOAT,
+        "chargesAndTaxes" = ROUND(NULLIF(p_data->>'chargesAndTaxes', '')::numeric, v_decimals)::double precision,
+        "totalAmount" = ROUND(NULLIF(p_data->>'totalAmount', '')::numeric, v_decimals)::double precision,
+        "state" = COALESCE(p_data->>'state', 'Nuevo'),
+        "stateDescription" = CASE WHEN COALESCE(v_old_state, '') <> COALESCE(p_data->>'state', 'Nuevo') THEN p_data->>'stateDescription' ELSE "stateDescription" END,
+        "stateUpdatedAt" = CASE WHEN COALESCE(v_old_state, '') <> COALESCE(p_data->>'state', 'Nuevo') THEN CURRENT_TIMESTAMP ELSE "stateUpdatedAt" END,
+        "date" = CURRENT_TIMESTAMP,
+        "destination" = p_data->>'destination',
+        "startDate" = CASE WHEN p_data->>'startDate' IS NOT NULL AND p_data->>'startDate' <> '' THEN (p_data->>'startDate')::TIMESTAMP ELSE NULL END,
+        "endDate" = CASE WHEN p_data->>'endDate' IS NOT NULL AND p_data->>'endDate' <> '' THEN (p_data->>'endDate')::TIMESTAMP ELSE NULL END,
+        "passengerFirstName" = v_pax_first_name,
+        "passengerLastName" = v_pax_last_name,
+        "passenger" = v_pax_full_name,
+        "paxAdults" = NULLIF(p_data->>'paxAdults', '')::INT,
+        "paxChildren" = NULLIF(p_data->>'paxChildren', '')::INT,
+        "reservationCode" = p_data->>'reservationCode',
+        "copyFieldsToProducts" = COALESCE(NULLIF(p_data->>'copyFieldsToProducts', '')::BOOLEAN, TRUE),
+        "manualDescription" = p_data->>'manualDescription',
+        "observations" = p_data->>'observations',
+        "userId" = COALESCE(
+            CASE
+                WHEN "userId" IS NULL OR "userId" = 1 THEN (
+                    SELECT u.id
+                    FROM public."TicketPrinter" tp
+                    JOIN public."User" u ON (
+                        u."ticketPrinterId" = tp.id
+                        OR (NULLIF(TRIM(tp.email), '') IS NOT NULL AND LOWER(TRIM(u.email)) = LOWER(TRIM(tp.email)))
+                        OR (NULLIF(TRIM(tp.name), '') IS NOT NULL AND UPPER(TRIM(u.name)) = UPPER(TRIM(tp.name)))
+                    )
+                    WHERE tp.id = COALESCE(
+                        (SELECT id FROM public."TicketPrinter" WHERE id = NULLIF(p_data->>'ticketPrinterId', '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(p_data->>'ticketPrinterCode')) LIMIT 1),
+                        "ticketPrinterId"
+                    )
+                    ORDER BY u.id ASC
+                    LIMIT 1
+                )
+                ELSE "userId"
+            END,
+            "userId",
+            v_acting_user_id
+        )
+    WHERE id = p_id;
+
+    -- Insertar historial de estado y modificación con usuario, fecha, hora y metadata de cambios
+    IF COALESCE(v_old_state, '') <> COALESCE(p_data->>'state', v_old_state, 'Nuevo') THEN
+        INSERT INTO public."QuotationStateHistory" ("quotationId", "state", "description", "createdAt", "userId", "metadata")
+        VALUES (
+            p_id, 
+            COALESCE(p_data->>'state', 'Nuevo'), 
+            COALESCE(NULLIF(p_data->>'stateDescription', ''), 'Cambio de estado a ' || COALESCE(p_data->>'state', 'Nuevo')), 
+            CURRENT_TIMESTAMP, 
+            v_acting_user_id,
+            p_data
+        );
+    ELSE
+        INSERT INTO public."QuotationStateHistory" ("quotationId", "state", "description", "createdAt", "userId", "metadata")
+        VALUES (
+            p_id, 
+            'MODIFICADO', 
+            COALESCE(NULLIF(p_data->>'stateDescription', ''), 'Modificación de cotización y actualización de datos'), 
+            CURRENT_TIMESTAMP, 
+            v_acting_user_id,
+            p_data
+        );
+    END IF;
+
+    DELETE FROM public."QuotationCombo" WHERE "quotationId" = p_id;
+    FOR v_combo IN SELECT * FROM jsonb_to_recordset(p_data->'combos') AS x("comboId" INT, "id" INT)
+    LOOP
+        INSERT INTO public."QuotationCombo" ("quotationId", "comboId")
+        VALUES (p_id, COALESCE(v_combo."comboId", v_combo.id));
+    END LOOP;
+
+    DELETE FROM public."QuotationManualService" WHERE "quotationId" = p_id;
+    IF p_data->'manualServices' IS NOT NULL AND jsonb_typeof(p_data->'manualServices') = 'array' THEN
+        FOR v_manual IN SELECT * FROM jsonb_to_recordset(p_data->'manualServices') AS x(
+            "providerName" TEXT, "serviceName" TEXT, "cost" FLOAT, "salePrice" FLOAT, "utility" FLOAT
+        )
+        LOOP
+            INSERT INTO public."QuotationManualService" (
+                "quotationId", "providerName", "serviceName", "cost", "salePrice", "utility"
+            ) VALUES (
+                p_id, 
+                v_manual."providerName", 
+                v_manual."serviceName", 
+                COALESCE(v_manual."cost", 0), 
+                COALESCE(v_manual."salePrice", 0), 
+                COALESCE(v_manual."utility", COALESCE(v_manual."salePrice", 0) - COALESCE(v_manual."cost", 0))
+            );
+        END LOOP;
+    END IF;
+
+    DELETE FROM public."QuotationProduct" WHERE "quotationId" = p_id;
+    FOR v_item IN SELECT * FROM jsonb_to_recordset(COALESCE(p_data->'items', '[]'::jsonb)) AS x(
+                      "productId" INT, "productCode" TEXT, quantity INT, price FLOAT, cost FLOAT, "providerId" TEXT, "prestadoraId" TEXT,
+                      "providerCode" TEXT, "prestadoraCode" TEXT,
+                      "checkIn" TEXT, "checkOut" TEXT, "nights" INT, "mainTaxId" TEXT,
+                      "paxAdults" INT, "paxChildren" INT, "serviceType" TEXT, "destination" TEXT,
+                      "reservationCode" TEXT, "sellerCommission" FLOAT, "ticketPrinterCommission" FLOAT,
+                      "comboId" TEXT, "appliedTaxes" JSONB, "passengers" JSONB, "variables" JSONB, "payments" JSONB, "inNationality" INT,
+                      "service" TEXT, "servicios" TEXT, "descripcion" TEXT, 
+                      "passengerFirstName" TEXT, "passengerLastName" TEXT, "passenger" TEXT,
+                      "providerDueDate" TEXT, "providerInvoice" TEXT
+                  )
+    LOOP
+        v_item_pax_first := NULLIF(TRIM(v_item."passengerFirstName"), '');
+        v_item_pax_last := NULLIF(TRIM(v_item."passengerLastName"), '');
+        IF v_item_pax_first IS NULL AND v_item_pax_last IS NULL AND NULLIF(TRIM(v_item."passenger"), '') IS NOT NULL THEN
+            IF POSITION(' ' IN TRIM(v_item."passenger")) = 0 THEN
+                v_item_pax_first := TRIM(v_item."passenger");
+                v_item_pax_last := '';
+            ELSE
+                v_item_pax_first := SPLIT_PART(TRIM(v_item."passenger"), ' ', 1);
+                v_item_pax_last := SUBSTRING(TRIM(v_item."passenger") FROM POSITION(' ' IN TRIM(v_item."passenger")) + 1);
+            END IF;
+        END IF;
+
+        IF COALESCE(NULLIF(p_data->>'copyFieldsToProducts', '')::BOOLEAN, TRUE) AND v_item_pax_first IS NULL AND v_item_pax_last IS NULL THEN
+            v_item_pax_first := v_pax_first_name;
+            v_item_pax_last := v_pax_last_name;
+        END IF;
+
+        v_item_pax_full := NULLIF(TRIM(COALESCE(v_item_pax_first, '') || ' ' || COALESCE(v_item_pax_last, '')), '');
+
+        INSERT INTO public."QuotationProduct" (
+            "quotationId", "productId", "quantity", "price", "cost", "providerId", "prestadoraId",
+            "checkInDate", "checkOutDate", "nights", "paxAdults", "paxChildren",
+            "serviceType", "destination", "reservationCode", "sellerCommission", 
+            "ticketPrinterCommission", "comboId", "mainTaxId", "inNationality",
+            "service", "servicios", "descripcion", 
+            "passengerFirstName", "passengerLastName", "passenger",
+            "providerDueDate", "providerInvoice"
+        ) VALUES (
+            p_id,
+            (SELECT id FROM public."Product" WHERE id = v_item."productId" OR (code IS NOT NULL AND UPPER(code) = UPPER(v_item."productCode")) LIMIT 1),
+            v_item.quantity, 
+            ROUND(v_item.price::numeric, v_decimals)::double precision, 
+            ROUND(v_item.cost::numeric, v_decimals)::double precision, 
+            (SELECT id FROM public."Provider" WHERE id = NULLIF(v_item."providerId", '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(v_item."providerCode")) LIMIT 1),
+            (SELECT id FROM public."Prestadora" WHERE id = NULLIF(v_item."prestadoraId", '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(v_item."prestadoraCode")) LIMIT 1),
+            CASE WHEN v_item."checkIn" IS NOT NULL AND v_item."checkIn" <> '' THEN v_item."checkIn"::TIMESTAMP ELSE NULL END,
+            CASE WHEN v_item."checkOut" IS NOT NULL AND v_item."checkOut" <> '' THEN v_item."checkOut"::TIMESTAMP ELSE NULL END,
+            v_item.nights, v_item."paxAdults", v_item."paxChildren",
+            v_item."serviceType", v_item."destination", v_item."reservationCode", 
+            ROUND(v_item."sellerCommission"::numeric, v_decimals)::double precision,
+            ROUND(v_item."ticketPrinterCommission"::numeric, v_decimals)::double precision, 
+            NULLIF(v_item."comboId", '')::INT, NULLIF(v_item."mainTaxId", '')::INT, COALESCE(v_item."inNationality", 1),
+            COALESCE(v_item."service", v_item."servicios"), COALESCE(v_item."servicios", v_item."service"), v_item."descripcion",
+            v_item_pax_first,
+            v_item_pax_last,
+            v_item_pax_full,
+            CASE WHEN v_item."providerDueDate" IS NOT NULL AND v_item."providerDueDate" <> '' THEN v_item."providerDueDate"::TIMESTAMP ELSE NULL END,
+            v_item."providerInvoice"
+        ) RETURNING id INTO v_quotation_product_id;
+
+        IF v_item.passengers IS NOT NULL THEN
+            FOR v_pax IN SELECT * FROM jsonb_to_recordset(v_item.passengers) AS x("firstName" TEXT, "lastName" TEXT, name TEXT, document TEXT)
+            LOOP
+                v_sub_pax_first := NULLIF(TRIM(v_pax."firstName"), '');
+                v_sub_pax_last := NULLIF(TRIM(v_pax."lastName"), '');
+                IF v_sub_pax_first IS NULL AND v_sub_pax_last IS NULL AND NULLIF(TRIM(v_pax.name), '') IS NOT NULL THEN
+                    IF POSITION(' ' IN TRIM(v_pax.name)) = 0 THEN
+                        v_sub_pax_first := TRIM(v_pax.name);
+                        v_sub_pax_last := '';
+                    ELSE
+                        v_sub_pax_first := SPLIT_PART(TRIM(v_pax.name), ' ', 1);
+                        v_sub_pax_last := SUBSTRING(TRIM(v_pax.name) FROM POSITION(' ' IN TRIM(v_pax.name)) + 1);
+                    END IF;
+                END IF;
+                v_sub_pax_full := COALESCE(NULLIF(TRIM(COALESCE(v_sub_pax_first, '') || ' ' || COALESCE(v_sub_pax_last, '')), ''), v_pax.name, '');
+
+                INSERT INTO public."QuotationProductPassenger" ("quotationProductId", "firstName", "lastName", "name", "document")
+                VALUES (v_quotation_product_id, v_sub_pax_first, v_sub_pax_last, v_sub_pax_full, COALESCE(v_pax.document, ''));
+            END LOOP;
+        END IF;
+
+        IF v_item."appliedTaxes" IS NOT NULL THEN
+            FOR v_tax IN SELECT * FROM jsonb_to_recordset(v_item."appliedTaxes") AS x("chargeAndTaxId" INT, "explicitAmount" FLOAT)
+            LOOP
+                INSERT INTO public."QuotationProductTax" (
+                    "quotationProductId", "chargeAndTaxId", "valueSnapshot", "valueTypeSnapshot", "explicitAmount", "isMain"
+                )
+                SELECT v_quotation_product_id, ct.id, ct.value, ct."valueType", 
+                       ROUND(v_tax."explicitAmount"::numeric, v_decimals)::double precision, 
+                       CASE WHEN NULLIF(v_item."mainTaxId", '')::INT = ct.id THEN TRUE ELSE FALSE END
+                FROM public."ChargeAndTax" ct
+                WHERE ct.id = v_tax."chargeAndTaxId";
+            END LOOP;
+        END IF;
+
+        IF v_item.variables IS NOT NULL THEN
+            FOR v_var IN SELECT * FROM jsonb_to_recordset(v_item.variables) AS x("masterVariableId" INT, value TEXT)
+            LOOP
+                INSERT INTO public."QuotationProductVariable" ("quotationProductId", "masterVariableId", "value")
+                VALUES (v_quotation_product_id, v_var."masterVariableId", v_var.value);
+            END LOOP;
+        END IF;
+
+        IF v_item.payments IS NOT NULL THEN
+            FOR v_pmt IN SELECT * FROM jsonb_to_recordset(v_item.payments) AS x(
+                "amount" FLOAT, "paymentMethod" TEXT, "date" TEXT, "reference" TEXT,
+                "creditCardId" INT, "cardNumber" TEXT, "authorizationCode" TEXT, "voucher" TEXT, "expirationDate" TEXT
+            )
+            LOOP
+                INSERT INTO public."QuotationProductPayment" (
+                    "quotationProductId", "amount", "paymentMethod", "reference", "date",
+                    "creditCardId", "cardNumber", "authorizationCode", "voucher", "expirationDate"
+                ) VALUES (
+                    v_quotation_product_id, 
+                    ROUND(v_pmt."amount"::numeric, v_decimals)::double precision, 
+                    v_pmt."paymentMethod", v_pmt."reference",
+                    CASE WHEN v_pmt."date" IS NOT NULL AND v_pmt."date" <> '' THEN v_pmt."date"::TIMESTAMP ELSE CURRENT_TIMESTAMP END,
+                    v_pmt."creditCardId", v_pmt."cardNumber", v_pmt."authorizationCode", v_pmt."voucher", v_pmt."expirationDate"
+                );
+            END LOOP;
+        END IF;
+    END LOOP;
+
+    -- Recalcular valores financieros
+    SELECT 
+        COALESCE(SUM(qp.cost), 0.0), 
+        COALESCE(SUM(
+            qp.price * qp.quantity + COALESCE((
+                SELECT SUM(qpt2."explicitAmount")
+                FROM public."QuotationProductTax" qpt2
+                JOIN public."ChargeAndTax" ct2 ON ct2.id = qpt2."chargeAndTaxId"
+                LEFT JOIN public."ChargeAndTax" target_ct ON target_ct.id = ct2."targetTaxId"
+                WHERE qpt2."quotationProductId" = qp.id
+                  AND COALESCE(qpt2."isMain", false) = false
+                  AND qpt2."chargeAndTaxId" <> COALESCE(qp."mainTaxId", -1)
+                  AND ct2."targetTaxId" IS NOT NULL
+                  AND (
+                      target_ct.type = 'PRINCIPAL' OR target_ct."isEditable" = false OR target_ct.code = 'TAR' OR target_ct.name ILIKE '%TARIFA%' OR target_ct.id = qp."mainTaxId"
+                  )
+            ), 0.0)
+        ), 0.0)
+    INTO v_costo_total, v_valor_base
+    FROM public."QuotationProduct" qp
+    WHERE qp."quotationId" = p_id;
+
+    SELECT COALESCE(value = 'true', FALSE) INTO v_mostrar_totalizacion
+    FROM public."SystemParameter"
+    WHERE code = 'MOSTRAR_TOTALIZACION_COTIZACION';
+
+    v_comision_freelance := COALESCE(NULLIF(p_data->>'comisionFreelancePercentage', '')::DOUBLE PRECISION, 0.0);
+
+    IF v_mostrar_totalizacion THEN
+        v_comision_utilidad := ROUND(public.fn_calcular_porcentaje_comision(public.fn_calcular_utilidad(v_valor_base, v_costo_total), v_valor_base)::NUMERIC, 2)::DOUBLE PRECISION;
+        v_comision_propia := v_comision_utilidad - v_comision_freelance;
+    ELSE
+        v_comision_propia := public.fn_calcular_comision_resta(
+            COALESCE(NULLIF(p_data->>'comisionTotalPercentage', '')::DOUBLE PRECISION, COALESCE(NULLIF(p_data->>'commissionPercentage', '')::DOUBLE PRECISION, 0.0)),
+            v_comision_freelance
+        );
+    END IF;
+
+    UPDATE public."Quotation"
+    SET 
+        "totalAmount" = COALESCE(
+            NULLIF(p_data->>'totalAmount', '')::DOUBLE PRECISION,
+            ROUND((COALESCE("chargesAndTaxes", 0) + 
+                COALESCE((SELECT SUM(qp.price * qp.quantity) FROM public."QuotationProduct" qp WHERE qp."quotationId" = p_id), 0.0) +
+                COALESCE((SELECT SUM(qpt."explicitAmount") FROM public."QuotationProductTax" qpt JOIN public."QuotationProduct" qp ON qpt."quotationProductId" = qp.id WHERE qp."quotationId" = p_id AND COALESCE(qpt."isMain", false) = false AND qpt."chargeAndTaxId" <> COALESCE(qp."mainTaxId", -1)), 0.0)
+            )::numeric, v_decimals)::double precision
+        ),
+        "costoTotal" = ROUND(v_costo_total::numeric, v_decimals)::double precision,
+        "valorBase" = ROUND(v_valor_base::numeric, v_decimals)::double precision,
+        "comisionTotalPercentage" = COALESCE(NULLIF(p_data->>'comisionTotalPercentage', '')::DOUBLE PRECISION, COALESCE(NULLIF(p_data->>'commissionPercentage', '')::DOUBLE PRECISION, 0.0)),
+        "comisionFreelancePercentage" = v_comision_freelance,
+        "comisionPropiaPercentage" = v_comision_propia,
+        "commissionPercentage" = v_comision_propia,
+        "utilidad" = ROUND(public.fn_calcular_utilidad(v_valor_base, v_costo_total)::numeric, v_decimals)::double precision,
+        "comisionUtilidadPercentage" = public.fn_calcular_porcentaje_comision(
+            public.fn_calcular_utilidad(v_valor_base, v_costo_total),
+            v_valor_base
+        ),
+        "comisionFreelanceValue" = ROUND(public.fn_calcular_valor_comision(v_comision_freelance, v_valor_base)::numeric, v_decimals)::double precision,
+        "comisionPropiaValue" = ROUND(public.fn_calcular_valor_comision(v_comision_propia, v_valor_base)::numeric, v_decimals)::double precision
+    WHERE id = p_id;
+
+    p_mensaje_resultado := 'SUCCESS: Cotización ' || p_id || ' actualizada correctamente.';
+
+    -- Registrar en Auditoría
+    CALL public."spLogRegistrar"(
+        p_acting_user_id, 
+        'QUOTATION', 
+        'UPDATE', 
+        'Se actualizó la cotización con ID ' || p_id, 
+        p_data, 
+        v_quotation_product_id -- Reutilizamos variable para el logId temporal
+    );
+
+EXCEPTION
+    WHEN OTHERS THEN
+        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+END;
+$$;
+
+
+--
+-- Name: spCotizacionActualizarEstado(jsonb); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public."spCotizacionActualizarEstado"(IN p_response jsonb)
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    CALL public.spCotizacionActualizarEstado(p_response);
+END;
+$$;
+
+
+--
+-- Name: spCotizacionActualizarEstadoManual(integer, text, text, integer, text); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public."spCotizacionActualizarEstadoManual"(IN p_quotation_id integer, IN p_state text, IN p_description text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text)
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    CALL public.spCotizacionActualizarEstadoManual(p_quotation_id, p_state, p_description, p_acting_user_id, p_mensaje_resultado);
+END;
+$$;
+
+
+--
+-- Name: spCotizacionAnular(integer, text, integer, text); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public."spCotizacionAnular"(IN p_quotation_id integer, IN p_motivo text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text)
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    CALL public.spCotizacionAnular(p_quotation_id, p_motivo, p_acting_user_id, p_mensaje_resultado);
+END;
+$$;
+
+
+--
 -- Name: spCotizacionCrear(jsonb, integer, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public."spCotizacionCrear"(IN p_data jsonb, IN p_acting_user_id integer, INOUT p_quotation_id integer, INOUT p_mensaje_resultado text)
+CREATE PROCEDURE public."spCotizacionCrear"(IN p_data jsonb, IN p_acting_user_id integer, INOUT p_quotation_id integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
-    AS $$
-DECLARE
-    v_internal_number TEXT;
-    v_quotation_id INT;
-    v_item RECORD;
-    v_tax RECORD;
-    v_pax RECORD;
-    v_var RECORD;
-    v_pmt RECORD;
-    v_combo RECORD;
-    v_manual RECORD;
-    v_quotation_product_id INT;
-    -- Variables para validación de campos obligatorios dinámicos
-    v_val_item JSONB;
-    v_val_prod_id INT;
-    v_mandatory_fields JSONB;
-    v_field_key TEXT;
-    v_model TEXT;
-    v_field_name TEXT;
-    v_prod_desc TEXT;
-    v_has_passengers BOOLEAN;
-    v_has_empty_pax_name BOOLEAN;
-    v_has_payments BOOLEAN;
-    v_json_field_name TEXT;
-    -- Variables para validación de variables obligatorias específicas del cliente
-    v_client_id INT;
-    v_client_mandatory_vars JSONB;
-    v_client_var_id_text TEXT;
-    v_req_var_id INT;
-    v_req_var_name TEXT;
-    v_item_json JSONB;
-    v_item_prod_id INT;
-    v_item_prod_desc TEXT;
-    v_has_var BOOLEAN;
-    -- Variables para cálculos financieros
-    v_mostrar_totalizacion BOOLEAN;
-    v_comision_utilidad DOUBLE PRECISION;
-    v_comision_freelance DOUBLE PRECISION;
-    v_comision_propia DOUBLE PRECISION;
-    v_costo_total DOUBLE PRECISION;
-    v_valor_base DOUBLE PRECISION;
-    v_decimals INT;
-BEGIN
-    -- Validaciones
-    IF NULLIF(p_data->>'clientId', '') IS NULL THEN
-        p_mensaje_resultado := 'ERROR: El campo Cliente es obligatorio.';
-        RETURN;
-    END IF;
-
-    IF p_data->'items' IS NULL OR jsonb_array_length(p_data->'items') = 0 THEN
-        p_mensaje_resultado := 'ERROR: La cotización debe tener al menos un producto.';
-        RETURN;
-    END IF;
-
-    IF EXISTS (
-        SELECT 1 FROM jsonb_to_recordset(p_data->'items') AS x("productId" INT, "mainTaxId" TEXT)
-        WHERE "productId" IS NULL OR NULLIF("mainTaxId", '') IS NULL
-    ) THEN
-        p_mensaje_resultado := 'ERROR: Todos los productos deben tener un producto y un Cargo Principal seleccionado.';
-        RETURN;
-    END IF;
-
-    -- Validación de campos obligatorios dinámicos por producto
-    FOR v_val_item IN SELECT jsonb_array_elements(p_data->'items')
-    LOOP
-        v_val_prod_id := (v_val_item->>'productId')::INT;
-        
-        SELECT "mandatoryFields", "description" 
-        INTO v_mandatory_fields, v_prod_desc 
-        FROM public."Product" 
-        WHERE id = v_val_prod_id;
-
-        v_prod_desc := COALESCE(v_prod_desc, 'Producto #' || v_val_prod_id);
-
-        IF v_mandatory_fields IS NOT NULL AND jsonb_typeof(v_mandatory_fields) = 'array' THEN
-            FOR v_field_key IN SELECT jsonb_array_elements_text(v_mandatory_fields)
-            LOOP
-                v_model := split_part(v_field_key, '.', 1);
-                v_field_name := split_part(v_field_key, '.', 2);
-
-                IF v_model = 'Quotation' THEN
-                    IF NULLIF(p_data->>v_field_name, '') IS NULL THEN
-                        p_mensaje_resultado := 'ERROR: El producto "' || v_prod_desc || '" requiere completar el campo general "' || v_field_name || '".';
-                        RETURN;
-                    END IF;
-                ELSIF v_model = 'QuotationProduct' THEN
-                    v_json_field_name := v_field_name;
-                    IF v_field_name = 'checkInDate' THEN
-                        v_json_field_name := 'checkIn';
-                    ELSIF v_field_name = 'checkOutDate' THEN
-                        v_json_field_name := 'checkOut';
-                    ELSIF v_field_name = 'description' THEN
-                        v_json_field_name := 'descripcion';
-                    ELSIF v_field_name = 'service' THEN
-                        IF NULLIF(v_val_item->>'service', '') IS NULL AND v_val_item->>'servicios' IS NOT NULL THEN
-                            v_json_field_name := 'servicios';
-                        END IF;
-                    END IF;
-
-                    IF v_field_name = 'passengers' THEN
-                        v_has_passengers := FALSE;
-                        v_has_empty_pax_name := FALSE;
-                        
-                        IF v_val_item->'passengers' IS NOT NULL AND jsonb_typeof(v_val_item->'passengers') = 'array' THEN
-                            SELECT COALESCE(jsonb_array_length(v_val_item->'passengers') > 0, FALSE) INTO v_has_passengers;
-                            SELECT EXISTS (
-                                SELECT 1 FROM jsonb_to_recordset(v_val_item->'passengers') AS p(name TEXT)
-                                WHERE p.name IS NULL OR trim(p.name) = ''
-                            ) INTO v_has_empty_pax_name;
-                        END IF;
-
-                        IF NOT v_has_passengers OR v_has_empty_pax_name THEN
-                            p_mensaje_resultado := 'ERROR: El producto "' || v_prod_desc || '" requiere registrar al menos un pasajero con su nombre.';
-                            RETURN;
-                        END IF;
-                    ELSIF v_field_name = 'payments' THEN
-                        v_has_payments := FALSE;
-                        IF v_val_item->'payments' IS NOT NULL AND jsonb_typeof(v_val_item->'payments') = 'array' THEN
-                            SELECT COALESCE(jsonb_array_length(v_val_item->'payments') > 0, FALSE) INTO v_has_payments;
-                        END IF;
-
-                        IF NOT v_has_payments THEN
-                            p_mensaje_resultado := 'ERROR: El producto "' || v_prod_desc || '" requiere registrar al menos un pago.';
-                            RETURN;
-                        END IF;
-                    ELSE
-                        IF NULLIF(v_val_item->>v_json_field_name, '') IS NULL THEN
-                            p_mensaje_resultado := 'ERROR: El producto "' || v_prod_desc || '" requiere completar el campo "' || v_field_name || '".';
-                            RETURN;
-                        END IF;
-                    END IF;
-                END IF;
-            END LOOP;
-        END IF;
-    END LOOP;
-
-    -- Validación de variables obligatorias específicas del cliente
-    v_client_id := NULLIF(p_data->>'clientId', '')::INT;
-    IF v_client_id IS NOT NULL THEN
-        SELECT "mandatoryVariables" INTO v_client_mandatory_vars
-        FROM public."Client"
-        WHERE id = v_client_id;
-
-        IF v_client_mandatory_vars IS NOT NULL AND jsonb_typeof(v_client_mandatory_vars) = 'array' AND jsonb_array_length(v_client_mandatory_vars) > 0 THEN
-            FOR v_client_var_id_text IN SELECT jsonb_array_elements_text(v_client_mandatory_vars)
-            LOOP
-                v_req_var_id := v_client_var_id_text::INT;
-                
-                SELECT "name" INTO v_req_var_name FROM public."MasterVariable" WHERE id = v_req_var_id;
-                v_req_var_name := COALESCE(v_req_var_name, 'Variable #' || v_req_var_id);
-
-                FOR v_item_json IN SELECT jsonb_array_elements(p_data->'items')
-                LOOP
-                    v_item_prod_id := (v_item_json->>'productId')::INT;
-                    SELECT "description" INTO v_item_prod_desc FROM public."Product" WHERE id = v_item_prod_id;
-                    v_item_prod_desc := COALESCE(v_item_prod_desc, 'Producto #' || v_item_prod_id);
-
-                    SELECT EXISTS (
-                        SELECT 1 FROM jsonb_to_recordset(v_item_json->'variables') AS v("masterVariableId" INT, value TEXT)
-                        WHERE v."masterVariableId" = v_req_var_id AND NULLIF(trim(v.value), '') IS NOT NULL
-                    ) INTO v_has_var;
-
-                    IF NOT v_has_var THEN
-                        p_mensaje_resultado := 'ERROR: El cliente requiere completar la variable adicional "' || v_req_var_name || '" en el producto "' || v_item_prod_desc || '".';
-                        RETURN;
-                    END IF;
-                END LOOP;
-            END LOOP;
-        END IF;
-    END IF;
-
-    -- Obtener decimales de la moneda
-    v_decimals := public.fn_obtener_decimales_moneda(p_data->>'currency');
-
-    v_internal_number := NULLIF(p_data->>'consecutivo', '');
-
-    INSERT INTO public."Quotation" (
-        "internalNumber", "date", "clientId", "currency", "exchangeRate", 
-        "branchId", "implantId", "sellerId", "ticketPrinterId", 
-        "baseCommissionable", "commissionPercentage", "chargesAndTaxes", 
-        "totalAmount", "userId", "state", "stateDescription", "stateUpdatedAt",
-        "destination", "startDate", "endDate", "passenger", "paxAdults", "paxChildren",
-        "reservationCode", "copyFieldsToProducts", "manualDescription"
-    ) VALUES (
-        COALESCE(v_internal_number, 'TEMP_' || gen_random_uuid()::text), CURRENT_TIMESTAMP, NULLIF(p_data->>'clientId', '')::INT, p_data->>'currency', NULLIF(p_data->>'exchangeRate', '')::FLOAT,
-        NULLIF(p_data->>'branchId', '')::INT, NULLIF(p_data->>'implantId', '')::INT, NULLIF(p_data->>'sellerId', '')::INT, NULLIF(p_data->>'ticketPrinterId', '')::INT,
-        0, NULLIF(p_data->>'commissionPercentage', '')::FLOAT, ROUND(NULLIF(p_data->>'chargesAndTaxes', '')::numeric, v_decimals)::double precision,
-        ROUND(NULLIF(p_data->>'totalAmount', '')::numeric, v_decimals)::double precision, p_acting_user_id, 'NUEVO', 'Creación de cotización', CURRENT_TIMESTAMP,
-        p_data->>'destination', 
-        CASE WHEN p_data->>'startDate' IS NOT NULL AND p_data->>'startDate' <> '' THEN (p_data->>'startDate')::TIMESTAMP ELSE NULL END,
-        CASE WHEN p_data->>'endDate' IS NOT NULL AND p_data->>'endDate' <> '' THEN (p_data->>'endDate')::TIMESTAMP ELSE NULL END,
-        p_data->>'passenger',
-        NULLIF(p_data->>'paxAdults', '')::INT,
-        NULLIF(p_data->>'paxChildren', '')::INT,
-        p_data->>'reservationCode',
-        COALESCE(NULLIF(p_data->>'copyFieldsToProducts', '')::BOOLEAN, TRUE),
-        p_data->>'manualDescription'
-    ) RETURNING id INTO v_quotation_id;
-
-    IF v_internal_number IS NULL OR v_internal_number = '' THEN
-        v_internal_number := v_quotation_id::text;
-        UPDATE public."Quotation"
-        SET "internalNumber" = v_internal_number
-        WHERE id = v_quotation_id;
-    END IF;
-
-    -- Insertar historial de estado inicial
-    INSERT INTO public."QuotationStateHistory" ("quotationId", "state", "description", "createdAt", "userId")
-    VALUES (v_quotation_id, 'NUEVO', 'Creación de cotización', CURRENT_TIMESTAMP, p_acting_user_id);
-
-    FOR v_combo IN SELECT * FROM jsonb_to_recordset(p_data->'combos') AS x("comboId" INT, "id" INT)
-    LOOP
-        DECLARE
-            v_combo_real_id INT := COALESCE(v_combo."comboId", v_combo.id);
-            v_cupos_disponibles INT;
-            v_combo_name TEXT;
-        BEGIN
-            SELECT "cupos", "name" INTO v_cupos_disponibles, v_combo_name
-            FROM public."Combo" WHERE id = v_combo_real_id;
-
-            IF v_cupos_disponibles IS NOT NULL AND v_cupos_disponibles <= 0 THEN
-                p_mensaje_resultado := 'ERROR: El combo "' || COALESCE(v_combo_name, v_combo_real_id::TEXT) || '" no tiene cupos disponibles.';
-                RETURN;
-            END IF;
-
-            INSERT INTO public."QuotationCombo" ("quotationId", "comboId")
-            VALUES (v_quotation_id, v_combo_real_id);
-
-            -- Descontar 1 cupo
-            UPDATE public."Combo" SET "cupos" = "cupos" - 1 WHERE id = v_combo_real_id;
-        END;
-    END LOOP;
-
-    IF p_data->'manualServices' IS NOT NULL AND jsonb_typeof(p_data->'manualServices') = 'array' THEN
-        FOR v_manual IN SELECT * FROM jsonb_to_recordset(p_data->'manualServices') AS x(
-            "providerName" TEXT, "serviceName" TEXT, "cost" FLOAT, "salePrice" FLOAT, "utility" FLOAT
-        )
-        LOOP
-            INSERT INTO public."QuotationManualService" (
-                "quotationId", "providerName", "serviceName", "cost", "salePrice", "utility"
-            ) VALUES (
-                v_quotation_id, 
-                v_manual."providerName", 
-                v_manual."serviceName", 
-                COALESCE(v_manual."cost", 0), 
-                COALESCE(v_manual."salePrice", 0), 
-                COALESCE(v_manual."utility", COALESCE(v_manual."salePrice", 0) - COALESCE(v_manual."cost", 0))
-            );
-        END LOOP;
-    END IF;
-
-    FOR v_item IN SELECT * FROM jsonb_to_recordset(p_data->'items') AS x(
-                      "productId" INT, quantity INT, price FLOAT, cost FLOAT, "providerId" TEXT, "prestadoraId" TEXT,
-                      "checkIn" TEXT, "checkOut" TEXT, "nights" INT, "mainTaxId" TEXT,
-                      "paxAdults" INT, "paxChildren" INT, "serviceType" TEXT, "destination" TEXT,
-                      "reservationCode" TEXT, "sellerCommission" FLOAT, "ticketPrinterCommission" FLOAT,
-                      "comboId" TEXT, "appliedTaxes" JSONB, "passengers" JSONB, "variables" JSONB, "payments" JSONB, "inNationality" INT,
-                      "service" TEXT, "servicios" TEXT, "descripcion" TEXT, "passenger" TEXT
-                  )
-    LOOP
-        INSERT INTO public."QuotationProduct" (
-            "quotationId", "productId", "quantity", "price", "cost", "providerId", "prestadoraId",
-            "checkInDate", "checkOutDate", "nights", "paxAdults", "paxChildren",
-            "serviceType", "destination", "reservationCode", "sellerCommission", 
-            "ticketPrinterCommission", "comboId", "mainTaxId", "inNationality",
-            "service", "servicios", "descripcion", "passenger"
-        ) VALUES (
-            v_quotation_id, v_item."productId", v_item.quantity, 
-            ROUND(v_item.price::numeric, v_decimals)::double precision, 
-            ROUND(v_item.cost::numeric, v_decimals)::double precision, 
-            NULLIF(v_item."providerId", '')::INT, NULLIF(v_item."prestadoraId", '')::INT,
-            CASE WHEN v_item."checkIn" IS NOT NULL AND v_item."checkIn" <> '' THEN v_item."checkIn"::TIMESTAMP ELSE NULL END,
-            CASE WHEN v_item."checkOut" IS NOT NULL AND v_item."checkOut" <> '' THEN v_item."checkOut"::TIMESTAMP ELSE NULL END,
-            v_item.nights, v_item."paxAdults", v_item."paxChildren",
-            v_item."serviceType", v_item."destination", v_item."reservationCode", 
-            ROUND(v_item."sellerCommission"::numeric, v_decimals)::double precision,
-            ROUND(v_item."ticketPrinterCommission"::numeric, v_decimals)::double precision, 
-            NULLIF(v_item."comboId", '')::INT, NULLIF(v_item."mainTaxId", '')::INT, COALESCE(v_item."inNationality", 1),
-            COALESCE(v_item."service", v_item."servicios"), COALESCE(v_item."servicios", v_item."service"), v_item."descripcion",
-            v_item."passenger"
-        ) RETURNING id INTO v_quotation_product_id;
-
-        IF v_item.passengers IS NOT NULL THEN
-            FOR v_pax IN SELECT * FROM jsonb_to_recordset(v_item.passengers) AS x(name TEXT, document TEXT)
-            LOOP
-                INSERT INTO public."QuotationProductPassenger" ("quotationProductId", "name", "document")
-                VALUES (v_quotation_product_id, v_pax.name, v_pax.document);
-            END LOOP;
-        END IF;
-
-        IF v_item."appliedTaxes" IS NOT NULL THEN
-            FOR v_tax IN SELECT * FROM jsonb_to_recordset(v_item."appliedTaxes") AS x("chargeAndTaxId" INT, "explicitAmount" FLOAT)
-            LOOP
-                INSERT INTO public."QuotationProductTax" (
-                    "quotationProductId", "chargeAndTaxId", "valueSnapshot", "valueTypeSnapshot", "explicitAmount", "isMain"
-                )
-                SELECT v_quotation_product_id, ct.id, ct.value, ct."valueType", 
-                       ROUND(v_tax."explicitAmount"::numeric, v_decimals)::double precision, 
-                       CASE WHEN NULLIF(v_item."mainTaxId", '')::INT = ct.id THEN TRUE ELSE FALSE END
-                FROM public."ChargeAndTax" ct
-                WHERE ct.id = v_tax."chargeAndTaxId";
-            END LOOP;
-        END IF;
-
-        IF v_item.variables IS NOT NULL THEN
-            FOR v_var IN SELECT * FROM jsonb_to_recordset(v_item.variables) AS x("masterVariableId" INT, value TEXT)
-            LOOP
-                INSERT INTO public."QuotationProductVariable" ("quotationProductId", "masterVariableId", "value")
-                VALUES (v_quotation_product_id, v_var."masterVariableId", v_var.value);
-            END LOOP;
-        END IF;
-
-        IF v_item.payments IS NOT NULL THEN
-            FOR v_pmt IN SELECT * FROM jsonb_to_recordset(v_item.payments) AS x(
-                "amount" FLOAT, "paymentMethod" TEXT, "date" TEXT, "reference" TEXT,
-                "creditCardId" INT, "cardNumber" TEXT, "authorizationCode" TEXT, "voucher" TEXT, "expirationDate" TEXT
-            )
-            LOOP
-                INSERT INTO public."QuotationProductPayment" (
-                    "quotationProductId", "amount", "paymentMethod", "reference", "date",
-                    "creditCardId", "cardNumber", "authorizationCode", "voucher", "expirationDate"
-                ) VALUES (
-                    v_quotation_product_id, 
-                    ROUND(v_pmt."amount"::numeric, v_decimals)::double precision, 
-                    v_pmt."paymentMethod", v_pmt."reference",
-                    CASE WHEN v_pmt."date" IS NOT NULL AND v_pmt."date" <> '' THEN v_pmt."date"::TIMESTAMP ELSE CURRENT_TIMESTAMP END,
-                    v_pmt."creditCardId", v_pmt."cardNumber", v_pmt."authorizationCode", v_pmt."voucher", v_pmt."expirationDate"
-                );
-            END LOOP;
-        END IF;
-    END LOOP;
-
-    -- Calcular y actualizar el totalAmount y los nuevos campos financieros
-    SELECT 
-        COALESCE(SUM(qp.cost), 0.0), 
-        COALESCE(SUM(
-            qp.price * qp.quantity + COALESCE((
-                SELECT SUM(qpt2."explicitAmount")
-                FROM public."QuotationProductTax" qpt2
-                JOIN public."ChargeAndTax" ct2 ON ct2.id = qpt2."chargeAndTaxId"
-                LEFT JOIN public."ChargeAndTax" target_ct ON target_ct.id = ct2."targetTaxId"
-                WHERE qpt2."quotationProductId" = qp.id
-                  AND qpt2."isMain" = false
-                  AND ct2."targetTaxId" IS NOT NULL
-                  AND (
-                      target_ct.type = 'PRINCIPAL' OR target_ct."isEditable" = false OR target_ct.code = 'TAR' OR target_ct.name ILIKE '%TARIFA%' OR target_ct.id = qp."mainTaxId"
-                  )
-            ), 0.0)
-        ), 0.0)
-    INTO v_costo_total, v_valor_base
-    FROM public."QuotationProduct" qp
-    WHERE qp."quotationId" = v_quotation_id;
-
-    SELECT COALESCE(value = 'true', FALSE) INTO v_mostrar_totalizacion
-    FROM public."SystemParameter"
-    WHERE code = 'MOSTRAR_TOTALIZACION_COTIZACION';
-
-    v_comision_freelance := COALESCE(NULLIF(p_data->>'comisionFreelancePercentage', '')::DOUBLE PRECISION, 0.0);
-
-    IF v_mostrar_totalizacion THEN
-        v_comision_utilidad := ROUND(public.fn_calcular_porcentaje_comision(public.fn_calcular_utilidad(v_valor_base, v_costo_total), v_valor_base)::NUMERIC, 2)::DOUBLE PRECISION;
-        v_comision_propia := v_comision_utilidad - v_comision_freelance;
-    ELSE
-        v_comision_propia := public.fn_calcular_comision_resta(
-            COALESCE(NULLIF(p_data->>'comisionTotalPercentage', '')::DOUBLE PRECISION, COALESCE(NULLIF(p_data->>'commissionPercentage', '')::DOUBLE PRECISION, 0.0)),
-            v_comision_freelance
-        );
-    END IF;
-
-    UPDATE public."Quotation"
-    SET 
-        "totalAmount" = ROUND((COALESCE("chargesAndTaxes", 0) + (
-            SELECT COALESCE(SUM(qpt."explicitAmount"), 0)
-            FROM public."QuotationProductTax" qpt
-            JOIN public."QuotationProduct" qp ON qpt."quotationProductId" = qp.id
-            WHERE qp."quotationId" = v_quotation_id
-        ))::numeric, v_decimals)::double precision,
-        "costoTotal" = ROUND(v_costo_total::numeric, v_decimals)::double precision,
-        "valorBase" = ROUND(v_valor_base::numeric, v_decimals)::double precision,
-        "comisionTotalPercentage" = COALESCE(NULLIF(p_data->>'comisionTotalPercentage', '')::DOUBLE PRECISION, COALESCE(NULLIF(p_data->>'commissionPercentage', '')::DOUBLE PRECISION, 0.0)),
-        "comisionFreelancePercentage" = v_comision_freelance,
-        "comisionPropiaPercentage" = v_comision_propia,
-        "commissionPercentage" = v_comision_propia,
-        "utilidad" = ROUND(public.fn_calcular_utilidad(v_valor_base, v_costo_total)::numeric, v_decimals)::double precision,
-        "comisionUtilidadPercentage" = public.fn_calcular_porcentaje_comision(
-            public.fn_calcular_utilidad(v_valor_base, v_costo_total),
-            v_valor_base
-        ),
-        "comisionFreelanceValue" = ROUND(public.fn_calcular_valor_comision(v_comision_freelance, v_valor_base)::numeric, v_decimals)::double precision,
-        "comisionPropiaValue" = ROUND(public.fn_calcular_valor_comision(v_comision_propia, v_valor_base)::numeric, v_decimals)::double precision
-    WHERE id = v_quotation_id;
-
-    p_quotation_id := v_quotation_id;
-    p_mensaje_resultado := 'SUCCESS: Cotización creada correctamente con ID ' || v_quotation_id;
-
-    -- Registrar en Auditoría
-    CALL public."spLogRegistrar"(
-        p_acting_user_id, 
-        'QUOTATION', 
-        'CREATE', 
-        'Se creó la cotización ' || v_internal_number || ' (ID: ' || v_quotation_id || ')', 
-        p_data, 
-        v_quotation_id -- Reutilizamos variable para el logId temporal
-    );
-
-EXCEPTION
-    WHEN OTHERS THEN
-        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
-END;
+    AS $$
+DECLARE
+    v_internal_number TEXT;
+    v_quotation_id INT;
+    v_item RECORD;
+    v_tax RECORD;
+    v_pax RECORD;
+    v_var RECORD;
+    v_pmt RECORD;
+    v_combo RECORD;
+    v_manual RECORD;
+    v_quotation_product_id INT;
+    -- Variables para validación de campos obligatorios dinámicos
+    v_val_item JSONB;
+    v_val_prod_id INT;
+    v_mandatory_fields JSONB;
+    v_field_key TEXT;
+    v_model TEXT;
+    v_field_name TEXT;
+    v_prod_desc TEXT;
+    v_has_passengers BOOLEAN;
+    v_has_empty_pax_name BOOLEAN;
+    v_has_payments BOOLEAN;
+    v_json_field_name TEXT;
+    -- Variables para validación de variables obligatorias específicas del cliente
+    v_client_id INT;
+    v_client_mandatory_vars JSONB;
+    v_client_var_id_text TEXT;
+    v_req_var_id INT;
+    v_req_var_name TEXT;
+    v_item_json JSONB;
+    v_item_prod_id INT;
+    v_item_prod_desc TEXT;
+    v_has_var BOOLEAN;
+    -- Variables para cálculos financieros
+    v_mostrar_totalizacion BOOLEAN;
+    v_comision_utilidad DOUBLE PRECISION;
+    v_comision_freelance DOUBLE PRECISION;
+    v_comision_propia DOUBLE PRECISION;
+    v_costo_total DOUBLE PRECISION;
+    v_valor_base DOUBLE PRECISION;
+    v_decimals INT;
+    v_acting_user_id INT := NULL;
+    v_tp_user_id INT := NULL;
+    v_permitir_sin_productos TEXT := '1';
+    -- Variables para nombres y apellidos separados de pasajeros
+    v_pax_first_name TEXT;
+    v_pax_last_name TEXT;
+    v_pax_full_name TEXT;
+    v_item_pax_first TEXT;
+    v_item_pax_last TEXT;
+    v_item_pax_full TEXT;
+    v_sub_pax_first TEXT;
+    v_sub_pax_last TEXT;
+    v_sub_pax_full TEXT;
+BEGIN
+    -- Resolución segura y determinista del usuario creador (Elaborado por)
+    IF NULLIF(p_data->>'userId', '') IS NOT NULL THEN
+        SELECT id INTO v_acting_user_id FROM public."User" WHERE id = NULLIF(p_data->>'userId', '')::INT LIMIT 1;
+    END IF;
+
+    IF v_acting_user_id IS NULL AND NULLIF(p_data->>'userEmail', '') IS NOT NULL THEN
+        SELECT id INTO v_acting_user_id FROM public."User" WHERE LOWER(TRIM(email)) = LOWER(TRIM(p_data->>'userEmail')) LIMIT 1;
+    END IF;
+
+    IF v_acting_user_id IS NULL AND p_acting_user_id IS NOT NULL THEN
+        SELECT id INTO v_acting_user_id FROM public."User" WHERE id = p_acting_user_id LIMIT 1;
+    END IF;
+
+    -- Si no vino usuario explícito en p_data (o cayó en el fallback 1 por sesión no enviada) y el Tiqueteador seleccionado corresponde a un Usuario del sistema, asignar ese Usuario creador
+    IF (v_acting_user_id IS NULL OR (v_acting_user_id = 1 AND NULLIF(p_data->>'userId', '') IS NULL AND NULLIF(p_data->>'userEmail', '') IS NULL))
+       AND (NULLIF(p_data->>'ticketPrinterId', '') IS NOT NULL OR NULLIF(p_data->>'ticketPrinterCode', '') IS NOT NULL) THEN
+        SELECT u.id INTO v_tp_user_id
+        FROM public."TicketPrinter" tp
+        JOIN public."User" u ON (
+            u."ticketPrinterId" = tp.id
+            OR (NULLIF(TRIM(tp.email), '') IS NOT NULL AND LOWER(TRIM(u.email)) = LOWER(TRIM(tp.email)))
+            OR (NULLIF(TRIM(tp.name), '') IS NOT NULL AND UPPER(TRIM(u.name)) = UPPER(TRIM(tp.name)))
+        )
+        WHERE tp.id = NULLIF(p_data->>'ticketPrinterId', '')::INT
+           OR (tp.code IS NOT NULL AND UPPER(tp.code) = UPPER(p_data->>'ticketPrinterCode'))
+        ORDER BY u.id ASC
+        LIMIT 1;
+
+        IF v_tp_user_id IS NOT NULL THEN
+            v_acting_user_id := v_tp_user_id;
+        END IF;
+    END IF;
+
+    IF v_acting_user_id IS NULL THEN
+        SELECT id INTO v_acting_user_id FROM public."User" ORDER BY id ASC LIMIT 1;
+    END IF;
+
+    -- Validaciones
+    IF NULLIF(p_data->>'clientId', '') IS NULL THEN
+        p_mensaje_resultado := 'ERROR: El campo Cliente es obligatorio.';
+        RETURN;
+    END IF;
+
+    -- Parámetro del Sistema para permitir o no cotizaciones sin productos
+    SELECT COALESCE(value, '1') INTO v_permitir_sin_productos
+    FROM public."SystemParameter"
+    WHERE code IN ('PERMITIR_COTIZACION_SIN_PRODUCTOS', 'PermitirCotizacionSinProductos')
+    LIMIT 1;
+
+    IF v_permitir_sin_productos IS NULL THEN
+        v_permitir_sin_productos := '1';
+    END IF;
+
+    IF p_data->'items' IS NULL OR jsonb_array_length(COALESCE(p_data->'items', '[]'::jsonb)) = 0 THEN
+        IF v_permitir_sin_productos NOT IN ('1', 'true', 'TRUE', 't', 'SI', 'si') THEN
+            p_mensaje_resultado := 'ERROR: La cotización debe tener al menos un producto.';
+            RETURN;
+        END IF;
+    ELSE
+        IF EXISTS (
+            SELECT 1 FROM jsonb_to_recordset(p_data->'items') AS x("productId" INT, "mainTaxId" TEXT)
+            WHERE "productId" IS NULL OR NULLIF("mainTaxId", '') IS NULL
+        ) THEN
+            p_mensaje_resultado := 'ERROR: Todos los productos deben tener un producto y un Cargo Principal seleccionado.';
+            RETURN;
+        END IF;
+    END IF;
+
+    -- Validación de campos obligatorios dinámicos por producto
+    IF p_data->'items' IS NOT NULL AND jsonb_typeof(p_data->'items') = 'array' AND jsonb_array_length(p_data->'items') > 0 THEN
+        FOR v_val_item IN SELECT jsonb_array_elements(p_data->'items')
+        LOOP
+            v_val_prod_id := (v_val_item->>'productId')::INT;
+            
+            SELECT "mandatoryFields", "description" 
+            INTO v_mandatory_fields, v_prod_desc 
+            FROM public."Product" 
+            WHERE id = v_val_prod_id;
+
+            v_prod_desc := COALESCE(v_prod_desc, 'Producto #' || v_val_prod_id);
+
+            IF v_mandatory_fields IS NOT NULL AND jsonb_typeof(v_mandatory_fields) = 'array' THEN
+                FOR v_field_key IN SELECT jsonb_array_elements_text(v_mandatory_fields)
+                LOOP
+                    v_model := split_part(v_field_key, '.', 1);
+                    v_field_name := split_part(v_field_key, '.', 2);
+
+                    IF v_model = 'Quotation' THEN
+                        IF NULLIF(p_data->>v_field_name, '') IS NULL THEN
+                            p_mensaje_resultado := 'ERROR: El producto "' || v_prod_desc || '" requiere completar el campo general "' || v_field_name || '".';
+                            RETURN;
+                        END IF;
+                    ELSIF v_model = 'QuotationProduct' THEN
+                        v_json_field_name := v_field_name;
+                        IF v_field_name = 'checkInDate' THEN
+                            v_json_field_name := 'checkIn';
+                        ELSIF v_field_name = 'checkOutDate' THEN
+                            v_json_field_name := 'checkOut';
+                        ELSIF v_field_name = 'description' THEN
+                            v_json_field_name := 'descripcion';
+                        ELSIF v_field_name = 'service' THEN
+                            IF NULLIF(v_val_item->>'service', '') IS NULL AND v_val_item->>'servicios' IS NOT NULL THEN
+                                v_json_field_name := 'servicios';
+                            END IF;
+                        END IF;
+
+                        IF v_field_name = 'passengers' THEN
+                            v_has_passengers := FALSE;
+                            v_has_empty_pax_name := FALSE;
+                            
+                            IF v_val_item->'passengers' IS NOT NULL AND jsonb_typeof(v_val_item->'passengers') = 'array' THEN
+                                SELECT COALESCE(jsonb_array_length(v_val_item->'passengers') > 0, FALSE) INTO v_has_passengers;
+                                SELECT EXISTS (
+                                    SELECT 1 FROM jsonb_to_recordset(v_val_item->'passengers') AS p("firstName" TEXT, "lastName" TEXT, name TEXT)
+                                    WHERE (p."firstName" IS NULL OR trim(p."firstName") = '') AND (p.name IS NULL OR trim(p.name) = '')
+                                ) INTO v_has_empty_pax_name;
+                            END IF;
+
+                            IF NOT v_has_passengers OR v_has_empty_pax_name THEN
+                                p_mensaje_resultado := 'ERROR: El producto "' || v_prod_desc || '" requiere registrar al menos un pasajero con su nombre.';
+                                RETURN;
+                            END IF;
+                        ELSIF v_field_name = 'payments' THEN
+                            v_has_payments := FALSE;
+                            IF v_val_item->'payments' IS NOT NULL AND jsonb_typeof(v_val_item->'payments') = 'array' THEN
+                                SELECT COALESCE(jsonb_array_length(v_val_item->'payments') > 0, FALSE) INTO v_has_payments;
+                            END IF;
+
+                            IF NOT v_has_payments THEN
+                                p_mensaje_resultado := 'ERROR: El producto "' || v_prod_desc || '" requiere registrar al menos un pago.';
+                                RETURN;
+                            END IF;
+                        ELSE
+                            IF NULLIF(v_val_item->>v_json_field_name, '') IS NULL THEN
+                                p_mensaje_resultado := 'ERROR: El producto "' || v_prod_desc || '" requiere completar el campo "' || v_field_name || '".';
+                                RETURN;
+                            END IF;
+                        END IF;
+                    END IF;
+                END LOOP;
+            END IF;
+        END LOOP;
+    END IF;
+
+    -- Validación de variables obligatorias específicas del cliente para cotizaciones
+    v_client_id := NULLIF(p_data->>'clientId', '')::INT;
+    IF v_client_id IS NOT NULL THEN
+        SELECT "mandatoryVariables" INTO v_client_mandatory_vars
+        FROM public."Client"
+        WHERE id = v_client_id;
+
+        -- Normalizar variables obligatorias para cotización (soporta formato objeto {"quotation": [...], "invoice": [...]} y legado array [...])
+        IF v_client_mandatory_vars IS NOT NULL THEN
+            IF jsonb_typeof(v_client_mandatory_vars) = 'object' AND v_client_mandatory_vars->'quotation' IS NOT NULL AND jsonb_typeof(v_client_mandatory_vars->'quotation') = 'array' THEN
+                v_client_mandatory_vars := v_client_mandatory_vars->'quotation';
+            ELSIF jsonb_typeof(v_client_mandatory_vars) = 'array' THEN
+                v_client_mandatory_vars := v_client_mandatory_vars;
+            ELSE
+                v_client_mandatory_vars := '[]'::jsonb;
+            END IF;
+        ELSE
+            v_client_mandatory_vars := '[]'::jsonb;
+        END IF;
+
+        IF p_data->'items' IS NOT NULL AND jsonb_typeof(p_data->'items') = 'array' AND jsonb_array_length(p_data->'items') > 0 AND jsonb_typeof(v_client_mandatory_vars) = 'array' AND jsonb_array_length(v_client_mandatory_vars) > 0 THEN
+            FOR v_client_var_id_text IN SELECT jsonb_array_elements_text(v_client_mandatory_vars)
+            LOOP
+                v_req_var_id := v_client_var_id_text::INT;
+                
+                SELECT "name" INTO v_req_var_name FROM public."MasterVariable" WHERE id = v_req_var_id;
+                v_req_var_name := COALESCE(v_req_var_name, 'Variable #' || v_req_var_id);
+
+                FOR v_item_json IN SELECT jsonb_array_elements(p_data->'items')
+                LOOP
+                    v_item_prod_id := (v_item_json->>'productId')::INT;
+                    SELECT "description" INTO v_item_prod_desc FROM public."Product" WHERE id = v_item_prod_id;
+                    v_item_prod_desc := COALESCE(v_item_prod_desc, 'Producto #' || v_item_prod_id);
+
+                    SELECT EXISTS (
+                        SELECT 1 FROM jsonb_to_recordset(v_item_json->'variables') AS v("masterVariableId" INT, value TEXT)
+                        WHERE v."masterVariableId" = v_req_var_id AND NULLIF(trim(v.value), '') IS NOT NULL
+                    ) INTO v_has_var;
+
+                    IF NOT v_has_var THEN
+                        p_mensaje_resultado := 'ERROR: El cliente requiere completar la variable adicional "' || v_req_var_name || '" en el producto "' || v_item_prod_desc || '".';
+                        RETURN;
+                    END IF;
+                END LOOP;
+            END LOOP;
+        END IF;
+    END IF;
+
+    -- Obtener decimales de la moneda
+    v_decimals := COALESCE(public.fn_obtener_decimales_moneda(p_data->>'currency'), 2);
+
+    v_internal_number := NULLIF(p_data->>'consecutivo', '');
+
+    IF NOT EXISTS (SELECT 1 FROM public."Quotation") THEN
+        PERFORM setval('public."Quotation_id_seq"', 1, false);
+    END IF;
+
+    -- Resolución inteligente de nombres y apellidos del pasajero principal
+    v_pax_first_name := NULLIF(TRIM(p_data->>'passengerFirstName'), '');
+    v_pax_last_name := NULLIF(TRIM(p_data->>'passengerLastName'), '');
+    IF v_pax_first_name IS NULL AND v_pax_last_name IS NULL AND NULLIF(TRIM(p_data->>'passenger'), '') IS NOT NULL THEN
+        IF POSITION(' ' IN TRIM(p_data->>'passenger')) = 0 THEN
+            v_pax_first_name := TRIM(p_data->>'passenger');
+            v_pax_last_name := '';
+        ELSE
+            v_pax_first_name := SPLIT_PART(TRIM(p_data->>'passenger'), ' ', 1);
+            v_pax_last_name := SUBSTRING(TRIM(p_data->>'passenger') FROM POSITION(' ' IN TRIM(p_data->>'passenger')) + 1);
+        END IF;
+    END IF;
+    v_pax_full_name := NULLIF(TRIM(COALESCE(v_pax_first_name, '') || ' ' || COALESCE(v_pax_last_name, '')), '');
+
+    INSERT INTO public."Quotation" (
+        "internalNumber", "date", "clientId", "currency", "exchangeRate", 
+        "branchId", "implantId", "sellerId", "ticketPrinterId", 
+        "baseCommissionable", "commissionPercentage", "chargesAndTaxes", 
+        "totalAmount", "userId", "state", "stateDescription", "stateUpdatedAt",
+        "destination", "startDate", "endDate", 
+        "passengerFirstName", "passengerLastName", "passenger", 
+        "paxAdults", "paxChildren",
+        "reservationCode", "copyFieldsToProducts", "manualDescription", "observations"
+    ) VALUES (
+        COALESCE(v_internal_number, 'TEMP_' || gen_random_uuid()::text), CURRENT_TIMESTAMP,
+        (SELECT id FROM public."Client" WHERE id = NULLIF(p_data->>'clientId', '')::INT OR (document IS NOT NULL AND document = p_data->>'clientDocument') LIMIT 1),
+        COALESCE(p_data->>'currency', 'COP'), COALESCE(NULLIF(p_data->>'exchangeRate', '')::FLOAT, 1.0),
+        COALESCE(
+            (SELECT id FROM public."Branch" WHERE id = NULLIF(p_data->>'branchId', '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(p_data->>'branchCode')) LIMIT 1),
+            (SELECT id FROM public."Branch" ORDER BY id ASC LIMIT 1)
+        ),
+        (SELECT id FROM public."Implant" WHERE id = NULLIF(p_data->>'implantId', '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(p_data->>'implantCode')) LIMIT 1),
+        (SELECT id FROM public."Seller" WHERE id = NULLIF(p_data->>'sellerId', '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(p_data->>'sellerCode')) LIMIT 1),
+        (SELECT id FROM public."TicketPrinter" WHERE id = NULLIF(p_data->>'ticketPrinterId', '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(p_data->>'ticketPrinterCode')) LIMIT 1),
+        0, COALESCE(NULLIF(p_data->>'commissionPercentage', '')::FLOAT, 0), COALESCE(ROUND(NULLIF(p_data->>'chargesAndTaxes', '')::numeric, v_decimals)::double precision, 0),
+        COALESCE(ROUND(NULLIF(p_data->>'totalAmount', '')::numeric, v_decimals)::double precision, 0), v_acting_user_id, 'NUEVO', 'Creación de cotización', CURRENT_TIMESTAMP,
+        p_data->>'destination', 
+        CASE WHEN p_data->>'startDate' IS NOT NULL AND p_data->>'startDate' <> '' THEN (p_data->>'startDate')::TIMESTAMP ELSE NULL END,
+        CASE WHEN p_data->>'endDate' IS NOT NULL AND p_data->>'endDate' <> '' THEN (p_data->>'endDate')::TIMESTAMP ELSE NULL END,
+        v_pax_first_name,
+        v_pax_last_name,
+        v_pax_full_name,
+        NULLIF(p_data->>'paxAdults', '')::INT,
+        NULLIF(p_data->>'paxChildren', '')::INT,
+        p_data->>'reservationCode',
+        COALESCE(NULLIF(p_data->>'copyFieldsToProducts', '')::BOOLEAN, TRUE),
+        p_data->>'manualDescription',
+        p_data->>'observations'
+    ) RETURNING id INTO v_quotation_id;
+
+    IF v_internal_number IS NULL OR v_internal_number = '' THEN
+        v_internal_number := v_quotation_id::text;
+        UPDATE public."Quotation"
+        SET "internalNumber" = v_internal_number
+        WHERE id = v_quotation_id;
+    END IF;
+
+    -- Insertar historial de estado inicial
+    INSERT INTO public."QuotationStateHistory" ("quotationId", "state", "description", "createdAt", "userId", "metadata")
+    VALUES (v_quotation_id, 'NUEVO', 'Creación de cotización', CURRENT_TIMESTAMP, v_acting_user_id, p_data);
+
+    FOR v_combo IN SELECT * FROM jsonb_to_recordset(p_data->'combos') AS x("comboId" INT, "id" INT)
+    LOOP
+        DECLARE
+            v_combo_real_id INT := COALESCE(v_combo."comboId", v_combo.id);
+            v_cupos_disponibles INT;
+            v_combo_name TEXT;
+        BEGIN
+            SELECT "cupos", "name" INTO v_cupos_disponibles, v_combo_name
+            FROM public."Combo" WHERE id = v_combo_real_id;
+
+            IF v_cupos_disponibles IS NOT NULL AND v_cupos_disponibles <= 0 THEN
+                p_mensaje_resultado := 'ERROR: El combo "' || COALESCE(v_combo_name, v_combo_real_id::TEXT) || '" no tiene cupos disponibles.';
+                RETURN;
+            END IF;
+
+            INSERT INTO public."QuotationCombo" ("quotationId", "comboId")
+            VALUES (v_quotation_id, v_combo_real_id);
+
+            -- Descontar 1 cupo
+            UPDATE public."Combo" SET "cupos" = "cupos" - 1 WHERE id = v_combo_real_id;
+        END;
+    END LOOP;
+
+    IF p_data->'manualServices' IS NOT NULL AND jsonb_typeof(p_data->'manualServices') = 'array' THEN
+        FOR v_manual IN SELECT * FROM jsonb_to_recordset(p_data->'manualServices') AS x(
+            "providerName" TEXT, "serviceName" TEXT, "cost" FLOAT, "salePrice" FLOAT, "utility" FLOAT
+        )
+        LOOP
+            INSERT INTO public."QuotationManualService" (
+                "quotationId", "providerName", "serviceName", "cost", "salePrice", "utility"
+            ) VALUES (
+                v_quotation_id, 
+                v_manual."providerName", 
+                v_manual."serviceName", 
+                COALESCE(v_manual."cost", 0), 
+                COALESCE(v_manual."salePrice", 0), 
+                COALESCE(v_manual."utility", COALESCE(v_manual."salePrice", 0) - COALESCE(v_manual."cost", 0))
+            );
+        END LOOP;
+    END IF;
+
+    FOR v_item IN SELECT * FROM jsonb_to_recordset(COALESCE(p_data->'items', '[]'::jsonb)) AS x(
+                      "productId" INT, "productCode" TEXT, quantity INT, price FLOAT, cost FLOAT, "providerId" TEXT, "prestadoraId" TEXT,
+                      "providerCode" TEXT, "prestadoraCode" TEXT,
+                      "checkIn" TEXT, "checkOut" TEXT, "nights" INT, "mainTaxId" TEXT,
+                      "paxAdults" INT, "paxChildren" INT, "serviceType" TEXT, "destination" TEXT,
+                      "reservationCode" TEXT, "sellerCommission" FLOAT, "ticketPrinterCommission" FLOAT,
+                      "comboId" TEXT, "appliedTaxes" JSONB, "passengers" JSONB, "variables" JSONB, "payments" JSONB, "inNationality" INT,
+                      "service" TEXT, "servicios" TEXT, "descripcion" TEXT, 
+                      "passengerFirstName" TEXT, "passengerLastName" TEXT, "passenger" TEXT,
+                      "providerDueDate" TEXT, "providerInvoice" TEXT
+                  )
+    LOOP
+        v_item_pax_first := NULLIF(TRIM(v_item."passengerFirstName"), '');
+        v_item_pax_last := NULLIF(TRIM(v_item."passengerLastName"), '');
+        IF v_item_pax_first IS NULL AND v_item_pax_last IS NULL AND NULLIF(TRIM(v_item."passenger"), '') IS NOT NULL THEN
+            IF POSITION(' ' IN TRIM(v_item."passenger")) = 0 THEN
+                v_item_pax_first := TRIM(v_item."passenger");
+                v_item_pax_last := '';
+            ELSE
+                v_item_pax_first := SPLIT_PART(TRIM(v_item."passenger"), ' ', 1);
+                v_item_pax_last := SUBSTRING(TRIM(v_item."passenger") FROM POSITION(' ' IN TRIM(v_item."passenger")) + 1);
+            END IF;
+        END IF;
+
+        IF COALESCE(NULLIF(p_data->>'copyFieldsToProducts', '')::BOOLEAN, TRUE) AND v_item_pax_first IS NULL AND v_item_pax_last IS NULL THEN
+            v_item_pax_first := v_pax_first_name;
+            v_item_pax_last := v_pax_last_name;
+        END IF;
+
+        v_item_pax_full := NULLIF(TRIM(COALESCE(v_item_pax_first, '') || ' ' || COALESCE(v_item_pax_last, '')), '');
+
+        INSERT INTO public."QuotationProduct" (
+            "quotationId", "productId", "quantity", "price", "cost", "providerId", "prestadoraId",
+            "checkInDate", "checkOutDate", "nights", "paxAdults", "paxChildren",
+            "serviceType", "destination", "reservationCode", "sellerCommission", 
+            "ticketPrinterCommission", "comboId", "mainTaxId", "inNationality",
+            "service", "servicios", "descripcion", 
+            "passengerFirstName", "passengerLastName", "passenger",
+            "providerDueDate", "providerInvoice"
+        ) VALUES (
+            v_quotation_id,
+            COALESCE(
+                (SELECT id FROM public."Product" WHERE id = v_item."productId" OR (code IS NOT NULL AND UPPER(code) = UPPER(v_item."productCode")) LIMIT 1),
+                (SELECT id FROM public."Product" ORDER BY id ASC LIMIT 1)
+            ),
+            v_item.quantity, 
+            ROUND(v_item.price::numeric, v_decimals)::double precision, 
+            ROUND(v_item.cost::numeric, v_decimals)::double precision, 
+            (SELECT id FROM public."Provider" WHERE id = NULLIF(v_item."providerId", '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(v_item."providerCode")) LIMIT 1),
+            (SELECT id FROM public."Prestadora" WHERE id = NULLIF(v_item."prestadoraId", '')::INT OR (code IS NOT NULL AND UPPER(code) = UPPER(v_item."prestadoraCode")) LIMIT 1),
+            CASE WHEN v_item."checkIn" IS NOT NULL AND v_item."checkIn" <> '' THEN v_item."checkIn"::TIMESTAMP ELSE NULL END,
+            CASE WHEN v_item."checkOut" IS NOT NULL AND v_item."checkOut" <> '' THEN v_item."checkOut"::TIMESTAMP ELSE NULL END,
+            v_item.nights, v_item."paxAdults", v_item."paxChildren",
+            v_item."serviceType", v_item."destination", v_item."reservationCode", 
+            ROUND(v_item."sellerCommission"::numeric, v_decimals)::double precision,
+            ROUND(v_item."ticketPrinterCommission"::numeric, v_decimals)::double precision, 
+            NULLIF(v_item."comboId", '')::INT, NULLIF(v_item."mainTaxId", '')::INT, COALESCE(v_item."inNationality", 1),
+            COALESCE(v_item."service", v_item."servicios"), COALESCE(v_item."servicios", v_item."service"), v_item."descripcion",
+            v_item_pax_first,
+            v_item_pax_last,
+            v_item_pax_full,
+            CASE WHEN v_item."providerDueDate" IS NOT NULL AND v_item."providerDueDate" <> '' THEN v_item."providerDueDate"::TIMESTAMP ELSE NULL END,
+            v_item."providerInvoice"
+        ) RETURNING id INTO v_quotation_product_id;
+
+        IF v_item.passengers IS NOT NULL THEN
+            FOR v_pax IN SELECT * FROM jsonb_to_recordset(v_item.passengers) AS x("firstName" TEXT, "lastName" TEXT, name TEXT, document TEXT)
+            LOOP
+                v_sub_pax_first := NULLIF(TRIM(v_pax."firstName"), '');
+                v_sub_pax_last := NULLIF(TRIM(v_pax."lastName"), '');
+                IF v_sub_pax_first IS NULL AND v_sub_pax_last IS NULL AND NULLIF(TRIM(v_pax.name), '') IS NOT NULL THEN
+                    IF POSITION(' ' IN TRIM(v_pax.name)) = 0 THEN
+                        v_sub_pax_first := TRIM(v_pax.name);
+                        v_sub_pax_last := '';
+                    ELSE
+                        v_sub_pax_first := SPLIT_PART(TRIM(v_pax.name), ' ', 1);
+                        v_sub_pax_last := SUBSTRING(TRIM(v_pax.name) FROM POSITION(' ' IN TRIM(v_pax.name)) + 1);
+                    END IF;
+                END IF;
+                v_sub_pax_full := COALESCE(NULLIF(TRIM(COALESCE(v_sub_pax_first, '') || ' ' || COALESCE(v_sub_pax_last, '')), ''), v_pax.name, '');
+
+                INSERT INTO public."QuotationProductPassenger" ("quotationProductId", "firstName", "lastName", "name", "document")
+                VALUES (v_quotation_product_id, v_sub_pax_first, v_sub_pax_last, v_sub_pax_full, COALESCE(v_pax.document, ''));
+            END LOOP;
+        END IF;
+
+        IF v_item."appliedTaxes" IS NOT NULL THEN
+            FOR v_tax IN SELECT * FROM jsonb_to_recordset(v_item."appliedTaxes") AS x("chargeAndTaxId" INT, "explicitAmount" FLOAT)
+            LOOP
+                INSERT INTO public."QuotationProductTax" (
+                    "quotationProductId", "chargeAndTaxId", "valueSnapshot", "valueTypeSnapshot", "explicitAmount", "isMain"
+                )
+                SELECT v_quotation_product_id, ct.id, ct.value, ct."valueType", 
+                       ROUND(v_tax."explicitAmount"::numeric, v_decimals)::double precision, 
+                       CASE WHEN NULLIF(v_item."mainTaxId", '')::INT = ct.id THEN TRUE ELSE FALSE END
+                FROM public."ChargeAndTax" ct
+                WHERE ct.id = v_tax."chargeAndTaxId";
+            END LOOP;
+        END IF;
+
+        IF v_item.variables IS NOT NULL THEN
+            FOR v_var IN SELECT * FROM jsonb_to_recordset(v_item.variables) AS x("masterVariableId" INT, value TEXT)
+            LOOP
+                INSERT INTO public."QuotationProductVariable" ("quotationProductId", "masterVariableId", "value")
+                VALUES (v_quotation_product_id, v_var."masterVariableId", v_var.value);
+            END LOOP;
+        END IF;
+
+        IF v_item.payments IS NOT NULL THEN
+            FOR v_pmt IN SELECT * FROM jsonb_to_recordset(v_item.payments) AS x(
+                "amount" FLOAT, "paymentMethod" TEXT, "date" TEXT, "reference" TEXT,
+                "creditCardId" INT, "cardNumber" TEXT, "authorizationCode" TEXT, "voucher" TEXT, "expirationDate" TEXT
+            )
+            LOOP
+                INSERT INTO public."QuotationProductPayment" (
+                    "quotationProductId", "amount", "paymentMethod", "reference", "date",
+                    "creditCardId", "cardNumber", "authorizationCode", "voucher", "expirationDate"
+                ) VALUES (
+                    v_quotation_product_id, 
+                    ROUND(v_pmt."amount"::numeric, v_decimals)::double precision, 
+                    v_pmt."paymentMethod", v_pmt."reference",
+                    CASE WHEN v_pmt."date" IS NOT NULL AND v_pmt."date" <> '' THEN v_pmt."date"::TIMESTAMP ELSE CURRENT_TIMESTAMP END,
+                    v_pmt."creditCardId", v_pmt."cardNumber", v_pmt."authorizationCode", v_pmt."voucher", v_pmt."expirationDate"
+                );
+            END LOOP;
+        END IF;
+    END LOOP;
+
+    -- Calcular y actualizar el totalAmount y los nuevos campos financieros
+    SELECT 
+        COALESCE(SUM(qp.cost), 0.0), 
+        COALESCE(SUM(
+            qp.price * qp.quantity + COALESCE((
+                SELECT SUM(qpt2."explicitAmount")
+                FROM public."QuotationProductTax" qpt2
+                JOIN public."ChargeAndTax" ct2 ON ct2.id = qpt2."chargeAndTaxId"
+                LEFT JOIN public."ChargeAndTax" target_ct ON target_ct.id = ct2."targetTaxId"
+                WHERE qpt2."quotationProductId" = qp.id
+                  AND COALESCE(qpt2."isMain", false) = false
+                  AND qpt2."chargeAndTaxId" <> COALESCE(qp."mainTaxId", -1)
+                  AND ct2."targetTaxId" IS NOT NULL
+                  AND (
+                      target_ct.type = 'PRINCIPAL' OR target_ct."isEditable" = false OR target_ct.code = 'TAR' OR target_ct.name ILIKE '%TARIFA%' OR target_ct.id = qp."mainTaxId"
+                  )
+            ), 0.0)
+        ), 0.0)
+    INTO v_costo_total, v_valor_base
+    FROM public."QuotationProduct" qp
+    WHERE qp."quotationId" = v_quotation_id;
+
+    SELECT COALESCE(value = 'true', FALSE) INTO v_mostrar_totalizacion
+    FROM public."SystemParameter"
+    WHERE code = 'MOSTRAR_TOTALIZACION_COTIZACION';
+
+    v_comision_freelance := COALESCE(NULLIF(p_data->>'comisionFreelancePercentage', '')::DOUBLE PRECISION, 0.0);
+
+    IF v_mostrar_totalizacion THEN
+        v_comision_utilidad := ROUND(public.fn_calcular_porcentaje_comision(public.fn_calcular_utilidad(v_valor_base, v_costo_total), v_valor_base)::NUMERIC, 2)::DOUBLE PRECISION;
+        v_comision_propia := v_comision_utilidad - v_comision_freelance;
+    ELSE
+        v_comision_propia := public.fn_calcular_comision_resta(
+            COALESCE(NULLIF(p_data->>'comisionTotalPercentage', '')::DOUBLE PRECISION, COALESCE(NULLIF(p_data->>'commissionPercentage', '')::DOUBLE PRECISION, 0.0)),
+            v_comision_freelance
+        );
+    END IF;
+
+    UPDATE public."Quotation"
+    SET 
+        "totalAmount" = COALESCE(
+            NULLIF(p_data->>'totalAmount', '')::DOUBLE PRECISION,
+            ROUND((COALESCE("chargesAndTaxes", 0) + 
+                COALESCE((SELECT SUM(qp.price * qp.quantity) FROM public."QuotationProduct" qp WHERE qp."quotationId" = v_quotation_id), 0.0) +
+                COALESCE((SELECT SUM(qpt."explicitAmount") FROM public."QuotationProductTax" qpt JOIN public."QuotationProduct" qp ON qpt."quotationProductId" = qp.id WHERE qp."quotationId" = v_quotation_id AND COALESCE(qpt."isMain", false) = false AND qpt."chargeAndTaxId" <> COALESCE(qp."mainTaxId", -1)), 0.0)
+            )::numeric, v_decimals)::double precision
+        ),
+        "costoTotal" = ROUND(v_costo_total::numeric, v_decimals)::double precision,
+        "valorBase" = ROUND(v_valor_base::numeric, v_decimals)::double precision,
+        "comisionTotalPercentage" = COALESCE(NULLIF(p_data->>'comisionTotalPercentage', '')::DOUBLE PRECISION, COALESCE(NULLIF(p_data->>'commissionPercentage', '')::DOUBLE PRECISION, 0.0)),
+        "comisionFreelancePercentage" = v_comision_freelance,
+        "comisionPropiaPercentage" = v_comision_propia,
+        "commissionPercentage" = v_comision_propia,
+        "utilidad" = ROUND(public.fn_calcular_utilidad(v_valor_base, v_costo_total)::numeric, v_decimals)::double precision,
+        "comisionUtilidadPercentage" = public.fn_calcular_porcentaje_comision(
+            public.fn_calcular_utilidad(v_valor_base, v_costo_total),
+            v_valor_base
+        ),
+        "comisionFreelanceValue" = ROUND(public.fn_calcular_valor_comision(v_comision_freelance, v_valor_base)::numeric, v_decimals)::double precision,
+        "comisionPropiaValue" = ROUND(public.fn_calcular_valor_comision(v_comision_propia, v_valor_base)::numeric, v_decimals)::double precision
+    WHERE id = v_quotation_id;
+
+    p_quotation_id := v_quotation_id;
+    p_mensaje_resultado := 'SUCCESS: Cotización creada correctamente con ID ' || v_quotation_id;
+
+    -- Registrar en Auditoría
+    CALL public."spLogRegistrar"(
+        v_acting_user_id, 
+        'QUOTATION', 
+        'CREATE', 
+        'Se creó la cotización ' || v_internal_number || ' (ID: ' || v_quotation_id || ')', 
+        p_data, 
+        v_quotation_id -- Reutilizamos variable para el logId temporal
+    );
+
+EXCEPTION
+    WHEN OTHERS THEN
+        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+END;
+$$;
+
+
+--
+-- Name: spCotizacionDuplicar(integer, integer, integer, text); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public."spCotizacionDuplicar"(IN p_quotation_id integer, IN p_acting_user_id integer, INOUT p_new_quotation_id integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    v_internal_number TEXT;
+    v_new_id INT;
+    v_orig_quotation RECORD;
+    v_orig_qp RECORD;
+    v_new_qp_id INT;
+    v_user_id INT := NULL;
+BEGIN
+    -- Validar existencia de la cotización origen
+    SELECT * INTO v_orig_quotation 
+    FROM public."Quotation" 
+    WHERE id = p_quotation_id;
+
+    IF v_orig_quotation.id IS NULL THEN
+        p_mensaje_resultado := 'ERROR: Cotización origen no encontrada (ID ' || p_quotation_id || ').';
+        RETURN;
+    END IF;
+
+    -- Validar si p_acting_user_id existe en la tabla User, de lo contrario usar el de la cotización origen
+    IF p_acting_user_id IS NOT NULL THEN
+        SELECT id INTO v_user_id FROM public."User" WHERE id = p_acting_user_id;
+    END IF;
+
+    IF v_user_id IS NULL THEN
+        v_user_id := v_orig_quotation."userId";
+    END IF;
+
+    -- Sincronizar secuencia si la tabla quedó vacía o desalineada
+    IF NOT EXISTS (SELECT 1 FROM public."Quotation") THEN
+        PERFORM setval('public."Quotation_id_seq"', 1, false);
+    ELSE
+        PERFORM setval('public."Quotation_id_seq"', GREATEST((SELECT COALESCE(MAX(id), 0) FROM public."Quotation"), 1), true);
+    END IF;
+
+    -- Generar consecutivo temporal seguro para la inserción
+    v_internal_number := 'TEMP_' || gen_random_uuid()::text;
+
+    -- Insertar la cabecera duplicada de la cotización
+    INSERT INTO public."Quotation" (
+        "internalNumber", "date", "clientId", "currency", "exchangeRate",
+        "branchId", "implantId", "sellerId", "ticketPrinterId",
+        "baseCommissionable", "commissionPercentage", "chargesAndTaxes",
+        "totalAmount", "userId", "state", "stateDescription", "stateUpdatedAt",
+        "costoTotal", "valorBase", "utilidad", "comisionTotalPercentage",
+        "comisionFreelancePercentage", "comisionFreelanceValue",
+        "comisionPropiaPercentage", "comisionPropiaValue", "comisionUtilidadPercentage",
+        "destination", "startDate", "endDate", 
+        "passengerFirstName", "passengerLastName", "passenger", 
+        "paxAdults", "paxChildren",
+        "reservationCode", "copyFieldsToProducts", "manualDescription", "observations"
+    ) VALUES (
+        v_internal_number, CURRENT_TIMESTAMP, v_orig_quotation."clientId", v_orig_quotation."currency", v_orig_quotation."exchangeRate",
+        v_orig_quotation."branchId", v_orig_quotation."implantId", v_orig_quotation."sellerId", v_orig_quotation."ticketPrinterId",
+        v_orig_quotation."baseCommissionable", v_orig_quotation."commissionPercentage", v_orig_quotation."chargesAndTaxes",
+        v_orig_quotation."totalAmount", v_user_id, 'NUEVO', 'Copia de cotización #' || p_quotation_id::text, CURRENT_TIMESTAMP,
+        v_orig_quotation."costoTotal", v_orig_quotation."valorBase", v_orig_quotation."utilidad", v_orig_quotation."comisionTotalPercentage",
+        v_orig_quotation."comisionFreelancePercentage", v_orig_quotation."comisionFreelanceValue",
+        v_orig_quotation."comisionPropiaPercentage", v_orig_quotation."comisionPropiaValue", v_orig_quotation."comisionUtilidadPercentage",
+        v_orig_quotation."destination", v_orig_quotation."startDate", v_orig_quotation."endDate", 
+        v_orig_quotation."passengerFirstName", v_orig_quotation."passengerLastName", v_orig_quotation."passenger", 
+        v_orig_quotation."paxAdults", v_orig_quotation."paxChildren",
+        v_orig_quotation."reservationCode", v_orig_quotation."copyFieldsToProducts", v_orig_quotation."manualDescription", v_orig_quotation."observations"
+    ) RETURNING id INTO v_new_id;
+
+    -- Asignar el número interno definitivo exactamente igual al ID generado
+    v_internal_number := v_new_id::text;
+    UPDATE public."Quotation"
+    SET "internalNumber" = v_internal_number
+    WHERE id = v_new_id;
+
+    -- Insertar registro inicial en el historial de estados
+    INSERT INTO public."QuotationStateHistory" ("quotationId", "state", "description", "createdAt", "userId")
+    VALUES (v_new_id, 'NUEVO', 'Copia de cotización #' || p_quotation_id::text, CURRENT_TIMESTAMP, v_user_id);
+
+    -- Duplicar combos asociados
+    INSERT INTO public."QuotationCombo" ("quotationId", "comboId")
+    SELECT v_new_id, "comboId"
+    FROM public."QuotationCombo"
+    WHERE "quotationId" = p_quotation_id;
+
+    -- Duplicar servicios manuales si la tabla existe
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'QuotationManualService') THEN
+        INSERT INTO public."QuotationManualService" ("quotationId", "providerName", "serviceName", "cost", "salePrice", "utility")
+        SELECT v_new_id, "providerName", "serviceName", "cost", "salePrice", "utility"
+        FROM public."QuotationManualService"
+        WHERE "quotationId" = p_quotation_id;
+    END IF;
+
+    -- Duplicar productos y sus detalles
+    FOR v_orig_qp IN 
+        SELECT * FROM public."QuotationProduct" WHERE "quotationId" = p_quotation_id
+    LOOP
+        INSERT INTO public."QuotationProduct" (
+            "quotationId", "productId", "quantity", "price", "cost", "providerId", "prestadoraId",
+            "checkInDate", "checkOutDate", "nights", "paxAdults", "paxChildren",
+            "serviceType", "destination", "reservationCode", "sellerCommission",
+            "ticketPrinterCommission", "comboId", "mainTaxId", "inNationality",
+            "service", "servicios", "descripcion", 
+            "passengerFirstName", "passengerLastName", "passenger",
+            "providerDueDate", "providerInvoice"
+        ) VALUES (
+            v_new_id, v_orig_qp."productId", v_orig_qp."quantity", v_orig_qp."price", v_orig_qp."cost", v_orig_qp."providerId", v_orig_qp."prestadoraId",
+            v_orig_qp."checkInDate", v_orig_qp."checkOutDate", v_orig_qp."nights", v_orig_qp."paxAdults", v_orig_qp."paxChildren",
+            v_orig_qp."serviceType", v_orig_qp."destination", v_orig_qp."reservationCode", v_orig_qp."sellerCommission",
+            v_orig_qp."ticketPrinterCommission", v_orig_qp."comboId", v_orig_qp."mainTaxId", v_orig_qp."inNationality",
+            v_orig_qp."service", v_orig_qp."servicios", v_orig_qp."descripcion", 
+            v_orig_qp."passengerFirstName", v_orig_qp."passengerLastName", v_orig_qp."passenger",
+            v_orig_qp."providerDueDate", v_orig_qp."providerInvoice"
+        ) RETURNING id INTO v_new_qp_id;
+
+        -- Duplicar Pasajeros del producto
+        INSERT INTO public."QuotationProductPassenger" ("quotationProductId", "firstName", "lastName", "name", "document")
+        SELECT v_new_qp_id, "firstName", "lastName", "name", "document"
+        FROM public."QuotationProductPassenger"
+        WHERE "quotationProductId" = v_orig_qp.id;
+
+        -- Duplicar Impuestos del producto
+        INSERT INTO public."QuotationProductTax" ("quotationProductId", "chargeAndTaxId", "valueSnapshot", "valueTypeSnapshot", "explicitAmount", "isMain")
+        SELECT v_new_qp_id, "chargeAndTaxId", "valueSnapshot", "valueTypeSnapshot", "explicitAmount", "isMain"
+        FROM public."QuotationProductTax"
+        WHERE "quotationProductId" = v_orig_qp.id;
+
+        -- Duplicar Variables del producto
+        INSERT INTO public."QuotationProductVariable" ("quotationProductId", "masterVariableId", "value")
+        SELECT v_new_qp_id, "masterVariableId", "value"
+        FROM public."QuotationProductVariable"
+        WHERE "quotationProductId" = v_orig_qp.id;
+
+        -- Duplicar Pagos del producto
+        INSERT INTO public."QuotationProductPayment" ("quotationProductId", "amount", "paymentMethod", "reference", "date", "creditCardId", "cardNumber", "authorizationCode", "voucher", "expirationDate")
+        SELECT v_new_qp_id, "amount", "paymentMethod", "reference", "date", "creditCardId", "cardNumber", "authorizationCode", "voucher", "expirationDate"
+        FROM public."QuotationProductPayment"
+        WHERE "quotationProductId" = v_orig_qp.id;
+
+    END LOOP;
+
+    p_new_quotation_id := v_new_id;
+    p_mensaje_resultado := 'SUCCESS: Cotización duplicada correctamente con ID ' || v_new_id;
+
+    -- Registrar en auditoría
+    CALL public."spLogRegistrar"(
+        v_user_id, 
+        'QUOTATION', 
+        'DUPLICATE', 
+        'Se duplicó la cotización #' || p_quotation_id || ' generando la cotización #' || v_new_id || ' (' || v_internal_number || ')', 
+        jsonb_build_object('sourceQuotationId', p_quotation_id, 'newQuotationId', v_new_id), 
+        v_new_id
+    );
+
+EXCEPTION
+    WHEN OTHERS THEN
+        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+END;
+$$;
+
+
+--
+-- Name: spCotizacionEliminar(integer, integer, text); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public."spCotizacionEliminar"(IN p_quotation_id integer, IN p_acting_user_id integer, INOUT p_mensaje_resultado text)
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    CALL public.spCotizacionEliminar(p_quotation_id, p_acting_user_id, p_mensaje_resultado);
+END;
 $$;
 
 
@@ -3863,7 +5406,7 @@ $$;
 
 CREATE PROCEDURE public."spImportInvoices"(IN p_text_data text, IN p_user_id integer, INOUT p_mensaje_resultado text)
     LANGUAGE plpgsql
-    AS $$
+    AS $_$
 /*
     AUTOR: Rubiel Gelis Guzman / Antigravity
     DESCRIPCIÓN: Importación masiva de facturas desde TEXTO PLANO DELIMITADO con soporte para pagos e itinerarios.
@@ -3917,6 +5460,9 @@ DECLARE
     v_imported_count INT := 0;
     v_created_ids TEXT := '';
     v_decimals INT;
+    v_existing_id INT;
+    v_existing_state TEXT;
+    v_existing_zeus_num TEXT;
 BEGIN
     -- 1. Crear tabla temporal
     CREATE TEMP TABLE IF NOT EXISTS tmp_import_invoice_rows (
@@ -3963,7 +5509,9 @@ BEGIN
         itinerarios_str TEXT, --40
         fuente TEXT, --41
         serie TEXT, --42
-        consecutivo TEXT --43
+        consecutivo TEXT, --43
+        provider_due_date TIMESTAMP, --44
+        provider_invoice TEXT --45
     ) ON COMMIT DROP;
 
     DELETE FROM tmp_import_invoice_rows;
@@ -3977,15 +5525,23 @@ BEGIN
             v_cols := string_to_array(v_row_text, '^');
 
             -- Validar formato de Check-In (Acepta YYYY-MM-DD y opcionalmente YYYY-MM-DD HH:MM:SS)
-            IF TRIM(v_cols[20]) <> '' AND TRIM(v_cols[20]) !~ '^\d{4}-\d{2}-\d{2}' THEN
-                p_mensaje_resultado := 'ERROR en FILA ' || v_imported_count || ': Formato incorrecto en la fecha de Check-In. Se esperaba YYYY-MM-DD. Valor: ' || TRIM(v_cols[20]);
+            IF TRIM(v_cols[20]) <> '' AND REPLACE(TRIM(v_cols[20]), '/', '-') !~ '^\d{4}-\d{2}-\d{2}' THEN
+                p_mensaje_resultado := 'ERROR en FILA ' || v_imported_count || ' (Columna [CheckIn]): Formato de fecha incorrecto. Valor recibido: "' || TRIM(v_cols[20]) || '". Ejemplo de formato correcto: 2026-10-01 (o 2026/10/01)';
                 RETURN;
             END IF;
 
             -- Validar formato de Check-Out (Acepta YYYY-MM-DD y opcionalmente YYYY-MM-DD HH:MM:SS)
-            IF TRIM(v_cols[21]) <> '' AND TRIM(v_cols[21]) !~ '^\d{4}-\d{2}-\d{2}' THEN
-                p_mensaje_resultado := 'ERROR en FILA ' || v_imported_count || ': Formato incorrecto en la fecha de Check-Out. Se esperaba YYYY-MM-DD. Valor: ' || TRIM(v_cols[21]);
+            IF TRIM(v_cols[21]) <> '' AND REPLACE(TRIM(v_cols[21]), '/', '-') !~ '^\d{4}-\d{2}-\d{2}' THEN
+                p_mensaje_resultado := 'ERROR en FILA ' || v_imported_count || ' (Columna [CheckOut]): Formato de fecha incorrecto. Valor recibido: "' || TRIM(v_cols[21]) || '". Ejemplo de formato correcto: 2026-10-10 (o 2026/10/10)';
                 RETURN;
+            END IF;
+
+            -- Validar que la Fecha Final (Check-Out) no sea anterior a la Fecha Inicial (Check-In)
+            IF TRIM(v_cols[20]) <> '' AND TRIM(v_cols[21]) <> '' THEN
+                IF REPLACE(TRIM(v_cols[21]), '/', '-')::TIMESTAMP < REPLACE(TRIM(v_cols[20]), '/', '-')::TIMESTAMP THEN
+                    p_mensaje_resultado := 'ERROR en FILA ' || v_imported_count || ' (Inconsistencia de Fechas): La fecha final / Check-Out ("' || TRIM(v_cols[21]) || '") no puede ser anterior a la fecha inicial / Check-In ("' || TRIM(v_cols[20]) || '"). Por favor verifique el rango de fechas en el archivo Excel.';
+                    RETURN;
+                END IF;
             END IF;
             
             INSERT INTO tmp_import_invoice_rows (
@@ -3996,7 +5552,7 @@ BEGIN
                 destino, tipo_servicio, reserva, com_vendedor, com_tiqueteador, combos_str,
                 nacionalidad, cargo_principal_cd, costo, servicios, descripcion, itinerary,
                 class, airline, tipo_tiquete_cd, pagos_str, itinerarios_str,
-                fuente, serie, consecutivo
+                fuente, serie, consecutivo, provider_due_date, provider_invoice
             ) VALUES (
                 TRIM(v_cols[1]), -- grupo 
                 TRIM(v_cols[2]), -- cliente_doc 
@@ -4005,31 +5561,31 @@ BEGIN
                 TRIM(v_cols[5]), -- vendedor_cd
                 TRIM(v_cols[6]), -- tiqueteador_cd
                 TRIM(v_cols[7]), -- moneda
-                NULLIF(TRIM(v_cols[8]), '')::DECIMAL, -- tasa_cambio
-                NULLIF(TRIM(v_cols[9]), '')::DECIMAL, -- comision_global
-                NULLIF(TRIM(v_cols[10]), '')::DECIMAL, -- cargos_global
+                CASE WHEN TRIM(v_cols[8]) = '' THEN NULL WHEN POSITION(':' IN v_cols[8]) > 0 THEN NULLIF(REGEXP_REPLACE(SPLIT_PART(TRIM(v_cols[8]), ':', 2), '[^0-9.-]', '', 'g'), '')::DECIMAL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[8]), '[^0-9.-]', '', 'g'), '')::DECIMAL END, -- tasa_cambio
+                CASE WHEN TRIM(v_cols[9]) = '' THEN NULL WHEN POSITION(':' IN v_cols[9]) > 0 THEN NULLIF(REGEXP_REPLACE(SPLIT_PART(TRIM(v_cols[9]), ':', 2), '[^0-9.-]', '', 'g'), '')::DECIMAL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[9]), '[^0-9.-]', '', 'g'), '')::DECIMAL END, -- comision_global
+                CASE WHEN TRIM(v_cols[10]) = '' THEN NULL WHEN POSITION(':' IN v_cols[10]) > 0 THEN NULLIF(REGEXP_REPLACE(SPLIT_PART(TRIM(v_cols[10]), ':', 2), '[^0-9.-]', '', 'g'), '')::DECIMAL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[10]), '[^0-9.-]', '', 'g'), '')::DECIMAL END, -- cargos_global
                 TRIM(v_cols[11]), -- Producto Codigo
                 TRIM(v_cols[12]), -- Prov Nombre
                 TRIM(v_cols[13]), -- Prov Codigo
                 TRIM(v_cols[14]), -- Prestadora Codigo
-                TRIM(v_cols[15]), -- Impuestos
+                COALESCE(NULLIF(TRIM(v_cols[15]), ''), CASE WHEN POSITION(':' IN v_cols[10]) > 0 THEN TRIM(v_cols[10]) ELSE '' END), -- Impuestos
                 TRIM(v_cols[16]), -- Variables
                 TRIM(v_cols[17]), -- Pasajeros
-                NULLIF(TRIM(v_cols[18]), '')::DECIMAL, -- precio
-                NULLIF(TRIM(v_cols[19]), '')::INT, -- cantidad
-                CASE WHEN TRIM(v_cols[20]) <> '' THEN TRIM(v_cols[20])::TIMESTAMP ELSE NULL END, -- check_in
-                CASE WHEN TRIM(v_cols[21]) <> '' THEN TRIM(v_cols[21])::TIMESTAMP ELSE NULL END, -- check_out
-                NULLIF(TRIM(v_cols[22]), '')::INT, -- pax_adultos
-                NULLIF(TRIM(v_cols[23]), '')::INT, -- pax_ninos
+                CASE WHEN TRIM(v_cols[18]) = '' THEN NULL WHEN POSITION(':' IN v_cols[18]) > 0 THEN NULLIF(REGEXP_REPLACE(SPLIT_PART(TRIM(v_cols[18]), ':', 2), '[^0-9.-]', '', 'g'), '')::DECIMAL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[18]), '[^0-9.-]', '', 'g'), '')::DECIMAL END, -- precio
+                CASE WHEN TRIM(v_cols[19]) = '' THEN NULL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[19]), '[^0-9]', '', 'g'), '')::INT END, -- cantidad
+                CASE WHEN TRIM(v_cols[20]) <> '' THEN REPLACE(TRIM(v_cols[20]), '/', '-')::TIMESTAMP ELSE NULL END, -- check_in
+                CASE WHEN TRIM(v_cols[21]) <> '' THEN REPLACE(TRIM(v_cols[21]), '/', '-')::TIMESTAMP ELSE NULL END, -- check_out
+                CASE WHEN TRIM(v_cols[22]) = '' THEN NULL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[22]), '[^0-9]', '', 'g'), '')::INT END, -- pax_adultos
+                CASE WHEN TRIM(v_cols[23]) = '' THEN NULL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[23]), '[^0-9]', '', 'g'), '')::INT END, -- pax_ninos
                 TRIM(v_cols[24]), -- destino
                 TRIM(v_cols[25]), -- tipo_servicio
                 TRIM(v_cols[26]), -- reserva 
-                NULLIF(TRIM(v_cols[27]), '')::DECIMAL, -- comision vendedor
-                NULLIF(TRIM(v_cols[28]), '')::DECIMAL, -- comision tiqueteador
+                CASE WHEN TRIM(v_cols[27]) = '' THEN NULL WHEN POSITION(':' IN v_cols[27]) > 0 THEN NULLIF(REGEXP_REPLACE(SPLIT_PART(TRIM(v_cols[27]), ':', 2), '[^0-9.-]', '', 'g'), '')::DECIMAL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[27]), '[^0-9.-]', '', 'g'), '')::DECIMAL END, -- comision vendedor
+                CASE WHEN TRIM(v_cols[28]) = '' THEN NULL WHEN POSITION(':' IN v_cols[28]) > 0 THEN NULLIF(REGEXP_REPLACE(SPLIT_PART(TRIM(v_cols[28]), ':', 2), '[^0-9.-]', '', 'g'), '')::DECIMAL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[28]), '[^0-9.-]', '', 'g'), '')::DECIMAL END, -- comision tiqueteador
                 TRIM(v_cols[29]), -- codigo combos
-                COALESCE(NULLIF(TRIM(v_cols[30]), '')::INT, 1), -- nacionalidad
+                COALESCE(NULLIF(REGEXP_REPLACE(TRIM(v_cols[30]), '[^0-9]', '', 'g'), '')::INT, 1), -- nacionalidad
                 TRIM(v_cols[31]), -- cargo_principal_cd
-                NULLIF(TRIM(v_cols[32]), '')::DECIMAL, -- costo
+                CASE WHEN TRIM(v_cols[32]) = '' THEN NULL WHEN POSITION(':' IN v_cols[32]) > 0 THEN NULLIF(REGEXP_REPLACE(SPLIT_PART(TRIM(v_cols[32]), ':', 2), '[^0-9.-]', '', 'g'), '')::DECIMAL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[32]), '[^0-9.-]', '', 'g'), '')::DECIMAL END, -- costo
                 TRIM(v_cols[33]), -- servicios
                 TRIM(v_cols[34]), -- descripcion
                 TRIM(v_cols[35]), -- itinerary
@@ -4040,11 +5596,41 @@ BEGIN
                 TRIM(v_cols[40]),  -- itinerarios_str
                 TRIM(v_cols[41]),  -- fuente
                 TRIM(v_cols[42]),  -- serie
-                TRIM(v_cols[43])   -- consecutivo
+                TRIM(v_cols[43]),  -- consecutivo
+                CASE WHEN TRIM(v_cols[44]) <> '' THEN REPLACE(TRIM(v_cols[44]), '/', '-')::TIMESTAMP ELSE NULL END, -- provider_due_date
+                NULLIF(TRIM(v_cols[45]), '') -- provider_invoice
             );
         EXCEPTION WHEN OTHERS THEN
-            p_mensaje_resultado := 'ERROR en FILA ' || v_imported_count || ': ' || SQLERRM || ' (Valor: ' || v_row_text || ')';
-            RETURN;
+            DECLARE
+                v_err_col TEXT := '';
+                v_example TEXT := '';
+            BEGIN
+                IF SQLERRM LIKE '%numeric%' OR SQLERRM LIKE '%numérico%' THEN
+                    IF TRIM(v_cols[8]) <> '' AND TRIM(v_cols[8]) !~ '^-?\d+(\.\d+)?$' THEN 
+                        v_err_col := ' (Columna [Tasa_Cambio])'; v_example := '. Ejemplo de formato correcto: 4000 o 1';
+                    ELSIF TRIM(v_cols[9]) <> '' AND TRIM(v_cols[9]) !~ '^-?\d+(\.\d+)?$' THEN 
+                        v_err_col := ' (Columna [Comision_Global_Pct])'; v_example := '. Ejemplo de formato correcto: 10 o 0';
+                    ELSIF TRIM(v_cols[10]) <> '' AND TRIM(v_cols[10]) !~ '^-?\d+(\.\d+)?$' THEN 
+                        v_err_col := ' (Columna [Cargos_A_Factura])'; v_example := '. Ejemplo de formato correcto: 20000 o TAR:20000';
+                    ELSIF TRIM(v_cols[18]) <> '' AND TRIM(v_cols[18]) !~ '^-?\d+(\.\d+)?$' THEN 
+                        v_err_col := ' (Columna [Precio_Unitario])'; v_example := '. Ejemplo de formato correcto: 100000 o 100000.50';
+                    ELSIF TRIM(v_cols[19]) <> '' AND TRIM(v_cols[19]) !~ '^\d+$' THEN 
+                        v_err_col := ' (Columna [Cantidad])'; v_example := '. Ejemplo de formato correcto: 1 o 2';
+                    ELSIF TRIM(v_cols[22]) <> '' AND TRIM(v_cols[22]) !~ '^\d+$' THEN 
+                        v_err_col := ' (Columna [Pax_Adultos])'; v_example := '. Ejemplo de formato correcto: 1 o 2';
+                    ELSIF TRIM(v_cols[23]) <> '' AND TRIM(v_cols[23]) !~ '^\d+$' THEN 
+                        v_err_col := ' (Columna [Pax_Ninos])'; v_example := '. Ejemplo de formato correcto: 0 o 1';
+                    ELSIF TRIM(v_cols[27]) <> '' AND TRIM(v_cols[27]) !~ '^-?\d+(\.\d+)?$' THEN 
+                        v_err_col := ' (Columna [Comision_Vendedor_Producto])'; v_example := '. Ejemplo de formato correcto: 5.0 o 0';
+                    ELSIF TRIM(v_cols[28]) <> '' AND TRIM(v_cols[28]) !~ '^-?\d+(\.\d+)?$' THEN 
+                        v_err_col := ' (Columna [Comision_Tiqueteador_Producto])'; v_example := '. Ejemplo de formato correcto: 2.0 o 0';
+                    ELSIF TRIM(v_cols[32]) <> '' AND TRIM(v_cols[32]) !~ '^-?\d+(\.\d+)?$' THEN 
+                        v_err_col := ' (Columna [Costo])'; v_example := '. Ejemplo de formato correcto: 80000 u 80000.0';
+                    END IF;
+                END IF;
+                p_mensaje_resultado := 'ERROR en FILA ' || v_imported_count || v_err_col || ': ' || SQLERRM || v_example || ' (Valor: ' || v_row_text || ')';
+                RETURN;
+            END;
         END;
     END LOOP;
 
@@ -4070,15 +5656,19 @@ BEGIN
         GROUP BY grupo
     ) LOOP
         -- Resolución de Maestros
-        SELECT id INTO v_client_id FROM public."Client" WHERE document = v_invoice_record.cliente_doc;
+        SELECT id INTO v_client_id FROM public."Client" WHERE document = v_invoice_record.cliente_doc OR LOWER(code) = LOWER(v_invoice_record.cliente_doc);
         IF v_client_id IS NULL THEN 
-            p_mensaje_resultado := 'ERROR: Cliente con documento o código "' || v_invoice_record.cliente_doc || '" no encontrado en el sistema.';
+            IF EXISTS (SELECT 1 FROM public."Provider" WHERE document = v_invoice_record.cliente_doc OR LOWER(code) = LOWER(v_invoice_record.cliente_doc) OR LOWER(name) = LOWER(v_invoice_record.cliente_doc)) THEN
+                p_mensaje_resultado := 'ERROR en FILA ' || v_imported_count || ' (Columna [Cliente_Documento]): El valor "' || v_invoice_record.cliente_doc || '" corresponde a un PROVEEDOR (ej: NIT Avianca/Aerolínea), no a un Cliente. Por favor especifique un documento o código de Cliente en esta columna (ej: 79898456 o CLI-001).';
+            ELSE
+                p_mensaje_resultado := 'ERROR en FILA ' || v_imported_count || ' (Columna [Cliente_Documento]): Cliente con documento o código "' || v_invoice_record.cliente_doc || '" no encontrado en el sistema. Ejemplo de valor correcto: Cédula o NIT registrado en Maestros -> Clientes (ej: 79898456 o CLI-001)';
+            END IF;
             RETURN;
         END IF;
 
         SELECT id INTO v_branch_id FROM public."Branch" WHERE LOWER(code) = LOWER(v_invoice_record.sucursal_cd);
         IF v_branch_id IS NULL THEN 
-            p_mensaje_resultado := 'ERROR: Sucursal con código "' || v_invoice_record.sucursal_cd || '" no encontrada en el sistema.';
+            p_mensaje_resultado := 'ERROR en FILA ' || v_imported_count || ' (Columna [Sucursal_Codigo]): Sucursal con código "' || v_invoice_record.sucursal_cd || '" no encontrada en el sistema. Ejemplo de valor correcto: Código registrado en Maestros -> Sucursales (ej: BOG01 o MED01)';
             RETURN;
         END IF;
 
@@ -4086,25 +5676,103 @@ BEGIN
         SELECT id INTO v_seller_id FROM public."Seller" WHERE LOWER(code) = LOWER(v_invoice_record.vendedor_cd);
         SELECT id INTO v_ticket_printer_id FROM public."TicketPrinter" WHERE LOWER(code) = LOWER(v_invoice_record.tiqueteador_cd);
 
-        -- Obtener decimales de la moneda
-        v_decimals := public.fn_obtener_decimales_moneda(COALESCE(v_invoice_record.moneda, 'COP'));
+        -- Validación de variables obligatorias del cliente para facturas
+        DECLARE
+            v_client_mandatory_vars JSONB;
+            v_client_var_id_text TEXT;
+            v_req_var_id INT;
+            v_req_var_name TEXT;
+            v_req_var_code TEXT;
+            v_check_prod RECORD;
+        BEGIN
+            SELECT "mandatoryVariables" INTO v_client_mandatory_vars FROM public."Client" WHERE id = v_client_id;
+            IF v_client_mandatory_vars IS NOT NULL THEN
+                IF jsonb_typeof(v_client_mandatory_vars) = 'object' AND v_client_mandatory_vars ? 'invoice' AND jsonb_typeof(v_client_mandatory_vars->'invoice') = 'array' THEN
+                    v_client_mandatory_vars := v_client_mandatory_vars->'invoice';
+                ELSIF jsonb_typeof(v_client_mandatory_vars) = 'object' AND v_client_mandatory_vars ? 'invoices' AND jsonb_typeof(v_client_mandatory_vars->'invoices') = 'array' THEN
+                    v_client_mandatory_vars := v_client_mandatory_vars->'invoices';
+                ELSE
+                    v_client_mandatory_vars := '[]'::JSONB;
+                END IF;
+            END IF;
 
-        v_internal_number := 'INV-SP-' || to_char(now(), 'YYYYMMDD') || '-' || floor(random() * 10000)::TEXT;
+            IF v_client_mandatory_vars IS NOT NULL AND jsonb_typeof(v_client_mandatory_vars) = 'array' AND jsonb_array_length(v_client_mandatory_vars) > 0 THEN
+                FOR v_client_var_id_text IN SELECT jsonb_array_elements_text(v_client_mandatory_vars) LOOP
+                    v_req_var_id := v_client_var_id_text::INT;
+                    SELECT "name", "code" INTO v_req_var_name, v_req_var_code FROM public."MasterVariable" WHERE id = v_req_var_id;
+                    v_req_var_name := COALESCE(v_req_var_name, 'Variable #' || v_req_var_id);
 
-        INSERT INTO public."Invoices" (
-            "internalNumber", "date", "clientId", "currency", "exchangeRate", 
-            "branchId", "implantId", "sellerId", "ticketPrinterId", 
-            "baseCommissionable", "commissionPercentage", "chargesAndTaxes", "totalAmount", "userId", "state",
-            "fuente", "serie", "consecutivo"
-        ) VALUES (
-            v_internal_number, now(), v_client_id, COALESCE(v_invoice_record.moneda, 'COP'), 
-            COALESCE(v_invoice_record.tasa_cambio, 1), v_branch_id, v_implant_id, v_seller_id, 
-            v_ticket_printer_id, 0, ROUND(COALESCE(v_invoice_record.comision_global, 0)::numeric, v_decimals)::double precision, 
-            ROUND(COALESCE(v_invoice_record.cargos_global, 0)::numeric, v_decimals)::double precision, 0, p_user_id, 'NUEVO',
-            v_invoice_record.fuente, v_invoice_record.serie, v_invoice_record.consecutivo
-        ) RETURNING id INTO v_invoice_id;
+                    FOR v_check_prod IN SELECT * FROM tmp_import_invoice_rows WHERE grupo = v_invoice_record.grupo LOOP
+                        IF v_check_prod.variables_str IS NULL OR NOT EXISTS (
+                            SELECT 1 FROM unnest(string_to_array(v_check_prod.variables_str, '|')) AS var_item
+                            WHERE (
+                                LOWER(TRIM(split_part(var_item, ':', 1))) = LOWER(TRIM(COALESCE(v_req_var_code, '')))
+                                OR LOWER(TRIM(split_part(var_item, ':', 1))) = LOWER(TRIM(v_req_var_id::TEXT))
+                            ) AND NULLIF(TRIM(substr(var_item, length(split_part(var_item, ':', 1)) + 2)), '') IS NOT NULL
+                        ) THEN
+                            p_mensaje_resultado := 'ERROR en GRUPO ' || v_invoice_record.grupo || ': El cliente requiere completar la variable adicional "' || v_req_var_name || '" en el producto "' || COALESCE(v_check_prod.producto_cd, COALESCE(v_check_prod.tiquete_cd, 'Ítem')) || '".';
+                            RETURN;
+                        END IF;
+                    END LOOP;
+                END LOOP;
+            END IF;
+        END;
 
-        v_created_ids := v_created_ids || v_invoice_id || ',';
+        -- Asignar número consecutivo interno
+        IF v_invoice_record.consecutivo IS NOT NULL AND TRIM(v_invoice_record.consecutivo) <> '' THEN
+            v_internal_number := COALESCE(NULLIF(TRIM(COALESCE(v_invoice_record.serie, '') || '-' || v_invoice_record.consecutivo), '-'), v_invoice_record.consecutivo);
+        ELSE
+            SELECT x.v_consec_json->>'formattedConsecutive' INTO v_internal_number
+            FROM (SELECT public."fnObtenerSiguienteConsecutivo"('INVOICE', v_branch_id, v_implant_id) AS v_consec_json) x;
+
+            IF v_internal_number IS NULL OR v_internal_number = '' THEN
+                v_internal_number := 'FAC-' || to_char(now(), 'YYYYMMDD') || '-' || floor(random() * 10000)::TEXT;
+            END IF;
+        END IF;
+
+        -- Verificar si ya existe la factura en el sistema
+        SELECT id, "state", "zeusInvoiceNumber" INTO v_existing_id, v_existing_state, v_existing_zeus_num 
+        FROM public."Invoices" 
+        WHERE "internalNumber" = v_internal_number;
+
+        IF v_existing_id IS NOT NULL THEN
+            IF UPPER(COALESCE(v_existing_state, '')) IN ('EXPORTED', 'EXPORTADA', 'ENVIADO') OR (v_existing_zeus_num IS NOT NULL AND TRIM(v_existing_zeus_num) <> '') THEN
+                -- Factura ya fue exportada a Zeus ERP, no duplicar ni sobrescribir
+                CONTINUE;
+            ELSE
+                v_invoice_id := v_existing_id;
+                UPDATE public."Invoices" SET
+                    "clientId" = v_client_id, "currency" = COALESCE(v_invoice_record.moneda, 'COP'),
+                    "exchangeRate" = COALESCE(v_invoice_record.tasa_cambio, 1), "branchId" = v_branch_id,
+                    "implantId" = v_implant_id, "sellerId" = v_seller_id, "ticketPrinterId" = v_ticket_printer_id,
+                    "baseCommissionable" = 0, "commissionPercentage" = ROUND(COALESCE(v_invoice_record.comision_global, 0)::numeric, v_decimals)::double precision,
+                    "chargesAndTaxes" = ROUND(COALESCE(v_invoice_record.cargos_global, 0)::numeric, v_decimals)::double precision,
+                    "totalAmount" = 0, "userId" = p_user_id, "state" = 'NUEVO',
+                    "fuente" = v_invoice_record.fuente, "serie" = v_invoice_record.serie, "consecutivo" = v_invoice_record.consecutivo
+                WHERE id = v_invoice_id;
+
+                DELETE FROM public."InvoicesProductPayment" WHERE "invoiceProductId" IN (SELECT id FROM public."InvoicesProduct" WHERE "invoiceId" = v_invoice_id);
+                DELETE FROM public."InvoicesProductTax" WHERE "invoiceProductId" IN (SELECT id FROM public."InvoicesProduct" WHERE "invoiceId" = v_invoice_id);
+                DELETE FROM public."InvoicesProductPasenger" WHERE "invoiceProductId" IN (SELECT id FROM public."InvoicesProduct" WHERE "invoiceId" = v_invoice_id);
+                DELETE FROM public."InvoicesProductVariable" WHERE "invoiceProductId" IN (SELECT id FROM public."InvoicesProduct" WHERE "invoiceId" = v_invoice_id);
+                DELETE FROM public."InvoicesProduct" WHERE "invoiceId" = v_invoice_id;
+            END IF;
+        ELSE
+            INSERT INTO public."Invoices" (
+                "internalNumber", "date", "clientId", "currency", "exchangeRate", 
+                "branchId", "implantId", "sellerId", "ticketPrinterId", 
+                "baseCommissionable", "commissionPercentage", "chargesAndTaxes", "totalAmount", "userId", "state",
+                "fuente", "serie", "consecutivo"
+            ) VALUES (
+                v_internal_number, now(), v_client_id, COALESCE(v_invoice_record.moneda, 'COP'), 
+                COALESCE(v_invoice_record.tasa_cambio, 1), v_branch_id, v_implant_id, v_seller_id, 
+                v_ticket_printer_id, 0, ROUND(COALESCE(v_invoice_record.comision_global, 0)::numeric, v_decimals)::double precision, 
+                ROUND(COALESCE(v_invoice_record.cargos_global, 0)::numeric, v_decimals)::double precision, 0, p_user_id, 'NUEVO',
+                v_invoice_record.fuente, v_invoice_record.serie, v_invoice_record.consecutivo
+            ) RETURNING id INTO v_invoice_id;
+        END IF;
+
+        v_created_ids := v_created_ids || v_internal_number || ', ';
 
         v_total_amount := COALESCE(v_invoice_record.cargos_global, 0);
 
@@ -4182,7 +5850,12 @@ BEGIN
                 SELECT id INTO v_provider_id FROM public."Provider" WHERE LOWER(code) = LOWER(v_product_record.proveedor_cd);
             END IF;
 
-            SELECT id INTO v_prestadora_id FROM public."Prestadora" WHERE LOWER(code) = LOWER(v_product_record.prestadora_cd);
+            v_prestadora_id := NULL;
+            IF v_product_record.prestadora_cd IS NOT NULL AND TRIM(v_product_record.prestadora_cd) <> '' THEN
+                SELECT id INTO v_prestadora_id FROM public."Prestadora" 
+                WHERE LOWER(code) = LOWER(TRIM(v_product_record.prestadora_cd)) OR LOWER(name) = LOWER(TRIM(v_product_record.prestadora_cd))
+                LIMIT 1;
+            END IF;
 
             v_main_tax_id := NULL;
             IF v_product_record.cargo_principal_cd <> '' THEN
@@ -4225,7 +5898,9 @@ BEGIN
                     "itinerary" = COALESCE(v_product_record.itinerary, "itinerary"),
                     "class" = COALESCE(v_product_record.class, "class"),
                     "airline" = COALESCE(v_product_record.airline, "airline"),
-                    "ticketTypeId" = COALESCE(v_ticket_type_id, "ticketTypeId")
+                    "ticketTypeId" = COALESCE(v_ticket_type_id, "ticketTypeId"),
+                    "providerDueDate" = COALESCE(v_product_record.provider_due_date, "providerDueDate"),
+                    "providerInvoice" = COALESCE(v_product_record.provider_invoice, "providerInvoice")
                 WHERE id = v_ip_id;
 
                 -- Eliminar impuestos base del combo si hay overrides en Excel
@@ -4241,7 +5916,8 @@ BEGIN
                     "invoiceId", "productId", "quantity", "price", "cost", "providerId", "prestadoraId", 
                     "checkInDate", "checkOutDate", "nights", "paxAdults", "paxChildren", 
                     "serviceType", "destination", "reservationCode", "sellerCommission", "ticketPrinterCommission",
-                    "comboId", "mainTaxId", "inNationality", "servicios", "descripcion", "itinerary", "class", "airline", "ticketTypeId"
+                    "comboId", "mainTaxId", "inNationality", "servicios", "descripcion", "itinerary", "class", "airline", "ticketTypeId",
+                    "providerDueDate", "providerInvoice"
                 ) VALUES (
                     v_invoice_id, v_product_id, COALESCE(v_product_record.cantidad, 1), 
                     ROUND(COALESCE(v_product_record.precio, 0)::numeric, v_decimals)::double precision, 
@@ -4256,7 +5932,8 @@ BEGIN
                     ROUND(COALESCE(v_product_record.com_vendedor, 0)::numeric, v_decimals)::double precision, 
                     ROUND(COALESCE(v_product_record.com_tiqueteador, 0)::numeric, v_decimals)::double precision,
                     NULL, v_main_tax_id, COALESCE(v_product_record.nacionalidad, 1),
-                    v_product_record.servicios, v_product_record.descripcion, v_product_record.itinerary, v_product_record.class, v_product_record.airline, v_ticket_type_id
+                    v_product_record.servicios, v_product_record.descripcion, v_product_record.itinerary, v_product_record.class, v_product_record.airline, v_ticket_type_id,
+                    v_product_record.provider_due_date, v_product_record.provider_invoice
                 ) RETURNING id INTO v_ip_id;
             END IF;
 
@@ -4266,7 +5943,15 @@ BEGIN
             IF v_product_record.impuestos_str IS NOT NULL AND v_product_record.impuestos_str <> '' THEN
                 FOREACH v_tax_item IN ARRAY string_to_array(v_product_record.impuestos_str, '|') LOOP
                     v_tax_parts := string_to_array(v_tax_item, ':');
-                    SELECT id INTO v_tax_id FROM public."ChargeAndTax" WHERE LOWER(code) = LOWER(TRIM(v_tax_parts[1]));
+                    v_tax_id := NULL;
+                    SELECT id INTO v_tax_id FROM public."ChargeAndTax" WHERE LOWER(code) = LOWER(TRIM(v_tax_parts[1])) OR LOWER(name) = LOWER(TRIM(v_tax_parts[1]));
+                    
+                    IF v_tax_id IS NULL AND TRIM(v_tax_parts[1]) <> '' THEN
+                        INSERT INTO public."ChargeAndTax" ("code", "name", "type", "valueType", "value", "isEditable")
+                        VALUES (TRIM(v_tax_parts[1]), TRIM(v_tax_parts[1]), 'TAX', 'MONTO', 0, true)
+                        RETURNING id INTO v_tax_id;
+                    END IF;
+
                     IF v_tax_id IS NOT NULL THEN
                         INSERT INTO public."InvoicesProductTax" (
                             "invoiceProductId", "chargeAndTaxId", "valueSnapshot", "valueTypeSnapshot", "explicitAmount", "isMain"
@@ -4284,8 +5969,34 @@ BEGIN
             IF v_product_record.pasajeros_str IS NOT NULL AND v_product_record.pasajeros_str <> '' THEN
                 FOREACH v_pass_item IN ARRAY string_to_array(v_product_record.pasajeros_str, '|') LOOP
                     v_pass_parts := string_to_array(v_pass_item, ':');
-                    INSERT INTO public."InvoicesProductPasenger" ("invoiceProductId", "name", "document")
-                    VALUES (v_ip_id, COALESCE(v_pass_parts[1], ''), COALESCE(v_pass_parts[2], ''));
+                    IF array_length(v_pass_parts, 1) >= 3 THEN
+                        INSERT INTO public."InvoicesProductPasenger" ("invoiceProductId", "name", "firstName", "lastName", "document")
+                        VALUES (
+                            v_ip_id, 
+                            TRIM(COALESCE(v_pass_parts[1], '') || ' ' || COALESCE(v_pass_parts[2], '')), 
+                            TRIM(COALESCE(v_pass_parts[1], '')), 
+                            TRIM(COALESCE(v_pass_parts[2], '')), 
+                            TRIM(COALESCE(v_pass_parts[3], ''))
+                        );
+                    ELSIF array_length(v_pass_parts, 1) = 2 THEN
+                        INSERT INTO public."InvoicesProductPasenger" ("invoiceProductId", "name", "firstName", "lastName", "document")
+                        VALUES (
+                            v_ip_id, 
+                            TRIM(COALESCE(v_pass_parts[1], '')), 
+                            CASE WHEN POSITION(' ' IN TRIM(COALESCE(v_pass_parts[1], ''))) > 0 THEN SUBSTRING(TRIM(COALESCE(v_pass_parts[1], '')) FROM 1 FOR POSITION(' ' IN TRIM(COALESCE(v_pass_parts[1], ''))) - 1) ELSE TRIM(COALESCE(v_pass_parts[1], '')) END, 
+                            CASE WHEN POSITION(' ' IN TRIM(COALESCE(v_pass_parts[1], ''))) > 0 THEN TRIM(SUBSTRING(TRIM(COALESCE(v_pass_parts[1], '')) FROM POSITION(' ' IN TRIM(COALESCE(v_pass_parts[1], ''))) + 1)) ELSE '' END, 
+                            TRIM(COALESCE(v_pass_parts[2], ''))
+                        );
+                    ELSE
+                        INSERT INTO public."InvoicesProductPasenger" ("invoiceProductId", "name", "firstName", "lastName", "document")
+                        VALUES (
+                            v_ip_id, 
+                            TRIM(COALESCE(v_pass_parts[1], '')), 
+                            CASE WHEN POSITION(' ' IN TRIM(COALESCE(v_pass_parts[1], ''))) > 0 THEN SUBSTRING(TRIM(COALESCE(v_pass_parts[1], '')) FROM 1 FOR POSITION(' ' IN TRIM(COALESCE(v_pass_parts[1], ''))) - 1) ELSE TRIM(COALESCE(v_pass_parts[1], '')) END, 
+                            CASE WHEN POSITION(' ' IN TRIM(COALESCE(v_pass_parts[1], ''))) > 0 THEN TRIM(SUBSTRING(TRIM(COALESCE(v_pass_parts[1], '')) FROM POSITION(' ' IN TRIM(COALESCE(v_pass_parts[1], ''))) + 1)) ELSE '' END, 
+                            ''
+                        );
+                    END IF;
                 END LOOP;
             END IF;
 
@@ -4293,7 +6004,14 @@ BEGIN
             IF v_product_record.variables_str IS NOT NULL AND v_product_record.variables_str <> '' THEN
                 FOREACH v_var_item IN ARRAY string_to_array(v_product_record.variables_str, '|') LOOP
                     v_var_parts := string_to_array(v_var_item, ':');
-                    SELECT id INTO v_variable_id FROM public."MasterVariable" WHERE LOWER(code) = LOWER(TRIM(v_var_parts[1]));
+                    v_variable_id := NULL;
+                    SELECT id INTO v_variable_id FROM public."MasterVariable" WHERE LOWER(code) = LOWER(TRIM(v_var_parts[1])) OR LOWER(name) = LOWER(TRIM(v_var_parts[1]));
+                    IF v_variable_id IS NULL AND TRIM(v_var_parts[1]) <> '' THEN
+                        INSERT INTO public."MasterVariable" ("code", "name")
+                        VALUES (TRIM(v_var_parts[1]), TRIM(v_var_parts[1]))
+                        RETURNING id INTO v_variable_id;
+                    END IF;
+
                     IF v_variable_id IS NOT NULL THEN
                         INSERT INTO public."InvoicesProductVariable" ("invoiceProductId", "masterVariableId", "value")
                         VALUES (v_ip_id, v_variable_id, COALESCE(v_var_parts[2], ''));
@@ -4394,13 +6112,13 @@ BEGIN
         v_imported_count := v_imported_count + 1;
     END LOOP;
 
-    p_mensaje_resultado := 'SUCCESS: ' || v_imported_count || ' facturas importadas. [' || RTRIM(v_created_ids, ',') || ']';
+    p_mensaje_resultado := 'SUCCESS: ' || v_imported_count || ' facturas importadas. [' || RTRIM(v_created_ids, ', ') || ']';
 
 EXCEPTION
     WHEN OTHERS THEN
         p_mensaje_resultado := 'ERROR: ' || SQLERRM || ' | ' || SQLSTATE;
 END;
-$$;
+$_$;
 
 
 --
@@ -4409,409 +6127,469 @@ $$;
 
 CREATE PROCEDURE public."spImportQuotation"(IN p_text_data text, IN p_user_id integer, INOUT p_mensaje_resultado text)
     LANGUAGE plpgsql
-    AS $$
-/*
-    AUTOR: Rubiel Gelis Guzman / Antigravity
-    DESCRIPCIÓN: Importación masiva de cotizaciones desde TEXTO PLANO DELIMITADO.
-    Formato esperado: 28 Columnas separadas por '^' y Filas por salto de línea.
-*/
-DECLARE
-    v_row_text TEXT;
-    v_cols TEXT[];
-    v_quotation_record RECORD;
-    v_product_record RECORD;
-    v_quotation_id INT;
-    v_qp_id INT;
-    v_internal_number TEXT;
-    v_client_id INT;
-    v_branch_id INT;
-    v_implant_id INT;
-    v_seller_id INT;
-    v_ticket_printer_id INT;
-    v_product_id INT;
-    v_provider_id INT;
-    v_prestadora_id INT;
-    v_tax_id INT;
-    v_main_tax_id INT;
-    v_variable_id INT;
-    v_tax_item TEXT;
-    v_tax_parts TEXT[];
-    v_pass_item TEXT;
-    v_pass_parts TEXT[];
-    v_var_item TEXT;
-    v_var_parts TEXT[];
-    v_total_amount DECIMAL := 0;
-    v_imported_count INT := 0;
-    v_created_ids TEXT := '';
-    v_decimals INT;
-BEGIN
-    -- 1. Crear tabla temporal
-    CREATE TEMP TABLE IF NOT EXISTS tmp_import_rows (
-        row_id INT GENERATED ALWAYS AS IDENTITY, --0
-        grupo TEXT, --1
-        cliente_doc TEXT, --2
-        sucursal_cd TEXT, --3
-        implant_cd TEXT, --4
-        vendedor_cd TEXT, --5
-        tiqueteador_cd TEXT, --6
-        moneda TEXT, --7
-        tasa_cambio DECIMAL, -- 8
-        comision_global DECIMAL, -- 9
-        cargos_global DECIMAL, --10
-        producto_cd TEXT, --11
-        proveedor_nm TEXT, --12 
-        proveedor_cd TEXT, --13
-        prestadora_cd TEXT, --14
-        impuestos_str TEXT, --15
-        variables_str TEXT, --16
-        pasajeros_str TEXT, --17
-        precio DECIMAL, --18
-        cantidad INT, --19
-        check_in TIMESTAMP, --20
-        check_out TIMESTAMP, --21
-        pax_adultos INT, --22
-        pax_ninos INT, --23
-        destino TEXT, --24
-        tipo_servicio TEXT, --25
-        reserva TEXT, --26
-        com_vendedor DECIMAL, --27
-        com_tiqueteador DECIMAL, --28
-        combos_str TEXT, --29
-        nacionalidad INT DEFAULT 1, --30
-        cargo_principal_cd TEXT, --31
-		cost DECIMAL DEFAULT 0--32
-    ) ON COMMIT DROP;
-
-    DELETE FROM tmp_import_rows;
-
-    -- 2. "Split" del Texto a Tabla Temporal
-    FOR v_row_text IN SELECT unnest(string_to_array(p_text_data, E'\n')) LOOP
-        v_imported_count := v_imported_count + 1;
-        IF TRIM(v_row_text) = '' THEN CONTINUE; END IF;
-        
-        BEGIN
-            v_cols := string_to_array(v_row_text, '^');
-
-            -- Validar formato de Check-In (Acepta YYYY-MM-DD y opcionalmente YYYY-MM-DD HH:MM:SS)
-            IF TRIM(v_cols[20]) <> '' AND TRIM(v_cols[20]) !~ '^\d{4}-\d{2}-\d{2}' THEN
-                p_mensaje_resultado := 'ERROR en FILA ' || v_imported_count || ': Formato incorrecto en la fecha de Check-In. Se esperaba YYYY-MM-DD. Valor: ' || TRIM(v_cols[20]);
-                RETURN;
-            END IF;
-
-            -- Validar formato de Check-Out (Acepta YYYY-MM-DD y opcionalmente YYYY-MM-DD HH:MM:SS)
-            IF TRIM(v_cols[21]) <> '' AND TRIM(v_cols[21]) !~ '^\d{4}-\d{2}-\d{2}' THEN
-                p_mensaje_resultado := 'ERROR en FILA ' || v_imported_count || ': Formato incorrecto en la fecha de Check-Out. Se esperaba YYYY-MM-DD. Valor: ' || TRIM(v_cols[21]);
-                RETURN;
-            END IF;
-            
-            INSERT INTO tmp_import_rows (
-                grupo, -- 1
-				cliente_doc, -- 2 
-				sucursal_cd, -- 3
-				implant_cd, -- 4
-				vendedor_cd, -- 5
-				tiqueteador_cd, -- 6
-                moneda, -- 7
-				tasa_cambio, -- 8 
-				comision_global, -- 9
-				cargos_global, -- 10
-				producto_cd, -- 11
-                proveedor_nm, -- 12
-				proveedor_cd, -- 13
-				prestadora_cd, -- 14
-				impuestos_str, -- 15
-				variables_str, -- 16
-				pasajeros_str, -- 17
-                precio, -- 18
-				cantidad, -- 19
-				check_in, -- 20
-				check_out, -- 21
-				pax_adultos, -- 22
-				pax_ninos, -- 23
-                destino, -- 24
-				tipo_servicio, -- 25
-				reserva, -- 26
-				com_vendedor, -- 27 
-				com_tiqueteador, -- 28
-                combos_str, -- 29
-				nacionalidad, -- 30
-				cargo_principal_cd, -- 31
-				cost -- 32
-            ) VALUES (
-                TRIM(v_cols[1]), -- grupo 
-				TRIM(v_cols[2]), -- cliente_doc 
-				TRIM(v_cols[3]), -- sucursal_cd
-				TRIM(v_cols[4]), -- implant_cd
-				TRIM(v_cols[5]), -- vendedor_cd
-				TRIM(v_cols[6]), -- tiqueteador_cd
-                TRIM(v_cols[7]), -- moneda
-				NULLIF(TRIM(v_cols[8]), '')::DECIMAL, -- tasa_cambio
-				NULLIF(TRIM(v_cols[9]), '')::DECIMAL, -- comision_global
-                NULLIF(TRIM(v_cols[10]), '')::DECIMAL, --cargos_global
-				TRIM(v_cols[11]), -- Producto Codigo
-                TRIM(v_cols[12]), -- Prov Nombre
-                TRIM(v_cols[13]), -- Prov Codigo
-                TRIM(v_cols[14]), -- Prestadora Codigo
-                TRIM(v_cols[15]), -- Vars
-				TRIM(v_cols[16]), -- Impuestos
-				TRIM(v_cols[17]), -- Pasajeros
-                NULLIF(TRIM(v_cols[18]), '')::DECIMAL, -- precio
-				NULLIF(TRIM(v_cols[19]), '')::INT, -- cantidad
-                CASE WHEN TRIM(v_cols[20]) <> '' THEN TRIM(v_cols[20])::TIMESTAMP ELSE NULL END, -- check_in
-                CASE WHEN TRIM(v_cols[21]) <> '' THEN TRIM(v_cols[21])::TIMESTAMP ELSE NULL END, -- check_out
-                NULLIF(TRIM(v_cols[22]), '')::INT, -- pax_adultos
-				NULLIF(TRIM(v_cols[23]), '')::INT, -- pax_ninos
-                TRIM(v_cols[24]), -- destino
-				TRIM(v_cols[25]), -- tipo_servicio
-				TRIM(v_cols[26]), -- reserva 
-				NULLIF(TRIM(v_cols[27]), '')::DECIMAL, -- comision vendedor
-				NULLIF(TRIM(v_cols[28]), '')::DECIMAL, -- comision tiqueteador
-                TRIM(v_cols[29]), -- codigo combos
-				COALESCE(NULLIF(TRIM(v_cols[30]), '')::INT, 1), -- nacionalidad
-                TRIM(v_cols[31]), --cargo_principal_cd
-				NULLIF(TRIM(v_cols[32]), '')::DECIMAL --costo
-            );
-        EXCEPTION WHEN OTHERS THEN
-            p_mensaje_resultado := 'ERROR en FILA ' || v_imported_count || ': ' || SQLERRM || ' (Valor: ' || v_row_text || ')';
-            RETURN;
-        END;
-    END LOOP;
-
-    v_imported_count := 0;
-
-    -- 3. Procesar Grupos
-    FOR v_quotation_record IN (
-        SELECT grupo, 
-               MAX(cliente_doc) as cliente_doc, 
-               MAX(sucursal_cd) as sucursal_cd, 
-               MAX(implant_cd) as implant_cd, 
-               MAX(vendedor_cd) as vendedor_cd, 
-               MAX(tiqueteador_cd) as tiqueteador_cd, 
-               MAX(moneda) as moneda, 
-               MAX(tasa_cambio) as tasa_cambio, 
-               MAX(comision_global) as comision_global, 
-               MAX(cargos_global) as cargos_global,
-               MAX(combos_str) as combos_str
-        FROM tmp_import_rows
-        GROUP BY grupo
-    ) LOOP
-        -- Resolución de Maestros
-        SELECT id INTO v_client_id FROM public."Client" WHERE document = v_quotation_record.cliente_doc;
-        IF v_client_id IS NULL THEN 
-            p_mensaje_resultado := 'ERROR: Cliente con documento o código "' || v_quotation_record.cliente_doc || '" no encontrado en el sistema.';
-            RETURN;
-        END IF;
-
-        SELECT id INTO v_branch_id FROM public."Branch" WHERE LOWER(code) = LOWER(v_quotation_record.sucursal_cd);
-        IF v_branch_id IS NULL THEN 
-            p_mensaje_resultado := 'ERROR: Sucursal con código "' || v_quotation_record.sucursal_cd || '" no encontrada en el sistema.';
-            RETURN;
-        END IF;
-
-        SELECT id INTO v_implant_id FROM public."Implant" WHERE LOWER(code) = LOWER(v_quotation_record.implant_cd);
-        SELECT id INTO v_seller_id FROM public."Seller" WHERE LOWER(code) = LOWER(v_quotation_record.vendedor_cd);
-        SELECT id INTO v_ticket_printer_id FROM public."TicketPrinter" WHERE LOWER(code) = LOWER(v_quotation_record.tiqueteador_cd);
-
-        -- Obtener decimales de la moneda
-        v_decimals := public.fn_obtener_decimales_moneda(COALESCE(v_quotation_record.moneda, 'COP'));
-
-        v_internal_number := 'QUO-SP-' || to_char(now(), 'YYYYMMDD') || '-' || floor(random() * 10000)::TEXT;
-
-        RAISE NOTICE 'DEBUG: moneda=%, tasa=%, seller=%', v_quotation_record.moneda, v_quotation_record.tasa_cambio, v_quotation_record.vendedor_cd;
-        INSERT INTO public."Quotation" (
-            "internalNumber", "date", "clientId", "currency", "exchangeRate", 
-            "branchId", "implantId", "sellerId", "ticketPrinterId", 
-            "baseCommissionable", "commissionPercentage", "chargesAndTaxes", "totalAmount", "userId"
-        ) VALUES (
-            v_internal_number, now(), v_client_id, COALESCE(v_quotation_record.moneda, 'COP'), 
-            COALESCE(v_quotation_record.tasa_cambio, 1), v_branch_id, v_implant_id, v_seller_id, 
-            v_ticket_printer_id, 0, ROUND(COALESCE(v_quotation_record.comision_global, 0)::numeric, v_decimals)::double precision, 
-            ROUND(COALESCE(v_quotation_record.cargos_global, 0)::numeric, v_decimals)::double precision, 0, p_user_id
-        ) RETURNING id INTO v_quotation_id;
-
-        v_created_ids := v_created_ids || v_quotation_id || ',';
-
-        v_total_amount := COALESCE(v_quotation_record.cargos_global, 0);
-
-        -- Procesar Combos (Expandir productos del combo)
-        IF v_quotation_record.combos_str IS NOT NULL AND v_quotation_record.combos_str <> '' THEN
-            FOR v_var_item IN SELECT unnest(string_to_array(v_quotation_record.combos_str, '|')) LOOP
-                DECLARE
-                    v_combo_id INT;
-                    v_cp_record RECORD;
-                BEGIN
-                    SELECT id INTO v_combo_id FROM public."Combo" WHERE LOWER(code) = LOWER(TRIM(v_var_item));
-                    IF v_combo_id IS NOT NULL THEN
-                        INSERT INTO public."QuotationCombo" ("quotationId", "comboId") VALUES (v_quotation_id, v_combo_id);
-                        
-                        -- Insertar productos del combo
-                        FOR v_cp_record IN (SELECT * FROM public."ComboProduct" WHERE "comboId" = v_combo_id) LOOP
-                            INSERT INTO public."QuotationProduct" (
-                                "quotationId", "productId", "quantity", "price", "comboId", "mainTaxId", "inNationality", "cost"
-                            ) VALUES (
-                                v_quotation_id, v_cp_record."productId", v_cp_record.quantity, 
-                                ROUND(v_cp_record.price::numeric, v_decimals)::double precision, 
-                                v_combo_id, v_cp_record."mainTaxId", v_cp_record."inNationality", 
-                                ROUND(v_cp_record."cost"::numeric, v_decimals)::double precision
-                            ) RETURNING id INTO v_qp_id;
-
-                            v_total_amount := v_total_amount + (v_cp_record.price * v_cp_record.quantity);
-
-                            -- Insertar impuestos del combo product
-                            INSERT INTO public."QuotationProductTax" (
-                                "quotationProductId", "chargeAndTaxId", "valueSnapshot", "valueTypeSnapshot", "explicitAmount", "isMain"
-                            )
-                            SELECT v_qp_id, cpt."chargeAndTaxId", ct.value, ct."valueType", 
-                                   ROUND(cpt.amount::numeric, v_decimals)::double precision, cpt."isMain"
-                            FROM public."ComboProductTax" cpt
-                            JOIN public."ChargeAndTax" ct ON cpt."chargeAndTaxId" = ct.id
-                            WHERE cpt."comboProductId" = v_cp_record.id;
-                            
-                            -- Sumar impuestos al total
-                            v_total_amount := v_total_amount + COALESCE((SELECT SUM(amount) FROM public."ComboProductTax" WHERE "comboProductId" = v_cp_record.id), 0);
-                        END LOOP;
-                    END IF;
-                END;
-            END LOOP;
-        END IF;
-
-        -- Procesar Productos Individuales
-        FOR v_product_record IN (SELECT * FROM tmp_import_rows WHERE grupo = v_quotation_record.grupo) LOOP
-            SELECT id INTO v_product_id FROM public."Product" WHERE LOWER(code) = LOWER(v_product_record.producto_cd);
-            IF v_product_id IS NULL THEN CONTINUE; END IF; 
-
-            -- Resolución de Proveedor por Código
-            v_provider_id := NULL;
-            IF v_product_record.proveedor_cd <> '' THEN
-                SELECT id INTO v_provider_id FROM public."Provider" WHERE LOWER(code) = LOWER(v_product_record.proveedor_cd);
-            END IF;
-
-            SELECT id INTO v_prestadora_id FROM public."Prestadora" WHERE LOWER(code) = LOWER(v_product_record.prestadora_cd);
-
-            v_main_tax_id := NULL;
-            IF v_product_record.cargo_principal_cd <> '' THEN
-                SELECT id INTO v_main_tax_id FROM public."ChargeAndTax" WHERE LOWER(code) = LOWER(v_product_record.cargo_principal_cd);
-            END IF;
-
-            v_qp_id := NULL;
-            SELECT id INTO v_qp_id FROM public."QuotationProduct" 
-            WHERE "quotationId" = v_quotation_id AND "productId" = v_product_id AND "comboId" IS NOT NULL
-            LIMIT 1;
-
-            IF v_qp_id IS NOT NULL THEN
-                UPDATE public."QuotationProduct" SET
-                    "quantity" = COALESCE(v_product_record.quantity, "quantity"),
-                    "price" = ROUND(COALESCE(v_product_record.precio, "price")::numeric, v_decimals)::double precision,
-                    "providerId" = COALESCE(v_provider_id, "providerId"),
-                    "prestadoraId" = COALESCE(v_prestadora_id, "prestadoraId"),
-                    "checkInDate" = COALESCE(v_product_record.check_in, "checkInDate"),
-                    "checkOutDate" = COALESCE(v_product_record.check_out, "checkOutDate"),
-                    "nights" = CASE WHEN v_product_record.check_in IS NOT NULL AND v_product_record.check_out IS NOT NULL 
-                                 THEN EXTRACT(DAY FROM (v_product_record.check_out - v_product_record.check_in))::INT 
-                                 ELSE "nights" END,
-                    "paxAdults" = COALESCE(v_product_record.pax_adultos, "paxAdults"),
-                    "paxChildren" = COALESCE(v_product_record.pax_ninos, "paxChildren"),
-                    "serviceType" = COALESCE(v_product_record.tipo_servicio, "serviceType"),
-                    "destination" = COALESCE(v_product_record.destino, "destination"),
-                    "reservationCode" = COALESCE(v_product_record.reserva, "reservationCode"),
-                    "sellerCommission" = ROUND(COALESCE(v_product_record.com_vendedor, "sellerCommission")::numeric, v_decimals)::double precision,
-                    "ticketPrinterCommission" = ROUND(COALESCE(v_product_record.com_tiqueteador, "ticketPrinterCommission")::numeric, v_decimals)::double precision,
-                    "inNationality" = COALESCE(v_product_record.nacionalidad, "inNationality"),
-                    "mainTaxId" = COALESCE(v_main_tax_id, "mainTaxId"),
-					"cost" = ROUND(COALESCE(v_product_record.cost, "cost")::numeric, v_decimals)::double precision
-                WHERE id = v_qp_id;
-
-                -- Eliminar impuestos base del combo si hay overrides en Excel
-                IF v_product_record.impuestos_str IS NOT NULL AND v_product_record.impuestos_str <> '' THEN
-                    DELETE FROM public."QuotationProductTax" WHERE "quotationProductId" = v_qp_id;
-                END IF;
-            ELSE
-                IF v_quotation_record.combos_str IS NOT NULL AND v_quotation_record.combos_str <> '' THEN
-                    CONTINUE; -- No crear productos diferentes a los del combo
-                END IF;
-
-                INSERT INTO public."QuotationProduct" (
-                    "quotationId", "productId", "quantity", "price", "providerId", "prestadoraId", 
-                    "checkInDate", "checkOutDate", "nights", "paxAdults", "paxChildren", 
-                    "serviceType", "destination", "reservationCode", "sellerCommission", "ticketPrinterCommission",
-                    "inNationality", "mainTaxId", "cost"
-                ) VALUES (
-                    v_quotation_id, v_product_id, COALESCE(v_product_record.quantity, 1), 
-                    ROUND(COALESCE(v_product_record.precio, 0)::numeric, v_decimals)::double precision, 
-                    v_provider_id, v_prestadora_id, 
-                    v_product_record.check_in, v_product_record.check_out, 
-                    CASE WHEN v_product_record.check_in IS NOT NULL AND v_product_record.check_out IS NOT NULL 
-                         THEN EXTRACT(DAY FROM (v_product_record.check_out - v_product_record.check_in))::INT 
-                         ELSE 1 END,
-                    COALESCE(v_product_record.pax_adultos, 1), COALESCE(v_product_record.pax_ninos, 0),
-                    v_product_record.tipo_servicio, v_product_record.destino, v_product_record.reserva,
-                    ROUND(COALESCE(v_product_record.com_vendedor, 0)::numeric, v_decimals)::double precision, 
-                    ROUND(COALESCE(v_product_record.com_tiqueteador, 0)::numeric, v_decimals)::double precision,
-                    COALESCE(v_product_record.nacionalidad, 1), v_main_tax_id, 
-                    ROUND(COALESCE(v_product_record.cost, 0)::numeric, v_decimals)::double precision
-                ) RETURNING id INTO v_qp_id;
-            END IF;
-
-            v_total_amount := v_total_amount + (COALESCE(v_product_record.precio, 0) * COALESCE(v_product_record.quantity, 1));
-
-            -- Split para Impuestos
-            IF v_product_record.impuestos_str IS NOT NULL AND v_product_record.impuestos_str <> '' THEN
-                FOREACH v_tax_item IN ARRAY string_to_array(v_product_record.impuestos_str, '|') LOOP
-                    v_tax_parts := string_to_array(v_tax_item, ':');
-                    SELECT id INTO v_tax_id FROM public."ChargeAndTax" WHERE LOWER(code) = LOWER(TRIM(v_tax_parts[1]));
-                    IF v_tax_id IS NOT NULL THEN
-                        INSERT INTO public."QuotationProductTax" (
-                            "quotationProductId", "chargeAndTaxId", "valueSnapshot", "valueTypeSnapshot", "explicitAmount"
-                        ) 
-                        SELECT v_qp_id, id, value, "valueType", 
-                               ROUND(NULLIF(TRIM(v_tax_parts[2]), '')::numeric, v_decimals)::double precision
-                        FROM public."ChargeAndTax" WHERE id = v_tax_id;
-                        v_total_amount := v_total_amount + NULLIF(TRIM(v_tax_parts[2]), '')::DECIMAL;
-                    END IF;
-                END LOOP;
-            END IF;
-
-            -- Split para Pasajeros
-            IF v_product_record.pasajeros_str IS NOT NULL AND v_product_record.pasajeros_str <> '' THEN
-                FOREACH v_pass_item IN ARRAY string_to_array(v_product_record.pasajeros_str, '|') LOOP
-                    v_pass_parts := string_to_array(v_pass_item, ':');
-                    INSERT INTO public."QuotationProductPassenger" ("quotationProductId", "name", "document")
-                    VALUES (v_qp_id, COALESCE(v_pass_parts[1], ''), COALESCE(v_pass_parts[2], ''));
-                END LOOP;
-            END IF;
-
-            -- Split para Variables
-            IF v_product_record.variables_str IS NOT NULL AND v_product_record.variables_str <> '' THEN
-                FOREACH v_var_item IN ARRAY string_to_array(v_product_record.variables_str, '|') LOOP
-                    v_var_parts := string_to_array(v_var_item, ':');
-                    SELECT id INTO v_variable_id FROM public."MasterVariable" WHERE LOWER(code) = LOWER(TRIM(v_var_parts[1]));
-                    IF v_variable_id IS NOT NULL THEN
-                        INSERT INTO public."QuotationProductVariable" ("quotationProductId", "masterVariableId", "value")
-                        VALUES (v_qp_id, v_variable_id, COALESCE(v_var_parts[2], ''));
-                    END IF;
-                END LOOP;
-            END IF;
-        END LOOP;
-
-        -- Calcular y actualizar el totalAmount basado en QuotationProductTax
-        UPDATE public."Quotation"
-        SET "totalAmount" = ROUND((
-            SELECT COALESCE(SUM(qpt."explicitAmount"), 0) AS cargos_global
-            FROM public."QuotationProductTax" qpt
-            JOIN public."QuotationProduct" qp ON qpt."quotationProductId" = qp.id
-            WHERE qp."quotationId" = v_quotation_id
-        )::numeric, v_decimals)::double precision
-        WHERE id = v_quotation_id;
-        
-        v_imported_count := v_imported_count + 1;
-    END LOOP;
-
-    p_mensaje_resultado := 'SUCCESS: ' || v_imported_count || ' cotizaciones importadas. [' || RTRIM(v_created_ids, ',') || ']';
-
-EXCEPTION
-    WHEN OTHERS THEN
-        p_mensaje_resultado := 'ERROR: ' || SQLERRM || ' | ' || SQLSTATE;
-END;
+    AS $$
+/*
+    AUTOR: Rubiel Gelis Guzman / Antigravity
+    DESCRIPCIÓN: Importación masiva de cotizaciones desde TEXTO PLANO DELIMITADO.
+    Formato esperado: 34 Columnas separadas por '^' y Filas por salto de línea.
+*/
+DECLARE
+    v_row_text TEXT;
+    v_cols TEXT[];
+    v_quotation_record RECORD;
+    v_product_record RECORD;
+    v_quotation_id INT;
+    v_qp_id INT;
+    v_internal_number TEXT;
+    v_client_id INT;
+    v_branch_id INT;
+    v_implant_id INT;
+    v_seller_id INT;
+    v_ticket_printer_id INT;
+    v_product_id INT;
+    v_provider_id INT;
+    v_prestadora_id INT;
+    v_tax_id INT;
+    v_main_tax_id INT;
+    v_variable_id INT;
+    v_tax_item TEXT;
+    v_tax_parts TEXT[];
+    v_pass_item TEXT;
+    v_pass_parts TEXT[];
+    v_var_item TEXT;
+    v_var_parts TEXT[];
+    v_total_amount DECIMAL := 0;
+    v_imported_count INT := 0;
+    v_created_ids TEXT := '';
+    v_decimals INT;
+BEGIN
+    -- 1. Crear tabla temporal
+    CREATE TEMP TABLE IF NOT EXISTS tmp_import_rows (
+        row_id INT GENERATED ALWAYS AS IDENTITY, --0
+        grupo TEXT, --1
+        cliente_doc TEXT, --2
+        sucursal_cd TEXT, --3
+        implant_cd TEXT, --4
+        vendedor_cd TEXT, --5
+        tiqueteador_cd TEXT, --6
+        moneda TEXT, --7
+        tasa_cambio DECIMAL, -- 8
+        comision_global DECIMAL, -- 9
+        cargos_global DECIMAL, --10
+        producto_cd TEXT, --11
+        proveedor_nm TEXT, --12 
+        proveedor_cd TEXT, --13
+        prestadora_cd TEXT, --14
+        impuestos_str TEXT, --15
+        variables_str TEXT, --16
+        pasajeros_str TEXT, --17
+        precio DECIMAL, --18
+        cantidad INT, --19
+        check_in TIMESTAMP, --20
+        check_out TIMESTAMP, --21
+        pax_adultos INT, --22
+        pax_ninos INT, --23
+        destino TEXT, --24
+        tipo_servicio TEXT, --25
+        reserva TEXT, --26
+        com_vendedor DECIMAL, --27
+        com_tiqueteador DECIMAL, --28
+        combos_str TEXT, --29
+        nacionalidad INT DEFAULT 1, --30
+        cargo_principal_cd TEXT, --31
+        cost DECIMAL DEFAULT 0, --32
+        provider_due_date TIMESTAMP, --33
+        provider_invoice TEXT --34
+    ) ON COMMIT DROP;
+
+    DELETE FROM tmp_import_rows;
+
+    -- 2. "Split" del Texto a Tabla Temporal
+    FOR v_row_text IN SELECT unnest(string_to_array(p_text_data, E'\n')) LOOP
+        v_imported_count := v_imported_count + 1;
+        IF TRIM(v_row_text) = '' THEN CONTINUE; END IF;
+        
+        BEGIN
+            v_cols := string_to_array(v_row_text, '^');
+
+            INSERT INTO tmp_import_rows (
+                grupo, cliente_doc, sucursal_cd, implant_cd, vendedor_cd, tiqueteador_cd,
+                moneda, tasa_cambio, comision_global, cargos_global, producto_cd,
+                proveedor_nm, proveedor_cd, prestadora_cd, impuestos_str, variables_str,
+                pasajeros_str, precio, cantidad, check_in, check_out, pax_adultos, pax_ninos,
+                destino, tipo_servicio, reserva, com_vendedor, com_tiqueteador, combos_str,
+                nacionalidad, cargo_principal_cd, cost, provider_due_date, provider_invoice
+            ) VALUES (
+                TRIM(v_cols[1]), -- grupo 
+                TRIM(v_cols[2]), -- cliente_doc 
+                TRIM(v_cols[3]), -- sucursal_cd
+                TRIM(v_cols[4]), -- implant_cd
+                TRIM(v_cols[5]), -- vendedor_cd
+                TRIM(v_cols[6]), -- tiqueteador_cd
+                TRIM(v_cols[7]), -- moneda
+                CASE WHEN TRIM(v_cols[8]) = '' THEN NULL WHEN POSITION(':' IN v_cols[8]) > 0 THEN NULLIF(REGEXP_REPLACE(SPLIT_PART(TRIM(v_cols[8]), ':', 2), '[^0-9.-]', '', 'g'), '')::DECIMAL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[8]), '[^0-9.-]', '', 'g'), '')::DECIMAL END, -- tasa_cambio
+                CASE WHEN TRIM(v_cols[9]) = '' THEN NULL WHEN POSITION(':' IN v_cols[9]) > 0 THEN NULLIF(REGEXP_REPLACE(SPLIT_PART(TRIM(v_cols[9]), ':', 2), '[^0-9.-]', '', 'g'), '')::DECIMAL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[9]), '[^0-9.-]', '', 'g'), '')::DECIMAL END, -- comision_global
+                CASE WHEN TRIM(v_cols[10]) = '' THEN NULL WHEN POSITION(':' IN v_cols[10]) > 0 THEN NULLIF(REGEXP_REPLACE(SPLIT_PART(TRIM(v_cols[10]), ':', 2), '[^0-9.-]', '', 'g'), '')::DECIMAL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[10]), '[^0-9.-]', '', 'g'), '')::DECIMAL END, -- cargos_global
+                TRIM(v_cols[11]), -- Producto Codigo
+                TRIM(v_cols[12]), -- Prov Nombre
+                TRIM(v_cols[13]), -- Prov Codigo
+                TRIM(v_cols[14]), -- Prestadora Codigo
+                COALESCE(NULLIF(TRIM(v_cols[15]), ''), CASE WHEN POSITION(':' IN v_cols[10]) > 0 THEN TRIM(v_cols[10]) ELSE '' END), -- Impuestos
+                TRIM(v_cols[16]), -- Variables
+                TRIM(v_cols[17]), -- Pasajeros
+                CASE WHEN TRIM(v_cols[18]) = '' THEN NULL WHEN POSITION(':' IN v_cols[18]) > 0 THEN NULLIF(REGEXP_REPLACE(SPLIT_PART(TRIM(v_cols[18]), ':', 2), '[^0-9.-]', '', 'g'), '')::DECIMAL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[18]), '[^0-9.-]', '', 'g'), '')::DECIMAL END, -- precio
+                CASE WHEN TRIM(v_cols[19]) = '' THEN NULL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[19]), '[^0-9]', '', 'g'), '')::INT END, -- cantidad
+                CASE WHEN TRIM(v_cols[20]) <> '' THEN REPLACE(TRIM(v_cols[20]), '/', '-')::TIMESTAMP ELSE NULL END, -- check_in
+                CASE WHEN TRIM(v_cols[21]) <> '' THEN REPLACE(TRIM(v_cols[21]), '/', '-')::TIMESTAMP ELSE NULL END, -- check_out
+                CASE WHEN TRIM(v_cols[22]) = '' THEN NULL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[22]), '[^0-9]', '', 'g'), '')::INT END, -- pax_adultos
+                CASE WHEN TRIM(v_cols[23]) = '' THEN NULL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[23]), '[^0-9]', '', 'g'), '')::INT END, -- pax_ninos
+                TRIM(v_cols[24]), -- destino
+                TRIM(v_cols[25]), -- tipo_servicio
+                TRIM(v_cols[26]), -- reserva 
+                CASE WHEN TRIM(v_cols[27]) = '' THEN NULL WHEN POSITION(':' IN v_cols[27]) > 0 THEN NULLIF(REGEXP_REPLACE(SPLIT_PART(TRIM(v_cols[27]), ':', 2), '[^0-9.-]', '', 'g'), '')::DECIMAL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[27]), '[^0-9.-]', '', 'g'), '')::DECIMAL END, -- comision vendedor
+                CASE WHEN TRIM(v_cols[28]) = '' THEN NULL WHEN POSITION(':' IN v_cols[28]) > 0 THEN NULLIF(REGEXP_REPLACE(SPLIT_PART(TRIM(v_cols[28]), ':', 2), '[^0-9.-]', '', 'g'), '')::DECIMAL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[28]), '[^0-9.-]', '', 'g'), '')::DECIMAL END, -- comision tiqueteador
+                TRIM(v_cols[29]), -- codigo combos
+                COALESCE(NULLIF(REGEXP_REPLACE(TRIM(v_cols[30]), '[^0-9]', '', 'g'), '')::INT, 1), -- nacionalidad
+                TRIM(v_cols[31]), -- cargo_principal_cd
+                CASE WHEN TRIM(v_cols[32]) = '' THEN NULL WHEN POSITION(':' IN v_cols[32]) > 0 THEN NULLIF(REGEXP_REPLACE(SPLIT_PART(TRIM(v_cols[32]), ':', 2), '[^0-9.-]', '', 'g'), '')::DECIMAL ELSE NULLIF(REGEXP_REPLACE(TRIM(v_cols[32]), '[^0-9.-]', '', 'g'), '')::DECIMAL END, -- cost
+                CASE WHEN TRIM(v_cols[33]) <> '' THEN REPLACE(TRIM(v_cols[33]), '/', '-')::TIMESTAMP ELSE NULL END, -- provider_due_date
+                NULLIF(TRIM(v_cols[34]), '') -- provider_invoice
+            );
+        EXCEPTION WHEN OTHERS THEN
+            p_mensaje_resultado := 'ERROR en FILA ' || v_imported_count || ': ' || SQLERRM;
+            RETURN;
+        END;
+    END LOOP;
+
+    v_imported_count := 0;
+
+    -- 3. Procesar Grupos
+    FOR v_quotation_record IN (
+        SELECT grupo, 
+               MAX(cliente_doc) as cliente_doc, 
+               MAX(sucursal_cd) as sucursal_cd, 
+               MAX(implant_cd) as implant_cd, 
+               MAX(vendedor_cd) as vendedor_cd, 
+               MAX(tiqueteador_cd) as tiqueteador_cd, 
+               MAX(moneda) as moneda, 
+               MAX(tasa_cambio) as tasa_cambio, 
+               MAX(comision_global) as comision_global, 
+               MAX(cargos_global) as cargos_global,
+               MAX(combos_str) as combos_str
+        FROM tmp_import_rows
+        GROUP BY grupo
+    ) LOOP
+        -- Resolución de Maestros
+        SELECT id INTO v_client_id FROM public."Client" WHERE document = v_quotation_record.cliente_doc;
+        IF v_client_id IS NULL THEN 
+            p_mensaje_resultado := 'ERROR: Cliente con documento o código "' || v_quotation_record.cliente_doc || '" no encontrado en el sistema.';
+            RETURN;
+        END IF;
+
+        SELECT id INTO v_branch_id FROM public."Branch" WHERE LOWER(code) = LOWER(v_quotation_record.sucursal_cd);
+        IF v_branch_id IS NULL THEN 
+            p_mensaje_resultado := 'ERROR: Sucursal con código "' || v_quotation_record.sucursal_cd || '" no encontrada en el sistema.';
+            RETURN;
+        END IF;
+
+        SELECT id INTO v_implant_id FROM public."Implant" WHERE LOWER(code) = LOWER(v_quotation_record.implant_cd);
+        SELECT id INTO v_seller_id FROM public."Seller" WHERE LOWER(code) = LOWER(v_quotation_record.vendedor_cd);
+        SELECT id INTO v_ticket_printer_id FROM public."TicketPrinter" WHERE LOWER(code) = LOWER(v_quotation_record.tiqueteador_cd);
+
+        -- Validación de variables obligatorias del cliente para cotizaciones
+        DECLARE
+            v_client_mandatory_vars JSONB;
+            v_client_var_id_text TEXT;
+            v_req_var_id INT;
+            v_req_var_name TEXT;
+            v_req_var_code TEXT;
+            v_check_prod RECORD;
+        BEGIN
+            SELECT "mandatoryVariables" INTO v_client_mandatory_vars FROM public."Client" WHERE id = v_client_id;
+            IF v_client_mandatory_vars IS NOT NULL THEN
+                IF jsonb_typeof(v_client_mandatory_vars) = 'object' AND v_client_mandatory_vars ? 'quotation' AND jsonb_typeof(v_client_mandatory_vars->'quotation') = 'array' THEN
+                    v_client_mandatory_vars := v_client_mandatory_vars->'quotation';
+                ELSIF jsonb_typeof(v_client_mandatory_vars) = 'object' AND v_client_mandatory_vars ? 'quotations' AND jsonb_typeof(v_client_mandatory_vars->'quotations') = 'array' THEN
+                    v_client_mandatory_vars := v_client_mandatory_vars->'quotations';
+                ELSIF jsonb_typeof(v_client_mandatory_vars) <> 'array' THEN
+                    v_client_mandatory_vars := '[]'::JSONB;
+                END IF;
+            END IF;
+
+            IF v_client_mandatory_vars IS NOT NULL AND jsonb_typeof(v_client_mandatory_vars) = 'array' AND jsonb_array_length(v_client_mandatory_vars) > 0 THEN
+                FOR v_client_var_id_text IN SELECT jsonb_array_elements_text(v_client_mandatory_vars) LOOP
+                    v_req_var_id := v_client_var_id_text::INT;
+                    SELECT "name", "code" INTO v_req_var_name, v_req_var_code FROM public."MasterVariable" WHERE id = v_req_var_id;
+                    v_req_var_name := COALESCE(v_req_var_name, 'Variable #' || v_req_var_id);
+
+                    FOR v_check_prod IN SELECT * FROM tmp_import_rows WHERE grupo = v_quotation_record.grupo LOOP
+                        IF v_check_prod.variables_str IS NULL OR NOT EXISTS (
+                            SELECT 1 FROM unnest(string_to_array(v_check_prod.variables_str, '|')) AS var_item
+                            WHERE (
+                                LOWER(TRIM(split_part(var_item, ':', 1))) = LOWER(TRIM(COALESCE(v_req_var_code, '')))
+                                OR LOWER(TRIM(split_part(var_item, ':', 1))) = LOWER(TRIM(v_req_var_id::TEXT))
+                            ) AND NULLIF(TRIM(substr(var_item, length(split_part(var_item, ':', 1)) + 2)), '') IS NOT NULL
+                        ) THEN
+                            p_mensaje_resultado := 'ERROR en GRUPO ' || v_quotation_record.grupo || ': El cliente requiere completar la variable adicional "' || v_req_var_name || '" en el producto "' || COALESCE(v_check_prod.producto_cd, 'Ítem') || '".';
+                            RETURN;
+                        END IF;
+                    END LOOP;
+                END LOOP;
+            END IF;
+        END;
+
+        -- Obtener decimales de la moneda
+        v_decimals := public.fn_obtener_decimales_moneda(COALESCE(v_quotation_record.moneda, 'COP'));
+
+        v_internal_number := 'TEMP_' || gen_random_uuid()::TEXT;
+
+        INSERT INTO public."Quotation" (
+            "internalNumber", "date", "clientId", "currency", "exchangeRate", 
+            "branchId", "implantId", "sellerId", "ticketPrinterId", 
+            "baseCommissionable", "commissionPercentage", "chargesAndTaxes", "totalAmount", "userId"
+        ) VALUES (
+            v_internal_number, now(), v_client_id, COALESCE(v_quotation_record.moneda, 'COP'), 
+            COALESCE(v_quotation_record.tasa_cambio, 1), v_branch_id, v_implant_id, v_seller_id, 
+            v_ticket_printer_id, 0, ROUND(COALESCE(v_quotation_record.comision_global, 0)::numeric, v_decimals)::double precision, 
+            ROUND(COALESCE(v_quotation_record.cargos_global, 0)::numeric, v_decimals)::double precision, 0, p_user_id
+        ) RETURNING id INTO v_quotation_id;
+
+        v_internal_number := v_quotation_id::TEXT;
+        UPDATE public."Quotation"
+        SET "internalNumber" = v_internal_number
+        WHERE id = v_quotation_id;
+
+        v_created_ids := v_created_ids || v_quotation_id || ',';
+
+        v_total_amount := COALESCE(v_quotation_record.cargos_global, 0);
+
+        -- Procesar Combos (Expandir productos del combo)
+        IF v_quotation_record.combos_str IS NOT NULL AND v_quotation_record.combos_str <> '' THEN
+            FOR v_var_item IN SELECT unnest(string_to_array(v_quotation_record.combos_str, '|')) LOOP
+                DECLARE
+                    v_combo_id INT;
+                    v_cp_record RECORD;
+                BEGIN
+                    SELECT id INTO v_combo_id FROM public."Combo" WHERE LOWER(code) = LOWER(TRIM(v_var_item));
+                    IF v_combo_id IS NOT NULL THEN
+                        INSERT INTO public."QuotationCombo" ("quotationId", "comboId") VALUES (v_quotation_id, v_combo_id);
+                        
+                        -- Insertar productos del combo
+                        FOR v_cp_record IN (SELECT * FROM public."ComboProduct" WHERE "comboId" = v_combo_id) LOOP
+                            INSERT INTO public."QuotationProduct" (
+                                "quotationId", "productId", "quantity", "price", "comboId", "mainTaxId", "inNationality", "cost"
+                            ) VALUES (
+                                v_quotation_id, v_cp_record."productId", v_cp_record.quantity, 
+                                ROUND(v_cp_record.price::numeric, v_decimals)::double precision, 
+                                v_combo_id, v_cp_record."mainTaxId", v_cp_record."inNationality", 
+                                ROUND(v_cp_record."cost"::numeric, v_decimals)::double precision
+                            ) RETURNING id INTO v_qp_id;
+
+                            v_total_amount := v_total_amount + (v_cp_record.price * v_cp_record.quantity);
+
+                            -- Insertar impuestos del combo product
+                            INSERT INTO public."QuotationProductTax" (
+                                "quotationProductId", "chargeAndTaxId", "valueSnapshot", "valueTypeSnapshot", "explicitAmount", "isMain"
+                            )
+                            SELECT v_qp_id, cpt."chargeAndTaxId", ct.value, ct."valueType", 
+                                   ROUND(cpt.amount::numeric, v_decimals)::double precision, cpt."isMain"
+                            FROM public."ComboProductTax" cpt
+                            JOIN public."ChargeAndTax" ct ON cpt."chargeAndTaxId" = ct.id
+                            WHERE cpt."comboProductId" = v_cp_record.id;
+                            
+                            -- Sumar impuestos al total
+                            v_total_amount := v_total_amount + COALESCE((SELECT SUM(amount) FROM public."ComboProductTax" WHERE "comboProductId" = v_cp_record.id), 0);
+                        END LOOP;
+                    END IF;
+                END;
+            END LOOP;
+        END IF;
+
+        -- Procesar Productos Individuales
+        FOR v_product_record IN (SELECT * FROM tmp_import_rows WHERE grupo = v_quotation_record.grupo) LOOP
+            SELECT id INTO v_product_id FROM public."Product" WHERE LOWER(code) = LOWER(v_product_record.producto_cd);
+            IF v_product_id IS NULL THEN CONTINUE; END IF; 
+
+            -- Resolución de Proveedor por Código
+            v_provider_id := NULL;
+            IF v_product_record.proveedor_cd <> '' THEN
+                SELECT id INTO v_provider_id FROM public."Provider" WHERE LOWER(code) = LOWER(v_product_record.proveedor_cd);
+            END IF;
+
+            v_prestadora_id := NULL;
+            IF v_product_record.prestadora_cd IS NOT NULL AND TRIM(v_product_record.prestadora_cd) <> '' THEN
+                SELECT id INTO v_prestadora_id FROM public."Prestadora" 
+                WHERE LOWER(code) = LOWER(TRIM(v_product_record.prestadora_cd)) OR LOWER(name) = LOWER(TRIM(v_product_record.prestadora_cd))
+                LIMIT 1;
+            END IF;
+
+            v_main_tax_id := NULL;
+            IF v_product_record.cargo_principal_cd <> '' THEN
+                SELECT id INTO v_main_tax_id FROM public."ChargeAndTax" WHERE LOWER(code) = LOWER(v_product_record.cargo_principal_cd);
+            END IF;
+
+            v_qp_id := NULL;
+            SELECT id INTO v_qp_id FROM public."QuotationProduct" 
+            WHERE "quotationId" = v_quotation_id AND "productId" = v_product_id AND "comboId" IS NOT NULL
+            LIMIT 1;
+
+            IF v_qp_id IS NOT NULL THEN
+                UPDATE public."QuotationProduct" SET
+                    "quantity" = COALESCE(v_product_record.quantity, "quantity"),
+                    "price" = ROUND(COALESCE(v_product_record.precio, "price")::numeric, v_decimals)::double precision,
+                    "providerId" = COALESCE(v_provider_id, "providerId"),
+                    "prestadoraId" = COALESCE(v_prestadora_id, "prestadoraId"),
+                    "checkInDate" = COALESCE(v_product_record.check_in, "checkInDate"),
+                    "checkOutDate" = COALESCE(v_product_record.check_out, "checkOutDate"),
+                    "nights" = CASE WHEN v_product_record.check_in IS NOT NULL AND v_product_record.check_out IS NOT NULL 
+                                 THEN EXTRACT(DAY FROM (v_product_record.check_out - v_product_record.check_in))::INT 
+                                 ELSE "nights" END,
+                    "paxAdults" = COALESCE(v_product_record.pax_adultos, "paxAdults"),
+                    "paxChildren" = COALESCE(v_product_record.pax_ninos, "paxChildren"),
+                    "serviceType" = COALESCE(v_product_record.tipo_servicio, "serviceType"),
+                    "destination" = COALESCE(v_product_record.destino, "destination"),
+                    "reservationCode" = COALESCE(v_product_record.reserva, "reservationCode"),
+                    "sellerCommission" = ROUND(COALESCE(v_product_record.com_vendedor, "sellerCommission")::numeric, v_decimals)::double precision,
+                    "ticketPrinterCommission" = ROUND(COALESCE(v_product_record.com_tiqueteador, "ticketPrinterCommission")::numeric, v_decimals)::double precision,
+                    "inNationality" = COALESCE(v_product_record.nacionalidad, "inNationality"),
+                    "mainTaxId" = COALESCE(v_main_tax_id, "mainTaxId"),
+                    "cost" = ROUND(COALESCE(v_product_record.cost, "cost")::numeric, v_decimals)::double precision,
+                    "providerDueDate" = COALESCE(v_product_record.provider_due_date, "providerDueDate"),
+                    "providerInvoice" = COALESCE(v_product_record.provider_invoice, "providerInvoice")
+                WHERE id = v_qp_id;
+
+                -- Eliminar impuestos base del combo si hay overrides en Excel
+                IF v_product_record.impuestos_str IS NOT NULL AND v_product_record.impuestos_str <> '' THEN
+                    DELETE FROM public."QuotationProductTax" WHERE "quotationProductId" = v_qp_id;
+                END IF;
+            ELSE
+                IF v_quotation_record.combos_str IS NOT NULL AND v_quotation_record.combos_str <> '' THEN
+                    CONTINUE; -- No crear productos diferentes a los del combo
+                END IF;
+
+                INSERT INTO public."QuotationProduct" (
+                    "quotationId", "productId", "quantity", "price", "providerId", "prestadoraId", 
+                    "checkInDate", "checkOutDate", "nights", "paxAdults", "paxChildren", 
+                    "serviceType", "destination", "reservationCode", "sellerCommission", "ticketPrinterCommission",
+                    "inNationality", "mainTaxId", "cost", "providerDueDate", "providerInvoice"
+                ) VALUES (
+                    v_quotation_id, v_product_id, COALESCE(v_product_record.quantity, 1), 
+                    ROUND(COALESCE(v_product_record.precio, 0)::numeric, v_decimals)::double precision, 
+                    v_provider_id, v_prestadora_id, 
+                    v_product_record.check_in, v_product_record.check_out, 
+                    CASE WHEN v_product_record.check_in IS NOT NULL AND v_product_record.check_out IS NOT NULL 
+                         THEN EXTRACT(DAY FROM (v_product_record.check_out - v_product_record.check_in))::INT 
+                         ELSE 1 END,
+                    COALESCE(v_product_record.pax_adultos, 1), COALESCE(v_product_record.pax_ninos, 0),
+                    v_product_record.tipo_servicio, v_product_record.destino, v_product_record.reserva,
+                    ROUND(COALESCE(v_product_record.com_vendedor, 0)::numeric, v_decimals)::double precision, 
+                    ROUND(COALESCE(v_product_record.com_tiqueteador, 0)::numeric, v_decimals)::double precision,
+                    COALESCE(v_product_record.nacionalidad, 1), v_main_tax_id, 
+                    ROUND(COALESCE(v_product_record.cost, 0)::numeric, v_decimals)::double precision,
+                    v_product_record.provider_due_date, v_product_record.provider_invoice
+                ) RETURNING id INTO v_qp_id;
+            END IF;
+
+            v_total_amount := v_total_amount + (COALESCE(v_product_record.precio, 0) * COALESCE(v_product_record.quantity, 1));
+
+            -- Split para Impuestos
+            IF v_product_record.impuestos_str IS NOT NULL AND v_product_record.impuestos_str <> '' THEN
+                FOREACH v_tax_item IN ARRAY string_to_array(v_product_record.impuestos_str, '|') LOOP
+                    v_tax_parts := string_to_array(v_tax_item, ':');
+                    SELECT id INTO v_tax_id FROM public."ChargeAndTax" WHERE LOWER(code) = LOWER(TRIM(v_tax_parts[1]));
+                    IF v_tax_id IS NOT NULL THEN
+                        INSERT INTO public."QuotationProductTax" (
+                            "quotationProductId", "chargeAndTaxId", "valueSnapshot", "valueTypeSnapshot", "explicitAmount"
+                        ) 
+                        SELECT v_qp_id, id, value, "valueType", 
+                               ROUND(NULLIF(TRIM(v_tax_parts[2]), '')::numeric, v_decimals)::double precision
+                        FROM public."ChargeAndTax" WHERE id = v_tax_id;
+                        v_total_amount := v_total_amount + NULLIF(TRIM(v_tax_parts[2]), '')::DECIMAL;
+                    END IF;
+                END LOOP;
+            END IF;
+
+            -- Split para Pasajeros
+            IF v_product_record.pasajeros_str IS NOT NULL AND v_product_record.pasajeros_str <> '' THEN
+                FOREACH v_pass_item IN ARRAY string_to_array(v_product_record.pasajeros_str, '|') LOOP
+                    v_pass_parts := string_to_array(v_pass_item, ':');
+                    IF array_length(v_pass_parts, 1) >= 3 THEN
+                        INSERT INTO public."QuotationProductPassenger" ("quotationProductId", "name", "firstName", "lastName", "document")
+                        VALUES (
+                            v_qp_id, 
+                            TRIM(COALESCE(v_pass_parts[1], '') || ' ' || COALESCE(v_pass_parts[2], '')), 
+                            TRIM(COALESCE(v_pass_parts[1], '')), 
+                            TRIM(COALESCE(v_pass_parts[2], '')), 
+                            TRIM(COALESCE(v_pass_parts[3], ''))
+                        );
+                    ELSIF array_length(v_pass_parts, 1) = 2 THEN
+                        INSERT INTO public."QuotationProductPassenger" ("quotationProductId", "name", "firstName", "lastName", "document")
+                        VALUES (
+                            v_qp_id, 
+                            TRIM(COALESCE(v_pass_parts[1], '')), 
+                            CASE WHEN POSITION(' ' IN TRIM(COALESCE(v_pass_parts[1], ''))) > 0 THEN SUBSTRING(TRIM(COALESCE(v_pass_parts[1], '')) FROM 1 FOR POSITION(' ' IN TRIM(COALESCE(v_pass_parts[1], ''))) - 1) ELSE TRIM(COALESCE(v_pass_parts[1], '')) END, 
+                            CASE WHEN POSITION(' ' IN TRIM(COALESCE(v_pass_parts[1], ''))) > 0 THEN TRIM(SUBSTRING(TRIM(COALESCE(v_pass_parts[1], '')) FROM POSITION(' ' IN TRIM(COALESCE(v_pass_parts[1], ''))) + 1)) ELSE '' END, 
+                            TRIM(COALESCE(v_pass_parts[2], ''))
+                        );
+                    ELSE
+                        INSERT INTO public."QuotationProductPassenger" ("quotationProductId", "name", "firstName", "lastName", "document")
+                        VALUES (
+                            v_qp_id, 
+                            TRIM(COALESCE(v_pass_parts[1], '')), 
+                            CASE WHEN POSITION(' ' IN TRIM(COALESCE(v_pass_parts[1], ''))) > 0 THEN SUBSTRING(TRIM(COALESCE(v_pass_parts[1], '')) FROM 1 FOR POSITION(' ' IN TRIM(COALESCE(v_pass_parts[1], ''))) - 1) ELSE TRIM(COALESCE(v_pass_parts[1], '')) END, 
+                            CASE WHEN POSITION(' ' IN TRIM(COALESCE(v_pass_parts[1], ''))) > 0 THEN TRIM(SUBSTRING(TRIM(COALESCE(v_pass_parts[1], '')) FROM POSITION(' ' IN TRIM(COALESCE(v_pass_parts[1], ''))) + 1)) ELSE '' END, 
+                            ''
+                        );
+                    END IF;
+                END LOOP;
+
+                -- Actualizar passenger, passengerFirstName y passengerLastName en QuotationProduct
+                UPDATE public."QuotationProduct" qp
+                SET "passenger" = COALESCE(NULLIF(qp."passenger", ''), (SELECT STRING_AGG(p.name, ', ') FROM public."QuotationProductPassenger" p WHERE p."quotationProductId" = qp.id)),
+                    "passengerFirstName" = COALESCE(NULLIF(qp."passengerFirstName", ''), (SELECT p."firstName" FROM public."QuotationProductPassenger" p WHERE p."quotationProductId" = qp.id ORDER BY p.id ASC LIMIT 1)),
+                    "passengerLastName" = COALESCE(NULLIF(qp."passengerLastName", ''), (SELECT p."lastName" FROM public."QuotationProductPassenger" p WHERE p."quotationProductId" = qp.id ORDER BY p.id ASC LIMIT 1))
+                WHERE qp.id = v_qp_id;
+            END IF;
+
+            -- Split para Variables
+            IF v_product_record.variables_str IS NOT NULL AND v_product_record.variables_str <> '' THEN
+                FOREACH v_var_item IN ARRAY string_to_array(v_product_record.variables_str, '|') LOOP
+                    v_var_parts := string_to_array(v_var_item, ':');
+                    SELECT id INTO v_variable_id FROM public."MasterVariable" WHERE LOWER(code) = LOWER(TRIM(v_var_parts[1]));
+                    IF v_variable_id IS NOT NULL THEN
+                        INSERT INTO public."QuotationProductVariable" ("quotationProductId", "masterVariableId", "value")
+                        VALUES (v_qp_id, v_variable_id, COALESCE(v_var_parts[2], ''));
+                    END IF;
+                END LOOP;
+            END IF;
+        END LOOP;
+
+        -- Actualizar passenger en cabecera Quotation
+        UPDATE public."Quotation" q
+        SET "passenger" = COALESCE(NULLIF(q."passenger", ''), (SELECT qp."passenger" FROM public."QuotationProduct" qp WHERE qp."quotationId" = q.id AND qp."passenger" IS NOT NULL ORDER BY qp.id ASC LIMIT 1)),
+            "passengerFirstName" = COALESCE(NULLIF(q."passengerFirstName", ''), (SELECT qp."passengerFirstName" FROM public."QuotationProduct" qp WHERE qp."quotationId" = q.id AND qp."passengerFirstName" IS NOT NULL ORDER BY qp.id ASC LIMIT 1)),
+            "passengerLastName" = COALESCE(NULLIF(q."passengerLastName", ''), (SELECT qp."passengerLastName" FROM public."QuotationProduct" qp WHERE qp."quotationId" = q.id AND qp."passengerLastName" IS NOT NULL ORDER BY qp.id ASC LIMIT 1))
+        WHERE q.id = v_quotation_id;
+
+        -- Calcular y actualizar el totalAmount basado en QuotationProductTax
+        UPDATE public."Quotation"
+        SET "totalAmount" = ROUND((
+            SELECT COALESCE(SUM(qpt."explicitAmount"), 0) AS cargos_global
+            FROM public."QuotationProductTax" qpt
+            JOIN public."QuotationProduct" qp ON qpt."quotationProductId" = qp.id
+            WHERE qp."quotationId" = v_quotation_id
+        )::numeric, v_decimals)::double precision
+        WHERE id = v_quotation_id;
+        
+        v_imported_count := v_imported_count + 1;
+    END LOOP;
+
+    p_mensaje_resultado := 'SUCCESS: ' || v_imported_count || ' cotizaciones importadas. [' || RTRIM(v_created_ids, ',') || ']';
+
+EXCEPTION
+    WHEN OTHERS THEN
+        p_mensaje_resultado := 'ERROR: ' || SQLERRM || ' | ' || SQLSTATE;
+END;
 $$;
 
 
@@ -5472,6 +7250,7 @@ CREATE PROCEDURE public."spLimpiarMovimientosProduccion"(INOUT p_mensaje_resulta
     LANGUAGE plpgsql
     AS $$
 DECLARE
+    r RECORD;
     v_tbl TEXT;
     v_tables TEXT[] := ARRAY[
         'Quotation', 'QuotationProduct', 'QuotationProductTax', 'QuotationProductVariable', 
@@ -5494,15 +7273,23 @@ BEGIN
         END IF;
     END LOOP;
 
-    -- Reinicio de secuencias
-    IF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'seq_quotation_consecutivo') THEN
-        ALTER SEQUENCE public.seq_quotation_consecutivo RESTART WITH 1;
-    END IF;
-    IF EXISTS (SELECT 1 FROM pg_class WHERE relname = 'Invoices_id_seq') THEN
-        ALTER SEQUENCE public."Invoices_id_seq" RESTART WITH 1;
+    -- Reinicio dinámico universal de TODAS las secuencias en public (IDs y Consecutivos)
+    FOR r IN 
+        SELECT c.relname 
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind = 'S'
+    LOOP
+        EXECUTE 'ALTER SEQUENCE public."' || r.relname || '" RESTART WITH 1;';
+    END LOOP;
+
+    -- Reiniciar los consecutivos de transacciones a su valor inicial configurado
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'TransactionConsecutive') THEN
+        UPDATE public."TransactionConsecutive"
+        SET "currentNumber" = COALESCE("initialNumber", 1);
     END IF;
 
-    p_mensaje_resultado := 'SUCCESS: Tablas de movimientos vaciadas exitosamente. Parámetros y maestros intactos.';
+    p_mensaje_resultado := 'SUCCESS: Tablas de movimientos vaciadas y consecutivos/secuencias reiniciados exitosamente a 1.';
 EXCEPTION WHEN OTHERS THEN
     p_mensaje_resultado := 'ERROR: ' || SQLERRM;
 END;
@@ -5589,13 +7376,15 @@ BEGIN
         RETURN;
     END IF;
 
-    -- Obtener userId válido garantizado para evitar NOT NULL / FK violations
-    SELECT COALESCE(
-        (SELECT id FROM public."User" WHERE id = p_acting_user_id LIMIT 1),
-        (SELECT "userId" FROM public."PreQuotation" WHERE id = p_pre_quotation_id),
-        (SELECT id FROM public."User" ORDER BY id ASC LIMIT 1),
-        1
-    ) INTO v_acting_user_id;
+    -- Validar estrictamente que p_acting_user_id exista en la tabla User (PROHIBIDO asignar usuario por defecto)
+    IF p_acting_user_id IS NOT NULL AND p_acting_user_id > 0 THEN
+        SELECT id INTO v_acting_user_id FROM public."User" WHERE id = p_acting_user_id LIMIT 1;
+    END IF;
+
+    IF v_acting_user_id IS NULL THEN
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la operación en la pre-cotización. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
 
     v_is_convert := (p_quotation_id IS NOT NULL AND p_quotation_id > 0);
 
@@ -5641,6 +7430,13 @@ DECLARE
     v_consecutivo INT;
     v_branch_id INT;
 BEGIN
+    IF p_acting_user_id IS NULL OR p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public."User" WHERE id = p_acting_user_id) THEN
+        p_pre_quotation_id := 0;
+        p_consecutivo := 0;
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que crea la pre-cotización. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
     v_branch_id := NULLIF(p_data->>'branchId', '')::INT;
 
     IF v_branch_id IS NULL THEN
@@ -5704,24 +7500,57 @@ $$;
 
 
 --
--- Name: spQuotationStateActualizar(integer, text, text, text, integer, text); Type: PROCEDURE; Schema: public; Owner: -
+-- Name: spPreCotizacionEliminar(integer); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public."spQuotationStateActualizar"(IN p_id integer, IN p_code text, IN p_name text, IN p_color text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text)
+CREATE PROCEDURE public."spPreCotizacionEliminar"(IN p_id integer, OUT p_mensaje_resultado text)
     LANGUAGE plpgsql
-    AS $$
-BEGIN
-    UPDATE public."QuotationState"
-    SET code = COALESCE(p_code, code),
-        name = COALESCE(p_name, name),
-        color = p_color
-    WHERE id = p_id;
-    p_mensaje_resultado := 'SUCCESS: Estado de cotización actualizado correctamente.';
-EXCEPTION
-    WHEN unique_violation THEN
-        p_mensaje_resultado := 'ERROR: El código ya existe.';
-    WHEN OTHERS THEN
-        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+    AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public."PreQuotation" WHERE id = p_id) THEN
+        p_mensaje_resultado := 'ERROR: Pre-Cotización ' || p_id || ' no existe.';
+        RETURN;
+    END IF;
+
+    DELETE FROM public."PreQuotationStateHistory" WHERE "preQuotationId" = p_id;
+    DELETE FROM public."PreQuotation" WHERE id = p_id;
+
+    -- Reseteo de secuencia si la tabla queda totalmente vacía
+    IF NOT EXISTS (SELECT 1 FROM public."PreQuotation") THEN
+        PERFORM setval('public."PreQuotation_id_seq"', 1, false);
+    END IF;
+
+    p_mensaje_resultado := 'SUCCESS: Pre-Cotización eliminada correctamente';
+END;
+$$;
+
+
+--
+-- Name: spQuotationStateActualizar(integer, text, text, text, integer, text, boolean); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public."spQuotationStateActualizar"(IN p_id integer, IN p_code text, IN p_name text, IN p_color text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text, IN p_is_active boolean DEFAULT NULL::boolean)
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    UPDATE public."QuotationState"
+    SET code = COALESCE(TRIM(UPPER(p_code)), code),
+        name = COALESCE(TRIM(p_name), name),
+        color = COALESCE(p_color, color),
+        "isActive" = COALESCE(p_is_active, "isActive")
+    WHERE id = p_id;
+
+    IF NOT FOUND THEN
+        p_mensaje_resultado := 'ERROR: El estado con ID ' || p_id || ' no existe.';
+        RETURN;
+    END IF;
+
+    p_mensaje_resultado := 'SUCCESS: Estado de cotización actualizado correctamente.';
+EXCEPTION
+    WHEN unique_violation THEN
+        p_mensaje_resultado := 'ERROR: El código "' || TRIM(p_code) || '" ya existe.';
+    WHEN OTHERS THEN
+        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
 END; $$;
 
 
@@ -5731,17 +7560,34 @@ END; $$;
 
 CREATE PROCEDURE public."spQuotationStateCrear"(IN p_code text, IN p_name text, IN p_color text, IN p_acting_user_id integer, INOUT p_id integer, INOUT p_mensaje_resultado text)
     LANGUAGE plpgsql
-    AS $$
-BEGIN
-    INSERT INTO public."QuotationState" (code, name, color)
-    VALUES (p_code, p_name, p_color)
-    RETURNING id INTO p_id;
-    p_mensaje_resultado := 'SUCCESS: Estado de cotización creado correctamente.';
-EXCEPTION
-    WHEN unique_violation THEN
-        p_mensaje_resultado := 'ERROR: El código ya existe.';
-    WHEN OTHERS THEN
-        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+    AS $$
+DECLARE
+    v_max INT;
+BEGIN
+    -- Sincronizar automáticamente la secuencia al MAX(id) existente para evitar colisiones PK (error 23505)
+    BEGIN
+        SELECT MAX(id) INTO v_max FROM public."QuotationState";
+        IF v_max IS NULL THEN
+            PERFORM setval('public."QuotationState_id_seq"', 1, false);
+        ELSE
+            PERFORM setval('public."QuotationState_id_seq"', v_max, true);
+        END IF;
+    EXCEPTION WHEN OTHERS THEN
+    END;
+
+    INSERT INTO public."QuotationState" (code, name, color, "isActive")
+    VALUES (TRIM(UPPER(p_code)), TRIM(p_name), COALESCE(p_color, 'blue'), true)
+    RETURNING id INTO p_id;
+    p_mensaje_resultado := 'SUCCESS: Estado de cotización creado correctamente.';
+EXCEPTION
+    WHEN unique_violation THEN
+        IF EXISTS (SELECT 1 FROM public."QuotationState" WHERE UPPER(TRIM(code)) = UPPER(TRIM(p_code))) THEN
+            p_mensaje_resultado := 'ERROR: El código "' || TRIM(p_code) || '" ya existe.';
+        ELSE
+            p_mensaje_resultado := 'ERROR: Restricción única violada: ' || SQLERRM;
+        END IF;
+    WHEN OTHERS THEN
+        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
 END; $$;
 
 
@@ -5751,13 +7597,19 @@ END; $$;
 
 CREATE PROCEDURE public."spQuotationStateEliminar"(IN p_id integer, IN p_acting_user_id integer, INOUT p_mensaje_resultado text)
     LANGUAGE plpgsql
-    AS $$
-BEGIN
-    DELETE FROM public."QuotationState" WHERE id = p_id;
-    p_mensaje_resultado := 'SUCCESS: Estado de cotización eliminado correctamente.';
-EXCEPTION
-    WHEN OTHERS THEN
-        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+    AS $$
+BEGIN
+    DELETE FROM public."QuotationState" WHERE id = p_id;
+
+    IF NOT FOUND THEN
+        p_mensaje_resultado := 'ERROR: El estado con ID ' || p_id || ' no existe.';
+        RETURN;
+    END IF;
+
+    p_mensaje_resultado := 'SUCCESS: Estado de cotización eliminado correctamente.';
+EXCEPTION
+    WHEN OTHERS THEN
+        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
 END; $$;
 
 
@@ -5898,6 +7750,181 @@ END; $$;
 
 
 --
+-- Name: spTraceabilityClean(integer, text); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public."spTraceabilityClean"(IN p_days integer DEFAULT 30, INOUT p_mensaje_resultado text DEFAULT NULL::text)
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    v_deleted_logs INT := 0;
+    v_deleted_sessions INT := 0;
+BEGIN
+    DELETE FROM public."TraceabilityLog"
+    WHERE "createdAt" < (NOW() - (p_days || ' days')::INTERVAL);
+    GET DIAGNOSTICS v_deleted_logs = ROW_COUNT;
+
+    DELETE FROM public."TraceabilitySession"
+    WHERE "createdAt" < (NOW() - (p_days || ' days')::INTERVAL);
+    GET DIAGNOSTICS v_deleted_sessions = ROW_COUNT;
+
+    p_mensaje_resultado := 'SUCCESS: ' || v_deleted_sessions || ' sesiones y ' || v_deleted_logs || ' eventos de trazabilidad depurados anteriores a ' || p_days || ' días.';
+EXCEPTION WHEN OTHERS THEN
+    p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+END;
+$$;
+
+
+--
+-- Name: spTraceabilityGetDetails(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public."spTraceabilityGetDetails"(p_code text) RETURNS TABLE(log_id integer, session_code text, "userId" integer, origin text, username text, "eventType" text, "stepName" text, "spName" text, endpoint text, "durationMs" double precision, status text, "inputData" jsonb, "outputData" jsonb, "techMessage" text, "functionalMessage" text, "stackTrace" text, "affectedId" text, "createdAt" timestamp without time zone)
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RETURN QUERY
+    SELECT 
+        l.id AS log_id,
+        l.code AS session_code,
+        l."userId",
+        COALESCE(l.origin, 'WEB') AS origin,
+        COALESCE(u.name, 'Sistema / Anonimo') AS userName,
+        l."eventType",
+        l."stepName",
+        l."spName",
+        l.endpoint,
+        COALESCE(l."durationMs", 0) AS "durationMs",
+        l.status,
+        l."inputData",
+        l."outputData",
+        l."techMessage",
+        l."functionalMessage",
+        l."stackTrace",
+        l."affectedId",
+        l."createdAt"
+    FROM public."TraceabilityLog" l
+    LEFT JOIN public."User" u ON l."userId" = u.id
+    WHERE l.code = p_code OR l."sessionId" IN (SELECT id FROM public."TraceabilitySession" WHERE code = p_code)
+    ORDER BY l.id ASC;
+END;
+$$;
+
+
+--
+-- Name: spTraceabilityList(text, integer, text, text, timestamp without time zone, timestamp without time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public."spTraceabilityList"(p_code text DEFAULT NULL::text, p_user_id integer DEFAULT NULL::integer, p_module text DEFAULT NULL::text, p_status text DEFAULT NULL::text, p_start_date timestamp without time zone DEFAULT NULL::timestamp without time zone, p_end_date timestamp without time zone DEFAULT NULL::timestamp without time zone) RETURNS TABLE(id integer, code text, "userId" integer, origin text, username text, module text, screen text, action text, process text, status text, "totalDurationMs" double precision, "errorMessage" text, "eventCount" bigint, "createdAt" timestamp without time zone, "updatedAt" timestamp without time zone)
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RETURN QUERY
+    SELECT 
+        s.id,
+        s.code,
+        s."userId",
+        COALESCE(s.origin, 'WEB') AS origin,
+        COALESCE(u.name, 'Sistema / Anonimo') AS userName,
+        s.module,
+        s.screen,
+        s.action,
+        s.process,
+        s.status,
+        COALESCE(s."totalDurationMs", 0) AS "totalDurationMs",
+        s."errorMessage",
+        (SELECT COUNT(*) FROM public."TraceabilityLog" l WHERE l."sessionId" = s.id) AS "eventCount",
+        s."createdAt",
+        s."updatedAt"
+    FROM public."TraceabilitySession" s
+    LEFT JOIN public."User" u ON s."userId" = u.id
+    WHERE (p_code IS NULL OR TRIM(p_code) = '' OR s.code ILIKE '%' || TRIM(p_code) || '%')
+      AND (p_user_id IS NULL OR p_user_id = 0 OR s."userId" = p_user_id)
+      AND (p_module IS NULL OR TRIM(p_module) = '' OR s.module ILIKE '%' || TRIM(p_module) || '%')
+      AND (p_status IS NULL OR TRIM(p_status) = '' OR s.status ILIKE TRIM(p_status))
+      AND (p_start_date IS NULL OR s."createdAt" >= p_start_date)
+      AND (p_end_date IS NULL OR s."createdAt" <= p_end_date)
+    ORDER BY s."createdAt" DESC
+    LIMIT 100;
+END;
+$$;
+
+
+--
+-- Name: spTraceabilityLog(text, integer, text, text, text, text, text, text, text, text, text, double precision, text, jsonb, jsonb, text, text, text, text, text); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public."spTraceabilityLog"(IN p_code text, IN p_user_id integer, IN p_origin text, IN p_module text, IN p_screen text, IN p_action text, IN p_process text, IN p_event_type text, IN p_step_name text, IN p_sp_name text, IN p_endpoint text, IN p_duration_ms double precision, IN p_status text, IN p_input_data jsonb, IN p_output_data jsonb, IN p_tech_message text, IN p_functional_message text, IN p_stack_trace text, IN p_affected_id text, INOUT p_mensaje_resultado text DEFAULT NULL::text)
+    LANGUAGE plpgsql
+    AS $$
+/*
+    AUTOR: Rubiel Gelis Guzman / Antigravity
+    DESCRIPCIÓN: Registro de sesiones y eventos individuales de trazabilidad y diagnóstico con taxonomía de origen.
+*/
+DECLARE
+    v_session_id INT;
+    v_mode TEXT := 'OFF';
+    v_origin TEXT := COALESCE(NULLIF(TRIM(p_origin), ''), 'WEB');
+BEGIN
+    -- Leer modo actual de trazabilidad
+    SELECT value INTO v_mode FROM public."SystemParameter" WHERE UPPER(code) = 'TRACEABILITY_MODE';
+    v_mode := COALESCE(UPPER(v_mode), 'OFF');
+
+    -- Si el modo está deshabilitado y no es un evento de ERROR/EXCEPCION, omitir
+    IF v_mode = 'OFF' AND UPPER(COALESCE(p_event_type, '')) NOT IN ('ERROR', 'EXCEPCION') THEN
+        p_mensaje_resultado := 'TRACE_DISABLED';
+        RETURN;
+    END IF;
+
+    -- Garantizar sesión principal
+    SELECT id INTO v_session_id FROM public."TraceabilitySession" WHERE code = p_code;
+
+    IF v_session_id IS NULL THEN
+        INSERT INTO public."TraceabilitySession" (
+            "code", "userId", "origin", "module", "screen", "action", "process", "status", "errorMessage"
+        ) VALUES (
+            p_code, p_user_id, v_origin, COALESCE(p_module, 'GENERAL'), p_screen, COALESCE(p_action, 'EJECUCION'), p_process,
+            CASE 
+                WHEN UPPER(COALESCE(p_event_type, '')) IN ('ERROR', 'EXCEPCION') OR UPPER(COALESCE(p_status, '')) = 'ERROR' THEN 'ERROR'
+                WHEN UPPER(COALESCE(p_status, '')) = 'SUCCESS' OR UPPER(COALESCE(p_event_type, '')) IN ('FIN_PROCESO', 'API_RESPONSE', 'SP_FIN') THEN 'SUCCESS'
+                ELSE COALESCE(p_status, 'IN_PROGRESS')
+            END,
+            CASE WHEN UPPER(COALESCE(p_event_type, '')) IN ('ERROR', 'EXCEPCION') THEN COALESCE(p_functional_message, p_tech_message) ELSE NULL END
+        ) RETURNING id INTO v_session_id;
+    ELSE
+        UPDATE public."TraceabilitySession" SET
+            "updatedAt" = NOW(),
+            "origin" = COALESCE(v_origin, "origin"),
+            "totalDurationMs" = COALESCE("totalDurationMs", 0) + COALESCE(p_duration_ms, 0),
+            "status" = CASE 
+                WHEN UPPER(COALESCE(p_event_type, '')) IN ('ERROR', 'EXCEPCION') OR UPPER(COALESCE(p_status, '')) = 'ERROR' THEN 'ERROR'
+                WHEN UPPER(COALESCE(p_status, '')) = 'SUCCESS' OR UPPER(COALESCE(p_event_type, '')) IN ('FIN_PROCESO', 'API_RESPONSE', 'SP_FIN') THEN 'SUCCESS'
+                ELSE "status"
+            END,
+            "errorMessage" = CASE WHEN UPPER(COALESCE(p_event_type, '')) IN ('ERROR', 'EXCEPCION') THEN COALESCE(p_functional_message, p_tech_message, "errorMessage") ELSE "errorMessage" END
+        WHERE id = v_session_id;
+    END IF;
+
+    -- Registrar evento en TraceabilityLog
+    INSERT INTO public."TraceabilityLog" (
+        "sessionId", "code", "userId", "origin", "eventType", "stepName", "spName", "endpoint",
+        "durationMs", "status", "inputData", "outputData", "techMessage", "functionalMessage",
+        "stackTrace", "affectedId"
+    ) VALUES (
+        v_session_id, p_code, p_user_id, v_origin, COALESCE(p_event_type, 'INFO'), COALESCE(p_step_name, 'PASO'),
+        p_sp_name, p_endpoint, COALESCE(p_duration_ms, 0), COALESCE(p_status, 'SUCCESS'),
+        p_input_data, p_output_data, p_tech_message, p_functional_message,
+        p_stack_trace, p_affected_id
+    );
+
+    p_mensaje_resultado := 'SUCCESS: Evento registrado en traza ' || p_code;
+EXCEPTION WHEN OTHERS THEN
+    p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+END;
+$$;
+
+
+--
 -- Name: spTransactionConsecutiveActualizar(integer, text, text, text, integer, integer, integer, integer, boolean, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
@@ -6020,10 +8047,107 @@ $$;
 
 
 --
+-- Name: spborradordescartar(integer, text, text, text); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public.spborradordescartar(IN p_user_id integer, IN p_module text, IN p_context_key text, INOUT p_mensaje_resultado text)
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    v_clean_module TEXT;
+    v_clean_key TEXT;
+BEGIN
+    IF p_user_id IS NULL OR p_user_id <= 0 THEN
+        p_mensaje_resultado := 'ERROR: Usuario inválido.';
+        RETURN;
+    END IF;
+
+    v_clean_module := LOWER(TRIM(COALESCE(p_module, '')));
+    v_clean_key := TRIM(COALESCE(p_context_key, 'new'));
+
+    DELETE FROM public."DraftWork"
+    WHERE "userId" = p_user_id
+      AND "module" = v_clean_module
+      AND "contextKey" = v_clean_key;
+
+    p_mensaje_resultado := 'SUCCESS: Borrador descartado correctamente.';
+EXCEPTION
+    WHEN OTHERS THEN
+        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+END;
+$$;
+
+
+--
+-- Name: spborradorguardar(integer, text, text, jsonb, timestamp without time zone, text); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public.spborradorguardar(IN p_user_id integer, IN p_module text, IN p_context_key text, IN p_payload jsonb, IN p_base_updated_at timestamp without time zone, INOUT p_mensaje_resultado text)
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    v_clean_module TEXT;
+    v_clean_key TEXT;
+BEGIN
+    -- Validar usuario
+    IF p_user_id IS NULL OR p_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public."User" WHERE id = p_user_id) THEN
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario para guardar el borrador.';
+        RETURN;
+    END IF;
+
+    v_clean_module := LOWER(TRIM(COALESCE(p_module, '')));
+    v_clean_key := TRIM(COALESCE(p_context_key, 'new'));
+
+    IF v_clean_module = '' THEN
+        p_mensaje_resultado := 'ERROR: El módulo es obligatorio para guardar el borrador.';
+        RETURN;
+    END IF;
+
+    IF p_payload IS NULL THEN
+        p_mensaje_resultado := 'ERROR: El contenido del borrador es inválido o nulo.';
+        RETURN;
+    END IF;
+
+    -- Upsert en DraftWork
+    INSERT INTO public."DraftWork" (
+        "userId",
+        "module",
+        "contextKey",
+        "payload",
+        "version",
+        "baseUpdatedAt",
+        "createdAt",
+        "updatedAt"
+    ) VALUES (
+        p_user_id,
+        v_clean_module,
+        v_clean_key,
+        p_payload,
+        1,
+        p_base_updated_at,
+        CURRENT_TIMESTAMP,
+        CURRENT_TIMESTAMP
+    )
+    ON CONFLICT ("userId", "module", "contextKey")
+    DO UPDATE SET
+        "payload" = EXCLUDED."payload",
+        "version" = public."DraftWork"."version" + 1,
+        "baseUpdatedAt" = COALESCE(EXCLUDED."baseUpdatedAt", public."DraftWork"."baseUpdatedAt"),
+        "updatedAt" = CURRENT_TIMESTAMP;
+
+    p_mensaje_resultado := 'SUCCESS: Borrador guardado correctamente.';
+EXCEPTION
+    WHEN OTHERS THEN
+        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+END;
+$$;
+
+
+--
 -- Name: spbranchactualizar(integer, text, text, bytea, bytea, jsonb, text, integer, bytea, jsonb, text, boolean, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spbranchactualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_logo bytea, IN p_template bytea, IN p_template_config jsonb, IN p_html_template text, IN p_resolution_id integer DEFAULT NULL::integer, IN p_invoice_template bytea DEFAULT NULL::bytea, IN p_invoice_template_config jsonb DEFAULT NULL::jsonb, IN p_invoice_html_template text DEFAULT NULL::text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT 1, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spbranchactualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_logo bytea, IN p_template bytea, IN p_template_config jsonb, IN p_html_template text, IN p_resolution_id integer DEFAULT NULL::integer, IN p_invoice_template bytea DEFAULT NULL::bytea, IN p_invoice_template_config jsonb DEFAULT NULL::jsonb, IN p_invoice_html_template text DEFAULT NULL::text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT NULL::integer, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
     AS $$
 BEGIN
@@ -6058,7 +8182,7 @@ $$;
 -- Name: spbranchcrear(text, text, bytea, bytea, jsonb, text, integer, bytea, jsonb, text, boolean, integer, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spbranchcrear(IN p_code text, IN p_name text, IN p_logo bytea, IN p_template bytea, IN p_template_config jsonb, IN p_html_template text, IN p_resolution_id integer DEFAULT NULL::integer, IN p_invoice_template bytea DEFAULT NULL::bytea, IN p_invoice_template_config jsonb DEFAULT NULL::jsonb, IN p_invoice_html_template text DEFAULT NULL::text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT 1, INOUT p_branch_id integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spbranchcrear(IN p_code text, IN p_name text, IN p_logo bytea, IN p_template bytea, IN p_template_config jsonb, IN p_html_template text, IN p_resolution_id integer DEFAULT NULL::integer, IN p_invoice_template bytea DEFAULT NULL::bytea, IN p_invoice_template_config jsonb DEFAULT NULL::jsonb, IN p_invoice_html_template text DEFAULT NULL::text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT NULL::integer, INOUT p_branch_id integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
     AS $$
 BEGIN
@@ -6145,10 +8269,10 @@ $$;
 
 
 --
--- Name: spclienteactualizar(integer, text, text, text, text, jsonb, integer, integer, boolean, text); Type: PROCEDURE; Schema: public; Owner: -
+-- Name: spclienteactualizar(integer, text, text, text, text, jsonb, integer, integer, boolean, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spclienteactualizar(IN p_id integer, IN p_name text, IN p_document text, IN p_contact_info text, IN p_address text, IN p_mandatory_variables jsonb, IN p_acting_user_id integer, IN p_seller_id integer DEFAULT NULL::integer, IN p_is_active boolean DEFAULT true, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spclienteactualizar(IN p_id integer, IN p_name text, IN p_document text, IN p_contact_info text, IN p_address text, IN p_mandatory_variables jsonb, IN p_acting_user_id integer, IN p_seller_id integer DEFAULT NULL::integer, IN p_is_active boolean DEFAULT true, IN p_credit_days integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
     AS $$
 BEGIN
@@ -6164,7 +8288,8 @@ BEGIN
         "address" = p_address,
         "mandatoryVariables" = p_mandatory_variables,
         "sellerId" = p_seller_id,
-        "isActive" = COALESCE(p_is_active, true)
+        "isActive" = COALESCE(p_is_active, true),
+        "creditDays" = COALESCE(p_credit_days, 0)
     WHERE id = p_id;
 
     p_mensaje_resultado := 'SUCCESS: Cliente ' || p_id || ' actualizado.';
@@ -6176,10 +8301,10 @@ $$;
 
 
 --
--- Name: spclientecrear(text, text, text, text, jsonb, integer, integer, boolean, integer, text); Type: PROCEDURE; Schema: public; Owner: -
+-- Name: spclientecrear(text, text, text, text, jsonb, integer, integer, boolean, integer, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spclientecrear(IN p_name text, IN p_document text, IN p_contact_info text, IN p_address text, IN p_mandatory_variables jsonb, IN p_acting_user_id integer, IN p_seller_id integer DEFAULT NULL::integer, IN p_is_active boolean DEFAULT true, INOUT p_client_id integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spclientecrear(IN p_name text, IN p_document text, IN p_contact_info text, IN p_address text, IN p_mandatory_variables jsonb, IN p_acting_user_id integer, IN p_seller_id integer DEFAULT NULL::integer, IN p_is_active boolean DEFAULT true, IN p_credit_days integer DEFAULT 0, INOUT p_client_id integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
     AS $$
 BEGIN
@@ -6188,8 +8313,8 @@ BEGIN
         RETURN;
     END IF;
 
-    INSERT INTO public."Client" ("name", "document", "contactInfo", "address", "mandatoryVariables", "sellerId", "isActive")
-    VALUES (p_name, p_document, p_contact_info, p_address, p_mandatory_variables, p_seller_id, COALESCE(p_is_active, true))
+    INSERT INTO public."Client" ("name", "document", "contactInfo", "address", "mandatoryVariables", "sellerId", "isActive", "creditDays")
+    VALUES (p_name, p_document, p_contact_info, p_address, p_mandatory_variables, p_seller_id, COALESCE(p_is_active, true), COALESCE(p_credit_days, 0))
     RETURNING id INTO p_client_id;
 
     p_mensaje_resultado := 'SUCCESS: Cliente creado con ID ' || p_client_id;
@@ -6204,7 +8329,7 @@ $$;
 -- Name: spclienteeliminar(integer, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spclienteeliminar(IN p_id integer, IN p_acting_user_id integer DEFAULT 1, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spclienteeliminar(IN p_id integer, IN p_acting_user_id integer DEFAULT NULL::integer, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -6385,408 +8510,353 @@ $$;
 
 
 --
--- Name: spcotizacionactualizar(integer, jsonb, integer, text); Type: PROCEDURE; Schema: public; Owner: -
+-- Name: spcomisionajustar(integer, integer, double precision, double precision, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spcotizacionactualizar(IN p_id integer, IN p_data jsonb, IN p_acting_user_id integer, INOUT p_mensaje_resultado text)
+CREATE PROCEDURE public.spcomisionajustar(IN p_user_id integer, IN p_liquidation_detail_id integer, IN p_new_percent double precision, IN p_new_amount double precision, IN p_reason text)
     LANGUAGE plpgsql
-    AS $$
-DECLARE
-    v_item RECORD;
-    v_tax RECORD;
-    v_pax RECORD;
-    v_var RECORD;
-    v_pmt RECORD;
-    v_combo RECORD;
-    v_manual RECORD;
-    v_quotation_product_id INT;
-    -- Variables para validación de campos obligatorios dinámicos
-    v_val_item JSONB;
-    v_val_prod_id INT;
-    v_mandatory_fields JSONB;
-    v_field_key TEXT;
-    v_model TEXT;
-    v_field_name TEXT;
-    v_prod_desc TEXT;
-    v_has_passengers BOOLEAN;
-    v_has_empty_pax_name BOOLEAN;
-    v_has_payments BOOLEAN;
-    v_json_field_name TEXT;
-    -- Variables para validación de variables obligatorias específicas del cliente
-    v_client_id INT;
-    v_client_mandatory_vars JSONB;
-    v_client_var_id_text TEXT;
-    v_req_var_id INT;
-    v_req_var_name TEXT;
-    v_item_json JSONB;
-    v_item_prod_id INT;
-    v_item_prod_desc TEXT;
-    v_has_var BOOLEAN;
-    v_old_state TEXT;
-    -- Variables para cálculos financieros
-    v_mostrar_totalizacion BOOLEAN;
-    v_comision_utilidad DOUBLE PRECISION;
-    v_comision_freelance DOUBLE PRECISION;
-    v_comision_propia DOUBLE PRECISION;
-    v_costo_total DOUBLE PRECISION;
-    v_valor_base DOUBLE PRECISION;
-    v_decimals INT;
-BEGIN
-    -- Validaciones
-    IF NOT EXISTS (SELECT 1 FROM public."Quotation" WHERE id = p_id) THEN
-        p_mensaje_resultado := 'ERROR: La cotización con ID ' || p_id || ' no existe.';
-        RETURN;
-    END IF;
-
-    SELECT "state" INTO v_old_state FROM public."Quotation" WHERE id = p_id;
-
-    IF NULLIF(p_data->>'clientId', '') IS NULL THEN
-        p_mensaje_resultado := 'ERROR: El campo Cliente es obligatorio.';
-        RETURN;
-    END IF;
-
-    IF p_data->'items' IS NULL OR jsonb_array_length(p_data->'items') = 0 THEN
-        p_mensaje_resultado := 'ERROR: La cotización debe tener al menos un producto.';
-        RETURN;
-    END IF;
-
-    IF EXISTS (
-        SELECT 1 FROM jsonb_to_recordset(p_data->'items') AS x("productId" INT, "mainTaxId" TEXT)
-        WHERE "productId" IS NULL OR NULLIF("mainTaxId", '') IS NULL
-    ) THEN
-        p_mensaje_resultado := 'ERROR: Todos los productos deben tener un producto y un Cargo Principal seleccionado.';
-        RETURN;
-    END IF;
-
-    -- Validación de campos obligatorios dinámicos por producto
-    FOR v_val_item IN SELECT jsonb_array_elements(p_data->'items')
-    LOOP
-        v_val_prod_id := (v_val_item->>'productId')::INT;
-        
-        SELECT "mandatoryFields", "description" 
-        INTO v_mandatory_fields, v_prod_desc 
-        FROM public."Product" 
-        WHERE id = v_val_prod_id;
-
-        v_prod_desc := COALESCE(v_prod_desc, 'Producto #' || v_val_prod_id);
-
-        IF v_mandatory_fields IS NOT NULL AND jsonb_typeof(v_mandatory_fields) = 'array' THEN
-            FOR v_field_key IN SELECT jsonb_array_elements_text(v_mandatory_fields)
-            LOOP
-                v_model := split_part(v_field_key, '.', 1);
-                v_field_name := split_part(v_field_key, '.', 2);
-
-                IF v_model = 'Quotation' THEN
-                    IF NULLIF(p_data->>v_field_name, '') IS NULL THEN
-                        p_mensaje_resultado := 'ERROR: El producto "' || v_prod_desc || '" requiere completar el campo general "' || v_field_name || '".';
-                        RETURN;
-                    END IF;
-                ELSIF v_model = 'QuotationProduct' THEN
-                    v_json_field_name := v_field_name;
-                    IF v_field_name = 'checkInDate' THEN
-                        v_json_field_name := 'checkIn';
-                    ELSIF v_field_name = 'checkOutDate' THEN
-                        v_json_field_name := 'checkOut';
-                    ELSIF v_field_name = 'description' THEN
-                        v_json_field_name := 'descripcion';
-                    ELSIF v_field_name = 'service' THEN
-                        IF NULLIF(v_val_item->>'service', '') IS NULL AND v_val_item->>'servicios' IS NOT NULL THEN
-                            v_json_field_name := 'servicios';
-                        END IF;
-                    END IF;
-
-                    IF v_field_name = 'passengers' THEN
-                        v_has_passengers := FALSE;
-                        v_has_empty_pax_name := FALSE;
-                        
-                        IF v_val_item->'passengers' IS NOT NULL AND jsonb_typeof(v_val_item->'passengers') = 'array' THEN
-                            SELECT COALESCE(jsonb_array_length(v_val_item->'passengers') > 0, FALSE) INTO v_has_passengers;
-                            SELECT EXISTS (
-                                SELECT 1 FROM jsonb_to_recordset(v_val_item->'passengers') AS p(name TEXT)
-                                WHERE p.name IS NULL OR trim(p.name) = ''
-                            ) INTO v_has_empty_pax_name;
-                        END IF;
-
-                        IF NOT v_has_passengers OR v_has_empty_pax_name THEN
-                            p_mensaje_resultado := 'ERROR: El producto "' || v_prod_desc || '" requiere registrar al menos un pasajero con su nombre.';
-                            RETURN;
-                        END IF;
-                    ELSIF v_field_name = 'payments' THEN
-                        v_has_payments := FALSE;
-                        IF v_val_item->'payments' IS NOT NULL AND jsonb_typeof(v_val_item->'payments') = 'array' THEN
-                            SELECT COALESCE(jsonb_array_length(v_val_item->'payments') > 0, FALSE) INTO v_has_payments;
-                        END IF;
-
-                        IF NOT v_has_payments THEN
-                            p_mensaje_resultado := 'ERROR: El producto "' || v_prod_desc || '" requiere registrar al menos un pago.';
-                            RETURN;
-                        END IF;
-                    ELSE
-                        IF NULLIF(v_val_item->>v_json_field_name, '') IS NULL THEN
-                            p_mensaje_resultado := 'ERROR: El producto "' || v_prod_desc || '" requiere completar el campo "' || v_field_name || '".';
-                            RETURN;
-                        END IF;
-                    END IF;
-                END IF;
-            END LOOP;
-        END IF;
-    END LOOP;
-
-    -- Validación de variables obligatorias específicas del cliente
-    v_client_id := NULLIF(p_data->>'clientId', '')::INT;
-    IF v_client_id IS NOT NULL THEN
-        SELECT "mandatoryVariables" INTO v_client_mandatory_vars
-        FROM public."Client"
-        WHERE id = v_client_id;
-
-        IF v_client_mandatory_vars IS NOT NULL AND jsonb_typeof(v_client_mandatory_vars) = 'array' AND jsonb_array_length(v_client_mandatory_vars) > 0 THEN
-            FOR v_client_var_id_text IN SELECT jsonb_array_elements_text(v_client_mandatory_vars)
-            LOOP
-                v_req_var_id := v_client_var_id_text::INT;
-                
-                SELECT "name" INTO v_req_var_name FROM public."MasterVariable" WHERE id = v_req_var_id;
-                v_req_var_name := COALESCE(v_req_var_name, 'Variable #' || v_req_var_id);
-
-                FOR v_item_json IN SELECT jsonb_array_elements(p_data->'items')
-                LOOP
-                    v_item_prod_id := (v_item_json->>'productId')::INT;
-                    SELECT "description" INTO v_item_prod_desc FROM public."Product" WHERE id = v_item_prod_id;
-                    v_item_prod_desc := COALESCE(v_item_prod_desc, 'Producto #' || v_item_prod_id);
-
-                    SELECT EXISTS (
-                        SELECT 1 FROM jsonb_to_recordset(v_item_json->'variables') AS v("masterVariableId" INT, value TEXT)
-                        WHERE v."masterVariableId" = v_req_var_id AND NULLIF(trim(v.value), '') IS NOT NULL
-                    ) INTO v_has_var;
-
-                    IF NOT v_has_var THEN
-                        p_mensaje_resultado := 'ERROR: El cliente requiere completar la variable adicional "' || v_req_var_name || '" en el producto "' || v_item_prod_desc || '".';
-                        RETURN;
-                    END IF;
-                END LOOP;
-            END LOOP;
-        END IF;
-    END IF;
-
-    -- Obtener decimales de la moneda
-    v_decimals := public.fn_obtener_decimales_moneda(p_data->>'currency');
-
-    UPDATE public."Quotation" SET
-        "clientId" = NULLIF(p_data->>'clientId', '')::INT,
-        "currency" = p_data->>'currency',
-        "exchangeRate" = NULLIF(p_data->>'exchangeRate', '')::FLOAT,
-        "branchId" = NULLIF(p_data->>'branchId', '')::INT,
-        "implantId" = NULLIF(p_data->>'implantId', '')::INT,
-        "sellerId" = NULLIF(p_data->>'sellerId', '')::INT,
-        "ticketPrinterId" = NULLIF(p_data->>'ticketPrinterId', '')::INT,
-        "commissionPercentage" = NULLIF(p_data->>'commissionPercentage', '')::FLOAT,
-        "chargesAndTaxes" = ROUND(NULLIF(p_data->>'chargesAndTaxes', '')::numeric, v_decimals)::double precision,
-        "totalAmount" = ROUND(NULLIF(p_data->>'totalAmount', '')::numeric, v_decimals)::double precision,
-        "state" = COALESCE(p_data->>'state', 'Nuevo'),
-        "stateDescription" = CASE WHEN COALESCE(v_old_state, '') <> COALESCE(p_data->>'state', 'Nuevo') THEN p_data->>'stateDescription' ELSE "stateDescription" END,
-        "stateUpdatedAt" = CASE WHEN COALESCE(v_old_state, '') <> COALESCE(p_data->>'state', 'Nuevo') THEN CURRENT_TIMESTAMP ELSE "stateUpdatedAt" END,
-        "date" = CURRENT_TIMESTAMP,
-        "destination" = p_data->>'destination',
-        "startDate" = CASE WHEN p_data->>'startDate' IS NOT NULL AND p_data->>'startDate' <> '' THEN (p_data->>'startDate')::TIMESTAMP ELSE NULL END,
-        "endDate" = CASE WHEN p_data->>'endDate' IS NOT NULL AND p_data->>'endDate' <> '' THEN (p_data->>'endDate')::TIMESTAMP ELSE NULL END,
-        "passenger" = p_data->>'passenger',
-        "paxAdults" = NULLIF(p_data->>'paxAdults', '')::INT,
-        "paxChildren" = NULLIF(p_data->>'paxChildren', '')::INT,
-        "reservationCode" = p_data->>'reservationCode',
-        "copyFieldsToProducts" = COALESCE(NULLIF(p_data->>'copyFieldsToProducts', '')::BOOLEAN, TRUE),
-        "manualDescription" = p_data->>'manualDescription'
-    WHERE id = p_id;
-
-    -- Insertar historial de estado si cambia
-    IF COALESCE(v_old_state, '') <> COALESCE(p_data->>'state', 'Nuevo') THEN
-        INSERT INTO public."QuotationStateHistory" ("quotationId", "state", "description", "createdAt", "userId")
-        VALUES (p_id, COALESCE(p_data->>'state', 'Nuevo'), p_data->>'stateDescription', CURRENT_TIMESTAMP, p_acting_user_id);
-    END IF;
-
-    DELETE FROM public."QuotationCombo" WHERE "quotationId" = p_id;
-    FOR v_combo IN SELECT * FROM jsonb_to_recordset(p_data->'combos') AS x("comboId" INT, "id" INT)
-    LOOP
-        INSERT INTO public."QuotationCombo" ("quotationId", "comboId")
-        VALUES (p_id, COALESCE(v_combo."comboId", v_combo.id));
-    END LOOP;
-
-    DELETE FROM public."QuotationManualService" WHERE "quotationId" = p_id;
-    IF p_data->'manualServices' IS NOT NULL AND jsonb_typeof(p_data->'manualServices') = 'array' THEN
-        FOR v_manual IN SELECT * FROM jsonb_to_recordset(p_data->'manualServices') AS x(
-            "providerName" TEXT, "serviceName" TEXT, "cost" FLOAT, "salePrice" FLOAT, "utility" FLOAT
-        )
-        LOOP
-            INSERT INTO public."QuotationManualService" (
-                "quotationId", "providerName", "serviceName", "cost", "salePrice", "utility"
-            ) VALUES (
-                p_id, 
-                v_manual."providerName", 
-                v_manual."serviceName", 
-                COALESCE(v_manual."cost", 0), 
-                COALESCE(v_manual."salePrice", 0), 
-                COALESCE(v_manual."utility", COALESCE(v_manual."salePrice", 0) - COALESCE(v_manual."cost", 0))
-            );
-        END LOOP;
-    END IF;
-
-    DELETE FROM public."QuotationProduct" WHERE "quotationId" = p_id;
-    FOR v_item IN SELECT * FROM jsonb_to_recordset(p_data->'items') AS x(
-                      "productId" INT, quantity INT, price FLOAT, cost FLOAT, "providerId" TEXT, "prestadoraId" TEXT,
-                      "checkIn" TEXT, "checkOut" TEXT, "nights" INT, "mainTaxId" TEXT,
-                      "paxAdults" INT, "paxChildren" INT, "serviceType" TEXT, "destination" TEXT,
-                      "reservationCode" TEXT, "sellerCommission" FLOAT, "ticketPrinterCommission" FLOAT,
-                      "comboId" TEXT, "appliedTaxes" JSONB, "passengers" JSONB, "variables" JSONB, "payments" JSONB, "inNationality" INT,
-                      "service" TEXT, "servicios" TEXT, "descripcion" TEXT, "passenger" TEXT
-                  )
-    LOOP
-        INSERT INTO public."QuotationProduct" (
-            "quotationId", "productId", "quantity", "price", "cost", "providerId", "prestadoraId",
-            "checkInDate", "checkOutDate", "nights", "paxAdults", "paxChildren",
-            "serviceType", "destination", "reservationCode", "sellerCommission", 
-            "ticketPrinterCommission", "comboId", "mainTaxId", "inNationality",
-            "service", "servicios", "descripcion", "passenger"
-        ) VALUES (
-            p_id, v_item."productId", v_item.quantity, 
-            ROUND(v_item.price::numeric, v_decimals)::double precision, 
-            ROUND(v_item.cost::numeric, v_decimals)::double precision, 
-            NULLIF(v_item."providerId", '')::INT, NULLIF(v_item."prestadoraId", '')::INT,
-            CASE WHEN v_item."checkIn" IS NOT NULL AND v_item."checkIn" <> '' THEN v_item."checkIn"::TIMESTAMP ELSE NULL END,
-            CASE WHEN v_item."checkOut" IS NOT NULL AND v_item."checkOut" <> '' THEN v_item."checkOut"::TIMESTAMP ELSE NULL END,
-            v_item.nights, v_item."paxAdults", v_item."paxChildren",
-            v_item."serviceType", v_item."destination", v_item."reservationCode", 
-            ROUND(v_item."sellerCommission"::numeric, v_decimals)::double precision,
-            ROUND(v_item."ticketPrinterCommission"::numeric, v_decimals)::double precision, 
-            NULLIF(v_item."comboId", '')::INT, NULLIF(v_item."mainTaxId", '')::INT, COALESCE(v_item."inNationality", 1),
-            COALESCE(v_item."service", v_item."servicios"), COALESCE(v_item."servicios", v_item."service"), v_item."descripcion",
-            v_item."passenger"
-        ) RETURNING id INTO v_quotation_product_id;
-
-        IF v_item.passengers IS NOT NULL THEN
-            FOR v_pax IN SELECT * FROM jsonb_to_recordset(v_item.passengers) AS x(name TEXT, document TEXT)
-            LOOP
-                INSERT INTO public."QuotationProductPassenger" ("quotationProductId", "name", "document")
-                VALUES (v_quotation_product_id, v_pax.name, v_pax.document);
-            END LOOP;
-        END IF;
-
-        IF v_item."appliedTaxes" IS NOT NULL THEN
-            FOR v_tax IN SELECT * FROM jsonb_to_recordset(v_item."appliedTaxes") AS x("chargeAndTaxId" INT, "explicitAmount" FLOAT)
-            LOOP
-                INSERT INTO public."QuotationProductTax" (
-                    "quotationProductId", "chargeAndTaxId", "valueSnapshot", "valueTypeSnapshot", "explicitAmount", "isMain"
-                )
-                SELECT v_quotation_product_id, ct.id, ct.value, ct."valueType", 
-                       ROUND(v_tax."explicitAmount"::numeric, v_decimals)::double precision, 
-                       CASE WHEN NULLIF(v_item."mainTaxId", '')::INT = ct.id THEN TRUE ELSE FALSE END
-                FROM public."ChargeAndTax" ct
-                WHERE ct.id = v_tax."chargeAndTaxId";
-            END LOOP;
-        END IF;
-
-        IF v_item.variables IS NOT NULL THEN
-            FOR v_var IN SELECT * FROM jsonb_to_recordset(v_item.variables) AS x("masterVariableId" INT, value TEXT)
-            LOOP
-                INSERT INTO public."QuotationProductVariable" ("quotationProductId", "masterVariableId", "value")
-                VALUES (v_quotation_product_id, v_var."masterVariableId", v_var.value);
-            END LOOP;
-        END IF;
-
-        IF v_item.payments IS NOT NULL THEN
-            FOR v_pmt IN SELECT * FROM jsonb_to_recordset(v_item.payments) AS x(
-                "amount" FLOAT, "paymentMethod" TEXT, "date" TEXT, "reference" TEXT,
-                "creditCardId" INT, "cardNumber" TEXT, "authorizationCode" TEXT, "voucher" TEXT, "expirationDate" TEXT
-            )
-            LOOP
-                INSERT INTO public."QuotationProductPayment" (
-                    "quotationProductId", "amount", "paymentMethod", "reference", "date",
-                    "creditCardId", "cardNumber", "authorizationCode", "voucher", "expirationDate"
-                ) VALUES (
-                    v_quotation_product_id, 
-                    ROUND(v_pmt."amount"::numeric, v_decimals)::double precision, 
-                    v_pmt."paymentMethod", v_pmt."reference",
-                    CASE WHEN v_pmt."date" IS NOT NULL AND v_pmt."date" <> '' THEN v_pmt."date"::TIMESTAMP ELSE CURRENT_TIMESTAMP END,
-                    v_pmt."creditCardId", v_pmt."cardNumber", v_pmt."authorizationCode", v_pmt."voucher", v_pmt."expirationDate"
-                );
-            END LOOP;
-        END IF;
-    END LOOP;
-
-    -- Recalcular valores financieros
-    SELECT 
-        COALESCE(SUM(qp.cost), 0.0), 
-        COALESCE(SUM(
-            qp.price * qp.quantity + COALESCE((
-                SELECT SUM(qpt2."explicitAmount")
-                FROM public."QuotationProductTax" qpt2
-                JOIN public."ChargeAndTax" ct2 ON ct2.id = qpt2."chargeAndTaxId"
-                LEFT JOIN public."ChargeAndTax" target_ct ON target_ct.id = ct2."targetTaxId"
-                WHERE qpt2."quotationProductId" = qp.id
-                  AND qpt2."isMain" = false
-                  AND ct2."targetTaxId" IS NOT NULL
-                  AND (
-                      target_ct.type = 'PRINCIPAL' OR target_ct."isEditable" = false OR target_ct.code = 'TAR' OR target_ct.name ILIKE '%TARIFA%' OR target_ct.id = qp."mainTaxId"
-                  )
-            ), 0.0)
-        ), 0.0)
-    INTO v_costo_total, v_valor_base
-    FROM public."QuotationProduct" qp
-    WHERE qp."quotationId" = p_id;
-
-    SELECT COALESCE(value = 'true', FALSE) INTO v_mostrar_totalizacion
-    FROM public."SystemParameter"
-    WHERE code = 'MOSTRAR_TOTALIZACION_COTIZACION';
-
-    v_comision_freelance := COALESCE(NULLIF(p_data->>'comisionFreelancePercentage', '')::DOUBLE PRECISION, 0.0);
-
-    IF v_mostrar_totalizacion THEN
-        v_comision_utilidad := ROUND(public.fn_calcular_porcentaje_comision(public.fn_calcular_utilidad(v_valor_base, v_costo_total), v_valor_base)::NUMERIC, 2)::DOUBLE PRECISION;
-        v_comision_propia := v_comision_utilidad - v_comision_freelance;
-    ELSE
-        v_comision_propia := public.fn_calcular_comision_resta(
-            COALESCE(NULLIF(p_data->>'comisionTotalPercentage', '')::DOUBLE PRECISION, COALESCE(NULLIF(p_data->>'commissionPercentage', '')::DOUBLE PRECISION, 0.0)),
-            v_comision_freelance
-        );
-    END IF;
-
-    UPDATE public."Quotation"
-    SET 
-        "totalAmount" = ROUND((COALESCE("chargesAndTaxes", 0) + (
-            SELECT COALESCE(SUM(qpt."explicitAmount"), 0)
-            FROM public."QuotationProductTax" qpt
-            JOIN public."QuotationProduct" qp ON qpt."quotationProductId" = qp.id
-            WHERE qp."quotationId" = p_id
-        ))::numeric, v_decimals)::double precision,
-        "costoTotal" = ROUND(v_costo_total::numeric, v_decimals)::double precision,
-        "valorBase" = ROUND(v_valor_base::numeric, v_decimals)::double precision,
-        "comisionTotalPercentage" = COALESCE(NULLIF(p_data->>'comisionTotalPercentage', '')::DOUBLE PRECISION, COALESCE(NULLIF(p_data->>'commissionPercentage', '')::DOUBLE PRECISION, 0.0)),
-        "comisionFreelancePercentage" = v_comision_freelance,
-        "comisionPropiaPercentage" = v_comision_propia,
-        "commissionPercentage" = v_comision_propia,
-        "utilidad" = ROUND(public.fn_calcular_utilidad(v_valor_base, v_costo_total)::numeric, v_decimals)::double precision,
-        "comisionUtilidadPercentage" = public.fn_calcular_porcentaje_comision(
-            public.fn_calcular_utilidad(v_valor_base, v_costo_total),
-            v_valor_base
-        ),
-        "comisionFreelanceValue" = ROUND(public.fn_calcular_valor_comision(v_comision_freelance, v_valor_base)::numeric, v_decimals)::double precision,
-        "comisionPropiaValue" = ROUND(public.fn_calcular_valor_comision(v_comision_propia, v_valor_base)::numeric, v_decimals)::double precision
-    WHERE id = p_id;
-
-    p_mensaje_resultado := 'SUCCESS: Cotización ' || p_id || ' actualizada correctamente.';
-
-    -- Registrar en Auditoría
-    CALL public."spLogRegistrar"(
-        p_acting_user_id, 
-        'QUOTATION', 
-        'UPDATE', 
-        'Se actualizó la cotización con ID ' || p_id, 
-        p_data, 
-        v_quotation_product_id -- Reutilizamos variable para el logId temporal
-    );
-
-EXCEPTION
-    WHEN OTHERS THEN
-        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
-END;
+    AS $$
+DECLARE
+    v_det RECORD;
+    v_liq RECORD;
+    v_new_total DOUBLE PRECISION;
+BEGIN
+    IF p_user_id IS NULL OR p_user_id <= 0 THEN
+        RAISE EXCEPTION 'AUDITORÍA ESTRICTA: Se requiere un usuario autenticado válido para ajustar liquidaciones.';
+    END IF;
+
+    IF p_reason IS NULL OR LENGTH(TRIM(p_reason)) < 5 THEN
+        RAISE EXCEPTION 'VALIDACIÓN: El motivo del ajuste es obligatorio (mínimo 5 caracteres).';
+    END IF;
+
+    SELECT * INTO v_det FROM public."CommissionLiquidationDetail" WHERE "id" = p_liquidation_detail_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'ERROR: Detalle de liquidación % no encontrado.', p_liquidation_detail_id;
+    END IF;
+
+    SELECT * INTO v_liq FROM public."CommissionLiquidation" WHERE "id" = v_det."liquidationId" FOR UPDATE;
+    IF v_liq."status" <> 'ACTIVA' THEN
+        RAISE EXCEPTION 'BLOQUEO: No se puede modificar una liquidación en estado %.', v_liq."status";
+    END IF;
+
+    IF COALESCE(v_liq."totalPaid", 0) > 0 THEN
+        RAISE EXCEPTION 'BLOQUEO: La liquidación % ya tiene pagos registrados. Utilice reversión o ajuste de pago.', v_liq."liquidationNumber";
+    END IF;
+
+    INSERT INTO public."CommissionLiquidationAdjustment" (
+        "liquidationId", "liquidationDetailId", "previousPercent", "newPercent",
+        "previousAmount", "newAmount", "reason", "userId", "createdAt"
+    ) VALUES (
+        v_det."liquidationId", v_det."id", v_det."appliedPercent", p_new_percent,
+        v_det."commissionAmount", p_new_amount, p_reason, p_user_id, CURRENT_TIMESTAMP
+    );
+
+    UPDATE public."CommissionLiquidationDetail"
+    SET "originalPercent" = COALESCE("originalPercent", "appliedPercent"),
+        "originalAmount" = COALESCE("originalAmount", "commissionAmount"),
+        "appliedPercent" = p_new_percent,
+        "commissionAmount" = p_new_amount,
+        "adjustmentReason" = p_reason,
+        "adjustedBy" = p_user_id,
+        "adjustedAt" = CURRENT_TIMESTAMP
+    WHERE "id" = p_liquidation_detail_id;
+
+    UPDATE public."CommissionOperation"
+    SET "appliedPercent" = p_new_percent,
+        "commissionAmount" = p_new_amount,
+        "updatedAt" = CURRENT_TIMESTAMP
+    WHERE "id" = v_det."operationId";
+
+    SELECT COALESCE(SUM("commissionAmount"), 0) INTO v_new_total
+    FROM public."CommissionLiquidationDetail"
+    WHERE "liquidationId" = v_det."liquidationId";
+
+    UPDATE public."CommissionLiquidation"
+    SET "totalCommission" = v_new_total,
+        "pendingPayment" = GREATEST(0, v_new_total - COALESCE("totalPaid", 0)),
+        "isZeroLiquidation" = (v_new_total <= 0),
+        "updatedAt" = CURRENT_TIMESTAMP
+    WHERE "id" = v_det."liquidationId";
+
+    INSERT INTO public."CommissionAuditLog" ("userId", "operation", "entityType", "entityId", "previousValues", "newValues", "reason", "createdAt")
+    VALUES (
+        p_user_id,
+        'AJUSTE_LIQUIDACION',
+        'CommissionLiquidationDetail',
+        v_det."id"::TEXT,
+        jsonb_build_object('percent', v_det."appliedPercent", 'amount', v_det."commissionAmount"),
+        jsonb_build_object('percent', p_new_percent, 'amount', p_new_amount, 'newLiquidationTotal', v_new_total),
+        p_reason,
+        CURRENT_TIMESTAMP
+    );
+END;
 $$;
+
+
+--
+-- Name: spcomisionliquidar(integer, character varying, integer, character varying, character varying, character varying, timestamp without time zone, timestamp without time zone, character varying, text, boolean, text, text, integer, integer, character varying); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public.spcomisionliquidar(IN p_user_id integer, IN p_source_system character varying, IN p_seller_id integer, IN p_seller_code character varying, IN p_seller_name character varying, IN p_period_type character varying, IN p_period_start timestamp without time zone, IN p_period_end timestamp without time zone, IN p_period_label character varying, IN p_operation_ids_csv text, IN p_is_zero boolean DEFAULT false, IN p_zero_reason text DEFAULT NULL::text, IN p_observations text DEFAULT NULL::text, IN p_parent_liquidation_id integer DEFAULT NULL::integer, INOUT p_liquidation_id integer DEFAULT NULL::integer, INOUT p_liquidation_number character varying DEFAULT NULL::character varying)
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+    v_op_ids INTEGER[];
+    v_op RECORD;
+    v_global_policy VARCHAR := 'ONLY_PAID';
+    v_rule_policy VARCHAR;
+    v_total_fare DOUBLE PRECISION := 0;
+    v_total_comm DOUBLE PRECISION := 0;
+    v_seq INTEGER;
+    v_eff_percent DOUBLE PRECISION;
+    v_eff_comm DOUBLE PRECISION;
+BEGIN
+    IF p_user_id IS NULL OR p_user_id <= 0 THEN
+        RAISE EXCEPTION 'AUDITORÍA ESTRICTA: Se requiere un usuario autenticado válido para liquidar comisiones.';
+    END IF;
+
+    IF p_is_zero = TRUE AND (p_zero_reason IS NULL OR LENGTH(TRIM(p_zero_reason)) < 5) THEN
+        RAISE EXCEPTION 'VALIDACIÓN: La liquidación en cero requiere un motivo obligatorio (mínimo 5 caracteres).';
+    END IF;
+
+    SELECT string_to_array(p_operation_ids_csv, ',')::INTEGER[] INTO v_op_ids;
+    IF v_op_ids IS NULL OR array_length(v_op_ids, 1) IS NULL OR array_length(v_op_ids, 1) = 0 THEN
+        RAISE EXCEPTION 'VALIDACIÓN: Debe seleccionar al menos una operación para liquidar.';
+    END IF;
+
+    SELECT COALESCE("value", 'ONLY_PAID') INTO v_global_policy
+    FROM public."SystemParameter"
+    WHERE "code" = 'ComisionesPoliticaCartera'
+    LIMIT 1;
+
+    -- Validar operaciones antes de liquidar
+    FOR v_op IN
+        SELECT * FROM public."CommissionOperation"
+        WHERE "id" = ANY(v_op_ids)
+        FOR UPDATE
+    LOOP
+        IF v_op."liquidationStatus" IN ('LIQUIDADA_VALOR', 'LIQUIDADA_CERO') THEN
+            RAISE EXCEPTION 'BLOQUEO DE DUPLICIDAD: La operación % (Factura %) ya fue liquidada (%). Debe reversar la liquidación original antes de volver a liquidar.', v_op."id", v_op."invoiceNumber", v_op."liquidationStatus";
+        END IF;
+
+        IF v_op."appliedRuleId" IS NOT NULL THEN
+            SELECT "liquidationPolicy" INTO v_rule_policy FROM public."CommissionRule" WHERE "id" = v_op."appliedRuleId";
+        ELSE
+            v_rule_policy := v_global_policy;
+        END IF;
+
+        IF COALESCE(v_rule_policy, v_global_policy) = 'ONLY_PAID' AND v_op."portfolioStatus" <> 'PAGADA' AND p_is_zero = FALSE THEN
+            RAISE EXCEPTION 'POLÍTICA DE CARTERA: La factura % se encuentra En Cartera y la regla vigente exige pago total antes de liquidar.', v_op."invoiceNumber";
+        END IF;
+
+        v_total_fare := v_total_fare + COALESCE(v_op."fareAmount", 0);
+        IF p_is_zero = FALSE THEN
+            v_total_comm := v_total_comm + COALESCE(v_op."commissionAmount", 0);
+        END IF;
+    END LOOP;
+
+    SELECT COALESCE(MAX("id"), 0) + 1 INTO v_seq FROM public."CommissionLiquidation";
+    p_liquidation_number := 'LIQ-' || TO_CHAR(CURRENT_TIMESTAMP, 'YYYYMMDD') || '-' || LPAD(v_seq::TEXT, 5, '0');
+
+    INSERT INTO public."CommissionLiquidation" (
+        "liquidationNumber", "sourceSystem", "sellerId", "sellerCode", "sellerName",
+        "periodType", "periodStart", "periodEnd", "periodLabel",
+        "status", "isZeroLiquidation", "zeroReason", "observations",
+        "totalFare", "totalCommission", "totalPaid", "pendingPayment", "paymentStatus",
+        "parentLiquidationId", "createdBy", "createdAt", "updatedAt"
+    ) VALUES (
+        p_liquidation_number, COALESCE(p_source_system, 'ZEUS'), p_seller_id, p_seller_code, COALESCE(p_seller_name, 'VENDEDOR'),
+        COALESCE(p_period_type, 'MENSUAL'), p_period_start, p_period_end, p_period_label,
+        'ACTIVA', p_is_zero, p_zero_reason, p_observations,
+        v_total_fare, v_total_comm, 0, v_total_comm,
+        CASE WHEN p_is_zero = TRUE OR v_total_comm <= 0 THEN 'NO_APLICA' ELSE 'PENDIENTE' END,
+        p_parent_liquidation_id, p_user_id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+    ) RETURNING "id" INTO p_liquidation_id;
+
+    FOR v_op IN SELECT * FROM public."CommissionOperation" WHERE "id" = ANY(v_op_ids)
+    LOOP
+        v_eff_percent := CASE WHEN p_is_zero = TRUE THEN 0 ELSE COALESCE(v_op."appliedPercent", 0) END;
+        v_eff_comm := CASE WHEN p_is_zero = TRUE THEN 0 ELSE COALESCE(v_op."commissionAmount", 0) END;
+
+        INSERT INTO public."CommissionLiquidationDetail" (
+            "liquidationId", "operationId", "invoiceNumber", "ticketOrService", "sellerCode",
+            "providerName", "serviceCategory", "fareAmount", "appliedRuleId", "appliedPercent", "commissionAmount", "createdAt"
+        ) VALUES (
+            p_liquidation_id, v_op."id", v_op."invoiceNumber", v_op."ticketOrService", v_op."sellerCode",
+            v_op."providerName", v_op."serviceCategory", COALESCE(v_op."fareAmount", 0), v_op."appliedRuleId", v_eff_percent, v_eff_comm, CURRENT_TIMESTAMP
+        );
+
+        UPDATE public."CommissionOperation"
+        SET "liquidationStatus" = CASE WHEN p_is_zero = TRUE THEN 'LIQUIDADA_CERO' ELSE 'LIQUIDADA_VALOR' END,
+            "liquidationPeriod" = p_period_label,
+            "paymentStatus" = CASE WHEN p_is_zero = TRUE OR v_eff_comm <= 0 THEN 'NO_APLICA' ELSE 'PENDIENTE' END,
+            "updatedAt" = CURRENT_TIMESTAMP
+        WHERE "id" = v_op."id";
+    END LOOP;
+
+    INSERT INTO public."CommissionAuditLog" ("userId", "operation", "entityType", "entityId", "newValues", "reason", "createdAt")
+    VALUES (
+        p_user_id,
+        CASE WHEN p_is_zero = TRUE THEN 'LIQUIDACION_CERO' ELSE 'LIQUIDACION_VALOR' END,
+        'CommissionLiquidation',
+        p_liquidation_number,
+        jsonb_build_object('liquidationId', p_liquidation_id, 'totalCommission', v_total_comm, 'periodLabel', p_period_label, 'operationIds', p_operation_ids_csv),
+        p_zero_reason,
+        CURRENT_TIMESTAMP
+    );
+END;
+$$;
+
+
+--
+-- Name: spcomisionpagoregistrar(integer, integer, timestamp without time zone, double precision, character varying, character varying, text, boolean, integer, character varying); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public.spcomisionpagoregistrar(IN p_user_id integer, IN p_liquidation_id integer, IN p_payment_date timestamp without time zone, IN p_amount double precision, IN p_payment_method character varying, IN p_reference character varying DEFAULT NULL::character varying, IN p_notes text DEFAULT NULL::text, IN p_is_adjustment boolean DEFAULT false, INOUT p_payment_id integer DEFAULT NULL::integer, INOUT p_payment_number character varying DEFAULT NULL::character varying)
+    LANGUAGE plpgsql
+    AS $_$
+DECLARE
+    v_liq RECORD;
+    v_new_paid DOUBLE PRECISION;
+    v_new_pending DOUBLE PRECISION;
+    v_new_status VARCHAR;
+    v_seq INTEGER;
+BEGIN
+    IF p_user_id IS NULL OR p_user_id <= 0 THEN
+        RAISE EXCEPTION 'AUDITORÍA ESTRICTA: Se requiere un usuario autenticado válido para registrar pagos.';
+    END IF;
+
+    IF p_amount IS NULL OR p_amount <= 0 THEN
+        RAISE EXCEPTION 'VALIDACIÓN: El valor del pago debe ser mayor a cero.';
+    END IF;
+
+    SELECT * INTO v_liq FROM public."CommissionLiquidation" WHERE "id" = p_liquidation_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'ERROR: Liquidación % no encontrada.', p_liquidation_id;
+    END IF;
+
+    IF v_liq."status" <> 'ACTIVA' THEN
+        RAISE EXCEPTION 'ERROR: No se pueden registrar pagos sobre una liquidación en estado %.', v_liq."status";
+    END IF;
+
+    IF v_liq."isZeroLiquidation" = TRUE THEN
+        RAISE EXCEPTION 'ERROR: Una liquidación en cero no admite pagos.';
+    END IF;
+
+    IF p_is_adjustment = FALSE AND p_amount > (COALESCE(v_liq."pendingPayment", 0) + 0.01) THEN
+        RAISE EXCEPTION 'SOBREPAGO BLOQUEADO: El valor a pagar ($%) supera el saldo pendiente ($%).', p_amount, v_liq."pendingPayment";
+    END IF;
+
+    SELECT COALESCE(MAX("id"), 0) + 1 INTO v_seq FROM public."CommissionPayment";
+    p_payment_number := 'PAY-' || TO_CHAR(CURRENT_TIMESTAMP, 'YYYYMMDD') || '-' || LPAD(v_seq::TEXT, 5, '0');
+
+    INSERT INTO public."CommissionPayment" (
+        "paymentNumber", "liquidationId", "sellerId", "sellerCode", "paymentDate",
+        "amount", "paymentMethod", "reference", "notes", "isAdjustment", "createdBy", "createdAt"
+    ) VALUES (
+        p_payment_number, p_liquidation_id, v_liq."sellerId", v_liq."sellerCode", COALESCE(p_payment_date, CURRENT_TIMESTAMP),
+        p_amount, COALESCE(p_payment_method, 'TRANSFERENCIA'), p_reference, p_notes, p_is_adjustment, p_user_id, CURRENT_TIMESTAMP
+    ) RETURNING "id" INTO p_payment_id;
+
+    v_new_paid := COALESCE(v_liq."totalPaid", 0) + p_amount;
+    v_new_pending := GREATEST(0, COALESCE(v_liq."totalCommission", 0) - v_new_paid);
+    v_new_status := CASE WHEN v_new_pending <= 0.01 THEN 'PAGADA' ELSE 'PAGO_PARCIAL' END;
+
+    UPDATE public."CommissionLiquidation"
+    SET "totalPaid" = v_new_paid,
+        "pendingPayment" = v_new_pending,
+        "paymentStatus" = v_new_status,
+        "updatedAt" = CURRENT_TIMESTAMP
+    WHERE "id" = p_liquidation_id;
+
+    UPDATE public."CommissionOperation" op
+    SET "paymentStatus" = v_new_status,
+        "updatedAt" = CURRENT_TIMESTAMP
+    FROM public."CommissionLiquidationDetail" det
+    WHERE det."liquidationId" = p_liquidation_id
+      AND det."operationId" = op."id";
+
+    INSERT INTO public."CommissionAuditLog" ("userId", "operation", "entityType", "entityId", "previousValues", "newValues", "reason", "createdAt")
+    VALUES (
+        p_user_id,
+        'PAGO_COMISION',
+        'CommissionPayment',
+        p_payment_number,
+        jsonb_build_object('totalPaid', v_liq."totalPaid", 'pendingPayment', v_liq."pendingPayment"),
+        jsonb_build_object('amount', p_amount, 'newPaid', v_new_paid, 'newPending', v_new_pending, 'paymentStatus', v_new_status),
+        p_notes,
+        CURRENT_TIMESTAMP
+    );
+END;
+$_$;
+
+
+--
+-- Name: spcomisionreversar(integer, integer, integer, text, integer, character varying); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public.spcomisionreversar(IN p_user_id integer, IN p_authorized_by integer, IN p_liquidation_id integer, IN p_reason text, INOUT p_reversal_id integer DEFAULT NULL::integer, INOUT p_reversal_number character varying DEFAULT NULL::character varying)
+    LANGUAGE plpgsql
+    AS $_$
+DECLARE
+    v_liq RECORD;
+    v_seq INTEGER;
+BEGIN
+    IF p_user_id IS NULL OR p_user_id <= 0 OR p_authorized_by IS NULL OR p_authorized_by <= 0 THEN
+        RAISE EXCEPTION 'AUDITORÍA ESTRICTA: Se requiere usuario ejecutor y usuario autorizador válidos para reversar.';
+    END IF;
+
+    IF p_reason IS NULL OR LENGTH(TRIM(p_reason)) < 5 THEN
+        RAISE EXCEPTION 'VALIDACIÓN: El motivo de reversión es obligatorio (mínimo 5 caracteres).';
+    END IF;
+
+    SELECT * INTO v_liq FROM public."CommissionLiquidation" WHERE "id" = p_liquidation_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'ERROR: Liquidación % no encontrada.', p_liquidation_id;
+    END IF;
+
+    IF v_liq."status" <> 'ACTIVA' THEN
+        RAISE EXCEPTION 'ERROR: La liquidación % ya se encuentra en estado %.', v_liq."liquidationNumber", v_liq."status";
+    END IF;
+
+    IF COALESCE(v_liq."totalPaid", 0) > 0 THEN
+        RAISE EXCEPTION 'BLOQUEO: La liquidación % tiene pagos registrados ($%). No puede reversarse directamente.', v_liq."liquidationNumber", v_liq."totalPaid";
+    END IF;
+
+    SELECT COALESCE(MAX("id"), 0) + 1 INTO v_seq FROM public."CommissionReversal";
+    p_reversal_number := 'REV-' || TO_CHAR(CURRENT_TIMESTAMP, 'YYYYMMDD') || '-' || LPAD(v_seq::TEXT, 5, '0');
+
+    INSERT INTO public."CommissionReversal" ("reversalNumber", "liquidationId", "reason", "authorizedBy", "createdBy", "createdAt")
+    VALUES (p_reversal_number, p_liquidation_id, p_reason, p_authorized_by, p_user_id, CURRENT_TIMESTAMP)
+    RETURNING "id" INTO p_reversal_id;
+
+    UPDATE public."CommissionLiquidation"
+    SET "status" = 'REVERSADA',
+        "reversalId" = p_reversal_id,
+        "updatedAt" = CURRENT_TIMESTAMP
+    WHERE "id" = p_liquidation_id;
+
+    UPDATE public."CommissionOperation" op
+    SET "liquidationStatus" = 'REVERSADA',
+        "paymentStatus" = 'NO_APLICA',
+        "updatedAt" = CURRENT_TIMESTAMP
+    FROM public."CommissionLiquidationDetail" det
+    WHERE det."liquidationId" = p_liquidation_id
+      AND det."operationId" = op."id";
+
+    INSERT INTO public."CommissionAuditLog" ("userId", "operation", "entityType", "entityId", "previousValues", "newValues", "reason", "createdAt")
+    VALUES (
+        p_user_id,
+        'REVERSION_LIQUIDACION',
+        'CommissionLiquidation',
+        v_liq."liquidationNumber",
+        jsonb_build_object('status', v_liq."status", 'totalCommission', v_liq."totalCommission"),
+        jsonb_build_object('status', 'REVERSADA', 'reversalNumber', p_reversal_number, 'authorizedBy', p_authorized_by),
+        p_reason,
+        CURRENT_TIMESTAMP
+    );
+END;
+$_$;
 
 
 --
@@ -6795,74 +8865,181 @@ $$;
 
 CREATE PROCEDURE public.spcotizacionactualizarestado(IN p_response jsonb)
     LANGUAGE plpgsql
-    AS $$
-DECLARE
-    v_estados_str TEXT;
-    v_item_text TEXT;
-    v_id INT;
-    v_estado TEXT;
-    v_row_json JSONB;
-BEGIN
-    /**
-     * Este procedimiento recibe la respuesta de SQL Server (spCotizacionesCrear)
-     * Parsea UNICAMENTE el nodo 'Estados' que contiene el formato 'ID:Estado|ID:Estado|'
-     */
-    
-    -- El input puede ser un array de objetos o un objeto individual
-    -- Buscamos el campo 'Estados' en cada objeto
-	
-    IF JSONB_TYPEOF(p_response) = 'array' THEN
-        FOR v_row_json IN SELECT jsonb_array_elements(p_response)
-        LOOP
-            v_estados_str := v_row_json->>'Estados';
-            
-            IF v_estados_str IS NOT NULL AND v_estados_str <> '' THEN
-                -- Iterar sobre cada par ID:Estado separado por '|'
-                FOR v_item_text IN SELECT unnest(string_to_array(btrim(v_estados_str, '|'), '|'))
-                LOOP
-                    v_item_text := trim(v_item_text);
-                    IF v_item_text LIKE '%:%' THEN
-                        BEGIN
-                            -- Split por ':'
-                            v_id := split_part(v_item_text, ':', 1)::INT;
-                            v_estado := split_part(v_item_text, ':', 2);
-                            
-                            -- Actualizar con el estado LITERAL recibido
-                            UPDATE public."Quotation"
-                            SET "state" = v_estado
-                            WHERE id = v_id;
-                        EXCEPTION WHEN OTHERS THEN
-                            -- Ignorar errores de casteo en items individuales
-                        END;
-                    END IF;
-                END LOOP;
-            END IF;
-        END LOOP;
-    ELSIF JSONB_TYPEOF(p_response) = 'object' THEN
-        v_estados_str := p_response->>'Estados';
-        IF v_estados_str IS NOT NULL AND v_estados_str <> '' THEN
-            FOR v_item_text IN SELECT unnest(string_to_array(btrim(v_estados_str, '|'), '|'))
-            LOOP
-                v_item_text := trim(v_item_text);
-                IF v_item_text LIKE '%:%' THEN
-                    BEGIN
-                        v_id := split_part(v_item_text, ':', 1)::INT;
-                        v_estado := split_part(v_item_text, ':', 2);
-                        
-                        UPDATE public."Quotation"
-                        SET "state" = v_estado
-                        WHERE id = v_id;
-                    EXCEPTION WHEN OTHERS THEN END;
-                END IF;
-            END LOOP;
-        END IF;
-    END IF;
-	--SELECT * from public."Quotation" WHERE id = 31; 
-	--UPDATE public."Quotation"
-	--SET "state" = 'Nuevo'--v_row_json::text
-	--WHERE id = 31; 
-END;
-$$;
+    AS $_$
+DECLARE
+    v_estados_str TEXT;
+    v_item_text TEXT;
+    v_key TEXT;
+    v_id INT;
+    v_estado TEXT;
+    v_row_json JSONB;
+    v_cot_val TEXT;
+BEGIN
+    /**
+     * Este procedimiento recibe la respuesta de SQL Server (spCotizacionesCrear)
+     * Soporta:
+     * 1. Nodo 'Estados': formato 'CONSECUTIVO:Estado|CONSECUTIVO:Estado|'
+     * 2. Objetos directos con { "Cotizacion": "...", "Estado": "...", "bl_existe": ..., "quotationId": ... }
+     * 3. Actualización flexible por internalNumber o id de forma segura
+     */
+    
+    IF JSONB_TYPEOF(p_response) = 'array' THEN
+        FOR v_row_json IN SELECT jsonb_array_elements(p_response)
+        LOOP
+            -- 1. Parsear el nodo 'Estados' si está presente
+            v_estados_str := v_row_json->>'Estados';
+            
+            IF v_estados_str IS NOT NULL AND v_estados_str <> '' THEN
+                FOR v_item_text IN SELECT unnest(string_to_array(btrim(v_estados_str, '|'), '|'))
+                LOOP
+                    v_item_text := trim(v_item_text);
+                    IF v_item_text LIKE '%:%' THEN
+                        v_key := split_part(v_item_text, ':', 1);
+                        v_estado := split_part(v_item_text, ':', 2);
+                        
+                        IF UPPER(v_estado) = 'ENVIADO' THEN
+                            v_estado := 'ENVIADO';
+                        ELSIF UPPER(v_estado) = 'NUEVO' THEN
+                            v_estado := 'NUEVO';
+                        END IF;
+                        
+                        -- Intentar actualizar por internalNumber
+                        UPDATE public."Quotation"
+                        SET "state" = v_estado,
+                            "stateUpdatedAt" = CURRENT_TIMESTAMP
+                        WHERE "internalNumber" = v_key;
+                        
+                        IF NOT FOUND THEN
+                            BEGIN
+                                IF v_key ~ '^[0-9]+$' THEN
+                                    v_id := v_key::INT;
+                                    UPDATE public."Quotation"
+                                    SET "state" = v_estado,
+                                        "stateUpdatedAt" = CURRENT_TIMESTAMP
+                                    WHERE id = v_id;
+                                ELSIF v_key ~ '^Q[0-9]+$' THEN
+                                    v_id := substring(v_key from 2)::INT;
+                                    UPDATE public."Quotation"
+                                    SET "state" = v_estado,
+                                        "stateUpdatedAt" = CURRENT_TIMESTAMP
+                                    WHERE id = v_id;
+                                END IF;
+                            EXCEPTION WHEN OTHERS THEN END;
+                        END IF;
+                    END IF;
+                END LOOP;
+            END IF;
+
+            -- 2. Procesar por quotationId o Cotizacion directa
+            IF v_row_json->>'quotationId' IS NOT NULL AND (v_row_json->>'quotationId') ~ '^[0-9]+$' THEN
+                v_id := (v_row_json->>'quotationId')::INT;
+                UPDATE public."Quotation"
+                SET "state" = 'ENVIADO',
+                    "stateUpdatedAt" = CURRENT_TIMESTAMP
+                WHERE id = v_id;
+            END IF;
+
+            v_cot_val := COALESCE(v_row_json->>'Cotizacion', v_row_json->>'cd_consecutivo');
+            IF v_cot_val IS NOT NULL AND v_cot_val <> '' THEN
+                UPDATE public."Quotation"
+                SET "state" = 'ENVIADO',
+                    "stateUpdatedAt" = CURRENT_TIMESTAMP
+                WHERE "internalNumber" = v_cot_val;
+                
+                IF NOT FOUND THEN
+                    BEGIN
+                        IF v_cot_val ~ '^[0-9]+$' THEN
+                            UPDATE public."Quotation"
+                            SET "state" = 'ENVIADO',
+                                "stateUpdatedAt" = CURRENT_TIMESTAMP
+                            WHERE id = v_cot_val::INT;
+                        ELSIF v_cot_val ~ '^Q[0-9]+$' THEN
+                            UPDATE public."Quotation"
+                            SET "state" = 'ENVIADO',
+                                "stateUpdatedAt" = CURRENT_TIMESTAMP
+                            WHERE id = substring(v_cot_val from 2)::INT;
+                        END IF;
+                    EXCEPTION WHEN OTHERS THEN END;
+                END IF;
+            END IF;
+        END LOOP;
+
+    ELSIF JSONB_TYPEOF(p_response) = 'object' THEN
+        v_estados_str := p_response->>'Estados';
+        IF v_estados_str IS NOT NULL AND v_estados_str <> '' THEN
+            FOR v_item_text IN SELECT unnest(string_to_array(btrim(v_estados_str, '|'), '|'))
+            LOOP
+                v_item_text := trim(v_item_text);
+                IF v_item_text LIKE '%:%' THEN
+                    v_key := split_part(v_item_text, ':', 1);
+                    v_estado := split_part(v_item_text, ':', 2);
+                    
+                    IF UPPER(v_estado) = 'ENVIADO' THEN
+                        v_estado := 'ENVIADO';
+                    ELSIF UPPER(v_estado) = 'NUEVO' THEN
+                        v_estado := 'NUEVO';
+                    END IF;
+                    
+                    UPDATE public."Quotation"
+                    SET "state" = v_estado,
+                        "stateUpdatedAt" = CURRENT_TIMESTAMP
+                    WHERE "internalNumber" = v_key;
+                    
+                    IF NOT FOUND THEN
+                        BEGIN
+                            IF v_key ~ '^[0-9]+$' THEN
+                                v_id := v_key::INT;
+                                UPDATE public."Quotation"
+                                SET "state" = v_estado,
+                                    "stateUpdatedAt" = CURRENT_TIMESTAMP
+                                WHERE id = v_id;
+                            ELSIF v_key ~ '^Q[0-9]+$' THEN
+                                v_id := substring(v_key from 2)::INT;
+                                UPDATE public."Quotation"
+                                SET "state" = v_estado,
+                                    "stateUpdatedAt" = CURRENT_TIMESTAMP
+                                WHERE id = v_id;
+                            END IF;
+                        EXCEPTION WHEN OTHERS THEN END;
+                    END IF;
+                END IF;
+            END LOOP;
+        END IF;
+
+        IF p_response->>'quotationId' IS NOT NULL AND (p_response->>'quotationId') ~ '^[0-9]+$' THEN
+            v_id := (p_response->>'quotationId')::INT;
+            UPDATE public."Quotation"
+            SET "state" = 'ENVIADO',
+                "stateUpdatedAt" = CURRENT_TIMESTAMP
+            WHERE id = v_id;
+        END IF;
+
+        v_cot_val := COALESCE(p_response->>'Cotizacion', p_response->>'cd_consecutivo');
+        IF v_cot_val IS NOT NULL AND v_cot_val <> '' THEN
+            UPDATE public."Quotation"
+            SET "state" = 'ENVIADO',
+                "stateUpdatedAt" = CURRENT_TIMESTAMP
+            WHERE "internalNumber" = v_cot_val;
+            
+            IF NOT FOUND THEN
+                BEGIN
+                    IF v_cot_val ~ '^[0-9]+$' THEN
+                        UPDATE public."Quotation"
+                        SET "state" = 'ENVIADO',
+                            "stateUpdatedAt" = CURRENT_TIMESTAMP
+                        WHERE id = v_cot_val::INT;
+                    ELSIF v_cot_val ~ '^Q[0-9]+$' THEN
+                        UPDATE public."Quotation"
+                        SET "state" = 'ENVIADO',
+                            "stateUpdatedAt" = CURRENT_TIMESTAMP
+                        WHERE id = substring(v_cot_val from 2)::INT;
+                    END IF;
+                EXCEPTION WHEN OTHERS THEN END;
+            END IF;
+        END IF;
+    END IF;
+END;
+$_$;
 
 
 --
@@ -6871,193 +9048,194 @@ $$;
 
 CREATE PROCEDURE public.spcotizacionactualizarestadomanual(IN p_quotation_id integer, IN p_state text, IN p_description text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text)
     LANGUAGE plpgsql
-    AS $$
-BEGIN
-    -- Validaciones
-    IF p_state IS NULL OR p_state = '' THEN
-        p_mensaje_resultado := 'ERROR: El estado es obligatorio.';
-        RETURN;
-    END IF;
-
-    IF NOT EXISTS (SELECT 1 FROM public."Quotation" WHERE id = p_quotation_id) THEN
-        p_mensaje_resultado := 'ERROR: La cotización con ID ' || p_quotation_id || ' no existe.';
-        RETURN;
-    END IF;
-
-    -- Validar si el estado existe en la tabla de estados
-    IF NOT EXISTS (SELECT 1 FROM public."QuotationState" WHERE code = p_state) THEN
-        p_mensaje_resultado := 'ERROR: El estado "' || p_state || '" no es válido.';
-        RETURN;
-    END IF;
-
-    UPDATE public."Quotation" SET
-        "state" = p_state,
-        "stateDescription" = p_description,
-        "stateUpdatedAt" = CURRENT_TIMESTAMP
-    WHERE id = p_quotation_id;
-
-    -- Insertar historial de estado
-    INSERT INTO public."QuotationStateHistory" ("quotationId", "state", "description", "createdAt", "userId")
-    VALUES (p_quotation_id, p_state, p_description, CURRENT_TIMESTAMP, p_acting_user_id);
-
-    p_mensaje_resultado := 'SUCCESS: Estado de cotización actualizado correctamente.';
-
-    -- Registrar en Auditoría
-    CALL public."spLogRegistrar"(
-        p_acting_user_id, 
-        'QUOTATION', 
-        'UPDATE_STATE', 
-        'Se cambió el estado de la cotización ID ' || p_quotation_id || ' a ' || p_state || '. Descripción: ' || COALESCE(p_description, ''), 
-        jsonb_build_object('quotationId', p_quotation_id, 'state', p_state, 'description', p_description), 
-        p_quotation_id
-    );
-
-EXCEPTION
-    WHEN OTHERS THEN
-        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
-END;
+    AS $$
+DECLARE
+    v_resolved_state TEXT;
+BEGIN
+    -- Validaciones
+    IF p_acting_user_id IS NULL OR p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public."User" WHERE id = p_acting_user_id) THEN
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta el cambio de estado. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
+    IF p_state IS NULL OR TRIM(p_state) = '' THEN
+        p_mensaje_resultado := 'ERROR: El estado es obligatorio.';
+        RETURN;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM public."Quotation" WHERE id = p_quotation_id) THEN
+        p_mensaje_resultado := 'ERROR: La cotización con ID ' || p_quotation_id || ' no existe.';
+        RETURN;
+    END IF;
+
+    -- Resolver código del estado por code o por name (insensible a mayúsculas/minúsculas)
+    SELECT code INTO v_resolved_state
+    FROM public."QuotationState"
+    WHERE UPPER(TRIM(code)) = UPPER(TRIM(p_state))
+       OR UPPER(TRIM(name)) = UPPER(TRIM(p_state))
+    LIMIT 1;
+
+    IF v_resolved_state IS NULL THEN
+        v_resolved_state := TRIM(p_state);
+    END IF;
+
+    DECLARE
+        v_current_state TEXT;
+    BEGIN
+        SELECT "state" INTO v_current_state FROM public."Quotation" WHERE id = p_quotation_id;
+    END;
+
+    UPDATE public."Quotation" SET
+        "state" = v_resolved_state,
+        "stateDescription" = p_description,
+        "stateUpdatedAt" = CURRENT_TIMESTAMP
+    WHERE id = p_quotation_id;
+
+    -- Insertar historial de estado
+    INSERT INTO public."QuotationStateHistory" (
+        "quotationId", 
+        "state", 
+        "previousState",
+        "reason",
+        "description", 
+        "createdAt", 
+        "userId"
+    ) VALUES (
+        p_quotation_id, 
+        v_resolved_state, 
+        COALESCE(v_current_state, 'Nuevo'),
+        p_description,
+        p_description, 
+        CURRENT_TIMESTAMP, 
+        p_acting_user_id
+    );
+
+    p_mensaje_resultado := 'SUCCESS: Estado de cotización actualizado correctamente.';
+
+    -- Registrar en Auditoría
+    CALL public."spLogRegistrar"(
+        p_acting_user_id, 
+        'QUOTATION', 
+        'UPDATE_STATE', 
+        'Se cambió el estado de la cotización ID ' || p_quotation_id || ' a ' || v_resolved_state || '. Descripción: ' || COALESCE(p_description, ''), 
+        jsonb_build_object('quotationId', p_quotation_id, 'state', v_resolved_state, 'description', p_description), 
+        p_quotation_id
+    );
+
+EXCEPTION
+    WHEN OTHERS THEN
+        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+END;
 $$;
 
 
 --
--- Name: spcotizacionduplicar(integer, integer, integer, text); Type: PROCEDURE; Schema: public; Owner: -
+-- Name: spcotizacionanular(integer, text, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spcotizacionduplicar(IN p_quotation_id integer, IN p_acting_user_id integer, INOUT p_new_quotation_id integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spcotizacionanular(IN p_quotation_id integer, IN p_motivo text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text)
     LANGUAGE plpgsql
-    AS $$
-DECLARE
-    v_internal_number TEXT;
-    v_new_id INT;
-    v_orig_quotation RECORD;
-    v_orig_qp RECORD;
-    v_new_qp_id INT;
-    v_user_id INT := NULL;
-BEGIN
-    -- Validar existencia de la cotización origen
-    SELECT * INTO v_orig_quotation 
-    FROM public."Quotation" 
-    WHERE id = p_quotation_id;
-
-    IF v_orig_quotation.id IS NULL THEN
-        p_mensaje_resultado := 'ERROR: Cotización origen no encontrada (ID ' || p_quotation_id || ').';
-        RETURN;
-    END IF;
-
-    -- Validar si p_acting_user_id existe en la tabla User, de lo contrario usar el de la cotización origen
-    IF p_acting_user_id IS NOT NULL THEN
-        SELECT id INTO v_user_id FROM public."User" WHERE id = p_acting_user_id;
-    END IF;
-
-    IF v_user_id IS NULL THEN
-        v_user_id := v_orig_quotation."userId";
-    END IF;
-
-    -- Generar consecutivo único interno
-    v_internal_number := 'QUO-' || to_char(CURRENT_DATE, 'YYYYMMDD') || '-' || floor(random() * 10000)::text;
-
-    -- Insertar la cabecera duplicada de la cotización
-    INSERT INTO public."Quotation" (
-        "internalNumber", "date", "clientId", "currency", "exchangeRate",
-        "branchId", "implantId", "sellerId", "ticketPrinterId",
-        "baseCommissionable", "commissionPercentage", "chargesAndTaxes",
-        "totalAmount", "userId", "state", "stateDescription", "stateUpdatedAt",
-        "costoTotal", "valorBase", "utilidad", "comisionTotalPercentage",
-        "comisionFreelancePercentage", "comisionFreelanceValue",
-        "comisionPropiaPercentage", "comisionPropiaValue", "comisionUtilidadPercentage",
-        "destination", "startDate", "endDate", "passenger", "paxAdults", "paxChildren",
-        "reservationCode", "copyFieldsToProducts", "manualDescription"
-    ) VALUES (
-        v_internal_number, CURRENT_TIMESTAMP, v_orig_quotation."clientId", v_orig_quotation."currency", v_orig_quotation."exchangeRate",
-        v_orig_quotation."branchId", v_orig_quotation."implantId", v_orig_quotation."sellerId", v_orig_quotation."ticketPrinterId",
-        v_orig_quotation."baseCommissionable", v_orig_quotation."commissionPercentage", v_orig_quotation."chargesAndTaxes",
-        v_orig_quotation."totalAmount", v_user_id, 'NUEVO', 'Copia de cotización #' || p_quotation_id::text, CURRENT_TIMESTAMP,
-        v_orig_quotation."costoTotal", v_orig_quotation."valorBase", v_orig_quotation."utilidad", v_orig_quotation."comisionTotalPercentage",
-        v_orig_quotation."comisionFreelancePercentage", v_orig_quotation."comisionFreelanceValue",
-        v_orig_quotation."comisionPropiaPercentage", v_orig_quotation."comisionPropiaValue", v_orig_quotation."comisionUtilidadPercentage",
-        v_orig_quotation."destination", v_orig_quotation."startDate", v_orig_quotation."endDate", v_orig_quotation."passenger", v_orig_quotation."paxAdults", v_orig_quotation."paxChildren",
-        v_orig_quotation."reservationCode", v_orig_quotation."copyFieldsToProducts", v_orig_quotation."manualDescription"
-    ) RETURNING id INTO v_new_id;
-
-    -- Insertar registro inicial en el historial de estados
-    INSERT INTO public."QuotationStateHistory" ("quotationId", "state", "description", "createdAt", "userId")
-    VALUES (v_new_id, 'NUEVO', 'Copia de cotización #' || p_quotation_id::text, CURRENT_TIMESTAMP, v_user_id);
-
-    -- Duplicar combos asociados
-    INSERT INTO public."QuotationCombo" ("quotationId", "comboId")
-    SELECT v_new_id, "comboId"
-    FROM public."QuotationCombo"
-    WHERE "quotationId" = p_quotation_id;
-
-    -- Duplicar servicios manuales si la tabla existe
-    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'QuotationManualService') THEN
-        INSERT INTO public."QuotationManualService" ("quotationId", "providerName", "serviceName", "cost", "salePrice", "utility")
-        SELECT v_new_id, "providerName", "serviceName", "cost", "salePrice", "utility"
-        FROM public."QuotationManualService"
-        WHERE "quotationId" = p_quotation_id;
-    END IF;
-
-    -- Duplicar productos y sus detalles
-    FOR v_orig_qp IN 
-        SELECT * FROM public."QuotationProduct" WHERE "quotationId" = p_quotation_id
-    LOOP
-        INSERT INTO public."QuotationProduct" (
-            "quotationId", "productId", "quantity", "price", "cost", "providerId", "prestadoraId",
-            "checkInDate", "checkOutDate", "nights", "paxAdults", "paxChildren",
-            "serviceType", "destination", "reservationCode", "sellerCommission",
-            "ticketPrinterCommission", "comboId", "mainTaxId", "inNationality",
-            "service", "servicios", "descripcion", "passenger"
-        ) VALUES (
-            v_new_id, v_orig_qp."productId", v_orig_qp."quantity", v_orig_qp."price", v_orig_qp."cost", v_orig_qp."providerId", v_orig_qp."prestadoraId",
-            v_orig_qp."checkInDate", v_orig_qp."checkOutDate", v_orig_qp."nights", v_orig_qp."paxAdults", v_orig_qp."paxChildren",
-            v_orig_qp."serviceType", v_orig_qp."destination", v_orig_qp."reservationCode", v_orig_qp."sellerCommission",
-            v_orig_qp."ticketPrinterCommission", v_orig_qp."comboId", v_orig_qp."mainTaxId", v_orig_qp."inNationality",
-            v_orig_qp."service", v_orig_qp."servicios", v_orig_qp."descripcion", v_orig_qp."passenger"
-        ) RETURNING id INTO v_new_qp_id;
-
-        -- Duplicar Pasajeros del producto
-        INSERT INTO public."QuotationProductPassenger" ("quotationProductId", "name", "document")
-        SELECT v_new_qp_id, "name", "document"
-        FROM public."QuotationProductPassenger"
-        WHERE "quotationProductId" = v_orig_qp.id;
-
-        -- Duplicar Impuestos del producto
-        INSERT INTO public."QuotationProductTax" ("quotationProductId", "chargeAndTaxId", "valueSnapshot", "valueTypeSnapshot", "explicitAmount", "isMain")
-        SELECT v_new_qp_id, "chargeAndTaxId", "valueSnapshot", "valueTypeSnapshot", "explicitAmount", "isMain"
-        FROM public."QuotationProductTax"
-        WHERE "quotationProductId" = v_orig_qp.id;
-
-        -- Duplicar Variables del producto
-        INSERT INTO public."QuotationProductVariable" ("quotationProductId", "masterVariableId", "value")
-        SELECT v_new_qp_id, "masterVariableId", "value"
-        FROM public."QuotationProductVariable"
-        WHERE "quotationProductId" = v_orig_qp.id;
-
-        -- Duplicar Pagos del producto
-        INSERT INTO public."QuotationProductPayment" ("quotationProductId", "amount", "paymentMethod", "reference", "date", "creditCardId", "cardNumber", "authorizationCode", "voucher", "expirationDate")
-        SELECT v_new_qp_id, "amount", "paymentMethod", "reference", "date", "creditCardId", "cardNumber", "authorizationCode", "voucher", "expirationDate"
-        FROM public."QuotationProductPayment"
-        WHERE "quotationProductId" = v_orig_qp.id;
-
-    END LOOP;
-
-    p_new_quotation_id := v_new_id;
-    p_mensaje_resultado := 'SUCCESS: Cotización duplicada correctamente con ID ' || v_new_id;
-
-    -- Registrar en auditoría
-    CALL public."spLogRegistrar"(
-        v_user_id, 
-        'QUOTATION', 
-        'DUPLICATE', 
-        'Se duplicó la cotización #' || p_quotation_id || ' generando la cotización #' || v_new_id || ' (' || v_internal_number || ')', 
-        jsonb_build_object('sourceQuotationId', p_quotation_id, 'newQuotationId', v_new_id), 
-        v_new_id
-    );
-
-EXCEPTION
-    WHEN OTHERS THEN
-        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
-END;
+    AS $$
+DECLARE
+    v_internal_number TEXT;
+    v_current_state TEXT;
+    v_zeus_invoice TEXT;
+    v_has_active_invoice BOOLEAN;
+BEGIN
+    -- 1. Validar usuario responsable
+    IF p_acting_user_id IS NULL OR p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public."User" WHERE id = p_acting_user_id) THEN
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la anulación. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
+    -- 2. Validar motivo de anulación obligatorio
+    IF p_motivo IS NULL OR TRIM(p_motivo) = '' THEN
+        p_mensaje_resultado := 'ERROR: Debe proporcionar obligatoriamente un motivo de anulación.';
+        RETURN;
+    END IF;
+
+    IF LENGTH(TRIM(p_motivo)) < 5 THEN
+        p_mensaje_resultado := 'ERROR: El motivo de anulación debe contener al menos 5 caracteres descriptivos.';
+        RETURN;
+    END IF;
+
+    -- 3. Validar existencia de la cotización
+    SELECT "internalNumber", "state", "zeusInvoiceNumber"
+    INTO v_internal_number, v_current_state, v_zeus_invoice
+    FROM public."Quotation"
+    WHERE id = p_quotation_id;
+
+    IF NOT FOUND THEN
+        p_mensaje_resultado := 'ERROR: Cotización no encontrada con ID ' || p_quotation_id;
+        RETURN;
+    END IF;
+
+    -- 4. Validar si ya está anulada
+    IF UPPER(TRIM(COALESCE(v_current_state, ''))) = 'ANULADA' THEN
+        p_mensaje_resultado := 'ERROR: La cotización ' || v_internal_number || ' ya se encuentra en estado Anulada.';
+        RETURN;
+    END IF;
+
+    -- 5. Validar si tiene factura activa en Zeus ERP
+    IF v_zeus_invoice IS NOT NULL AND TRIM(v_zeus_invoice) <> '' THEN
+        p_mensaje_resultado := 'ERROR: No se puede anular la cotización ' || v_internal_number || ' porque tiene factura emitida en Zeus ERP (' || v_zeus_invoice || '). Debe tramitar la anulación de la factura primero.';
+        RETURN;
+    END IF;
+
+    -- 6. Validar si se encuentra en estado Facturado
+    IF UPPER(TRIM(COALESCE(v_current_state, ''))) IN ('FACTURADO', 'FACTURADA') THEN
+        p_mensaje_resultado := 'ERROR: No se puede anular la cotización ' || v_internal_number || ' porque se encuentra en estado Facturado. Debe tramitar primero la anulación de la factura correspondiente.';
+        RETURN;
+    END IF;
+
+    -- 7. Actualizar la cotización a estado 'Anulada'
+    UPDATE public."Quotation" SET
+        "state" = 'Anulada',
+        "stateDescription" = TRIM(p_motivo),
+        "stateUpdatedAt" = CURRENT_TIMESTAMP
+    WHERE id = p_quotation_id;
+
+    -- 8. Registrar trazabilidad histórica en QuotationStateHistory
+    INSERT INTO public."QuotationStateHistory" (
+        "quotationId",
+        "state",
+        "previousState",
+        "reason",
+        "description",
+        "createdAt",
+        "userId"
+    ) VALUES (
+        p_quotation_id,
+        'Anulada',
+        COALESCE(v_current_state, 'Nuevo'),
+        TRIM(p_motivo),
+        'ANULACIÓN: ' || TRIM(p_motivo),
+        CURRENT_TIMESTAMP,
+        p_acting_user_id
+    );
+
+    -- 9. Registrar evento en auditoría del sistema
+    CALL public."spLogRegistrar"(
+        p_acting_user_id,
+        'QUOTATION',
+        'ANULAR',
+        'Cotización ' || v_internal_number || ' (ID ' || p_quotation_id || ') anulada. Motivo: ' || TRIM(p_motivo),
+        jsonb_build_object(
+            'quotationId', p_quotation_id,
+            'internalNumber', v_internal_number,
+            'previousState', v_current_state,
+            'newState', 'Anulada',
+            'reason', TRIM(p_motivo)
+        ),
+        p_quotation_id
+    );
+
+    p_mensaje_resultado := 'SUCCESS: Cotización ' || v_internal_number || ' anulada correctamente.';
+
+EXCEPTION
+    WHEN OTHERS THEN
+        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+END;
 $$;
 
 
@@ -7067,23 +9245,19 @@ $$;
 
 CREATE PROCEDURE public.spcotizacioneliminar(IN p_quotation_id integer, IN p_acting_user_id integer, INOUT p_mensaje_resultado text)
     LANGUAGE plpgsql
-    AS $$
-DECLARE
-    v_exists BOOLEAN;
-    v_internal_number TEXT;
-BEGIN
-    SELECT "internalNumber" INTO v_internal_number FROM public."Quotation" WHERE id = p_quotation_id;
-    IF NOT FOUND THEN
-        p_mensaje_resultado := 'ERROR: Cotización no encontrada con ID ' || p_quotation_id;
-        RETURN;
-    END IF;
-
-    DELETE FROM public."Quotation" WHERE id = p_quotation_id;
-    p_mensaje_resultado := 'SUCCESS: Cotización ' || v_internal_number || ' eliminada con éxito.';
-EXCEPTION
-    WHEN OTHERS THEN
-        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
-END;
+    AS $$
+BEGIN
+    -- Validar que se suministre el usuario responsable
+    IF p_acting_user_id IS NULL OR p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public."User" WHERE id = p_acting_user_id) THEN
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la eliminación. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
+    -- REGLA 1 KOREX: CONSERVACIÓN PERMANENTE DE COTIZACIONES
+    -- Una cotización que haya sido generada y guardada en Korex nunca podrá eliminarse físicamente.
+    p_mensaje_resultado := 'ERROR: Operación no permitida. Las cotizaciones generadas y guardadas en Korex nunca pueden eliminarse físicamente de la base de datos. Utilice la función de Anulación.';
+    RETURN;
+END;
 $$;
 
 
@@ -7093,7 +9267,7 @@ $$;
 
 CREATE PROCEDURE public.spexportinvoices(IN envoices_id text, IN user_id integer, INOUT mensaje_resultado text)
     LANGUAGE plpgsql
-    AS $$
+    AS $_$
 /*
     AUTOR: Rubiel Gelis Guzman / Antigravity
     DESCRIPCIÓN: Generación de XML para exportación de Facturas (Invoices). Restructurado según especificaciones del usuario.
@@ -7105,6 +9279,8 @@ DECLARE
     v_msg     TEXT;
     v_context TEXT;
     v_line    TEXT;
+    v_err_concept TEXT := '';
+    v_enviar_tipos_fac_hoteles VARCHAR(50) := '1';
 BEGIN
     -- 1. Inicializar
     mensaje_resultado := '';
@@ -7115,10 +9291,49 @@ BEGIN
         RETURN;
     END IF;
 
-    -- 2. Validación de usuario
+    -- 2. Validación estricta de usuario (PROHIBIDO asignar usuario por defecto)
+    IF User_id IS NULL OR User_id <= 0 THEN
+        mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la exportación de facturación. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
     SELECT "name" INTO v_nombre_usuario FROM public."User" WHERE id = User_id;
     IF NOT FOUND THEN
-        mensaje_resultado := 'ERROR: El usuario ' || User_id || ' no existe.';
+        mensaje_resultado := 'ERROR: El usuario que ejecuta la exportación de facturación no existe en el sistema. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
+    -- 2.0 Pre-validación: Cliente deshabilitado
+    SELECT 'ERROR: El cliente "' || COALESCE(c."name", 'DESCONOCIDO') || 
+           '" (NIT/Tercero ' || COALESCE(c."document", '') || 
+           ') se encuentra deshabilitado en Korex. Por favor habilítelo en el maestro de clientes antes de exportar la factura.'
+    INTO v_err_concept
+    FROM public."Invoices" e
+    JOIN public."Client" c ON e."clientId" = c.id
+    WHERE e.id = ANY(string_to_array(Envoices_id, ',')::int[])
+      AND c."isActive" = false
+    LIMIT 1;
+
+    IF v_err_concept IS NOT NULL AND v_err_concept <> '' THEN
+        mensaje_resultado := v_err_concept;
+        RETURN;
+    END IF;
+
+    -- 2.1 Pre-validación en Korex: Conceptos de Facturación y Clasificación de Servicio
+    SELECT 'ERROR: La factura ' || COALESCE(e."internalNumber", 'FAC-' || e.id::text) || 
+           ' contiene el producto ''' || COALESCE(ep.descripcion, pr.description, 'SIN NOMBRE') || 
+           ''' que no tiene asignado un Concepto de Facturación ni Clasificación de Servicio en Korex. Por favor asígnelo en el maestro de productos o en la factura antes de exportar a Zeus ERP.'
+    INTO v_err_concept
+    FROM public."InvoicesProduct" ep
+    JOIN public."Invoices" e ON ep."invoiceId" = e.id
+    LEFT JOIN public."Product" pr ON ep."productId" = pr.id
+    WHERE e.id = ANY(string_to_array(Envoices_id, ',')::int[])
+      AND COALESCE(NULLIF(TRIM(pr."billingConcept"), ''), '') = ''
+      AND COALESCE(NULLIF(TRIM(ep."serviceType"), ''), NULLIF(TRIM(pr."serviceType"), ''), '') = ''
+    LIMIT 1;
+
+    IF v_err_concept IS NOT NULL AND v_err_concept <> '' THEN
+        mensaje_resultado := v_err_concept;
         RETURN;
     END IF;
 
@@ -7305,6 +9520,8 @@ BEGIN
 		am_basedescuento DECIMAL,
 		Fecha_Salida TIMESTAMP,
 		Fecha_Llegada TIMESTAMP,
+		cd_facturaproveedor VARCHAR(25),
+		dt_fechavencimientoproveedor TIMESTAMP,
 		ColId VARCHAR(25),
 		cd_Consecutivo_depende VARCHAR(50),
 		CodigoReserva VARCHAR(50),
@@ -7409,6 +9626,22 @@ BEGIN
 		cd_codigo CHAR(25)
 	) ON COMMIT DROP;
 
+	CREATE TEMP TABLE IF NOT EXISTS Fac_Servicios_TiposFacturacionHoteles(
+		id INT GENERATED ALWAYS AS IDENTITY,
+		id_factura INT,
+		id_item INT,
+		in_tipoitem INT,
+		cd_TiposFacturacionHoteles varchar(25),
+		ds_TiposFacturacionHoteles varchar(100),
+		in_cantidad INT,
+		am_valor NUMERIC(18, 2),
+		am_contado NUMERIC(18, 2),
+		am_credito NUMERIC(18, 2),
+		cd_cargosdesc varchar(25),
+		ds_cargonm varchar(100),
+		id_cargosdesc INT
+	) ON COMMIT DROP;
+
     -- 4. Poblar Tabla Facturacion
     INSERT INTO Facturacion (
 		id_factura, cd_fuente, cd_serie, cd_consecutivo, cd_usuario, cd_sucursal, cd_implante, 
@@ -7435,10 +9668,17 @@ BEGIN
 		e.id AS id_factura,
         SUBSTRING(COALESCE(e.fuente, '55'), 1, 2) AS cd_fuente,
         SUBSTRING(COALESCE(e.serie, '00'), 1, 2) AS cd_serie,
-        SUBSTRING(COALESCE(e.consecutivo, 'I' || LPAD(e.id::text, 7, '0')), 1, 8) AS cd_consecutivo,
+        COALESCE(
+            CASE 
+                WHEN TRIM(COALESCE(e.consecutivo, '')) ~ '^[0-9]+$' THEN LPAD(TRIM(e.consecutivo), 8, '0')
+                WHEN NULLIF(TRIM(COALESCE(e.consecutivo, '')), '') IS NOT NULL THEN SUBSTRING(TRIM(e.consecutivo), 1, 8)
+                ELSE LPAD(e.id::text, 8, '0')
+            END,
+            LPAD(e.id::text, 8, '0')
+        ) AS cd_consecutivo,
         User_id AS cd_usuario,
-        SUBSTRING(COALESCE(b.code, 'OFP'), 1, 3) AS cd_sucursal,
-        SUBSTRING(COALESCE(i.code, ''), 1, 3) AS cd_implante,
+        SUBSTRING(COALESCE(b.code, 'OFP'), 1, 25) AS cd_sucursal,
+        SUBSTRING(COALESCE(i.code, ''), 1, 25) AS cd_implante,
         e.date AS dt_fechacont,
         e.date AS dt_vence,
         SUBSTRING(COALESCE(c.document, ''), 1, 25) AS cd_tercero_codigo,
@@ -7465,7 +9705,7 @@ BEGIN
         '' AS ds_numeracion_autorizada,
         NULL AS dt_fecha_resolucion,
         '' AS CodigoArchivoFisico,
-        '' AS ds_Observacion,
+        public."fnQuitarEspeciales"(COALESCE(e.observations, '')) AS ds_Observacion,
         '' AS ds_Campo_libre1,
         '' AS ds_Campo_libre2,
         '' AS cd_fuente_Reemplaza,
@@ -7546,6 +9786,7 @@ BEGIN
 		cd_conceptofacturacion, cd_tiposservicio, cd_proveedores, 
 		ds_servicio, am_valorprov, cd_monedaprov, dt_llegada, dt_salida, 
 		am_pordescuento, am_basedescuento, Fecha_Salida, Fecha_Llegada, 
+		cd_facturaproveedor, dt_fechavencimientoproveedor,
 		ColId, cd_Consecutivo_depende, CodigoReserva, 
 		cd_Consecutivo_variablesadicionales, am_valor_total, ds_proveedores, 
 		id_FormasPagoAirPlus, cd_FormasPagoAirPlus, ds_FormasPagoAirPlus, 
@@ -7592,8 +9833,14 @@ BEGIN
         COALESCE((SELECT SUM(ipt."explicitAmount") FROM public."InvoicesProductTax" ipt JOIN public."ChargeAndTax" ct ON ct.id = ipt."chargeAndTaxId" WHERE ipt."invoiceProductId" = ep.id AND ct.code = 'CMB'), 0) AS am_comb,
         COALESCE((SELECT SUM(ipt."explicitAmount") FROM public."InvoicesProductTax" ipt JOIN public."ChargeAndTax" ct ON ct.id = ipt."chargeAndTaxId" WHERE ipt."invoiceProductId" = ep.id AND ipt."isMain" = false AND ct.code NOT IN('CMB','TUA','IVA')), 0) AS am_vat,
         COALESCE(ep."sellerCommission", 0) AS am_Comision,
-		CASE WHEN epp.name IS NULL OR TRIM(epp.name) = '' THEN '' WHEN TRIM(epp.name) NOT LIKE '% %' THEN TRIM(epp.name) ELSE COALESCE(arr[1], '') END AS ds_paxname,
-		CASE WHEN epp.name IS NULL OR TRIM(epp.name) = '' THEN '' WHEN TRIM(epp.name) NOT LIKE '% %' THEN '' ELSE COALESCE(arr[2], '') END AS ds_paxape,
+		SUBSTRING(COALESCE(
+            NULLIF(TRIM(epp."firstName"), ''),
+            CASE WHEN epp.name IS NULL OR TRIM(epp.name) = '' THEN '' WHEN TRIM(epp.name) NOT LIKE '% %' THEN TRIM(epp.name) ELSE COALESCE(arr[1], '') END
+        ), 1, 20) AS ds_paxname,
+		SUBSTRING(COALESCE(
+            NULLIF(TRIM(epp."lastName"), ''),
+            CASE WHEN epp.name IS NULL OR TRIM(epp.name) = '' THEN '' WHEN TRIM(epp.name) NOT LIKE '% %' THEN '' ELSE COALESCE(arr[2], '') END
+        ), 1, 20) AS ds_paxape,
 		CASE WHEN TRIM(epp.name) LIKE '% %' THEN SUBSTRING(COALESCE(arr[3], ''), 1, 3)::char(3) ELSE ''::char(3) END AS ds_paxprefix,
         '' AS cd_tourcode,
         0 AS NumTktConj,
@@ -7646,7 +9893,17 @@ BEGIN
         COALESCE(tt.code,'') AS cd_TiposDocumento,
         CASE WHEN COALESCE(pre."nogds",'')<>'' THEN COALESCE(pre.code,'') ELSE 'BSP' END AS cd_entdist,
         COALESCE(pre.code,'') AS cd_entvend,
-        SUBSTRING(COALESCE(ep.destination, ''), 1, 3) AS cd_destino,
+        SUBSTRING(COALESCE(
+            CASE
+                WHEN UPPER(TRIM(COALESCE(ep.destination, ''))) IN ('CALI', 'CLO - CALI', 'CALI - CLO') THEN 'CLO'
+                WHEN UPPER(TRIM(COALESCE(ep.destination, ''))) IN ('BOGOTA', 'BOGOTÁ', 'BOG - BOGOTA', 'BOG - BOGOTÁ') THEN 'BOG'
+                WHEN UPPER(TRIM(COALESCE(ep.destination, ''))) IN ('MEDELLIN', 'MEDELLÍN', 'MDE - MEDELLIN', 'MDE - MEDELLÍN') THEN 'MDE'
+                WHEN UPPER(TRIM(COALESCE(ep.destination, ''))) IN ('CARTAGENA', 'CTG - CARTAGENA') THEN 'CTG'
+                WHEN UPPER(TRIM(COALESCE(ep.destination, ''))) IN ('BARRANQUILLA', 'BAQ - BARRANQUILLA') THEN 'BAQ'
+                WHEN POSITION('-' IN COALESCE(ep.destination, '')) > 0 AND LENGTH(TRIM(SPLIT_PART(ep.destination, '-', 1))) = 3 THEN TRIM(SPLIT_PART(ep.destination, '-', 1))
+                ELSE TRIM(COALESCE(ep.destination, ''))
+            END, ''
+        ), 1, 3) AS cd_destino,
         COALESCE(ep."checkInDate", e.date) AS dt_fechaexped,
         COALESCE(tp.code, '') AS cd_tiqueteadores,
         NULL AS id_gds,
@@ -7658,10 +9915,14 @@ BEGIN
         0 AS am_basecomisionable,
         0 AS am_porcomision,
         '' AS cd_tiposconceptfac,
-        COALESCE(pr."billingConcept", '') AS cd_conceptofacturacion,
-        COALESCE(pr."serviceType", '') AS cd_tiposservicio,
-        SUBSTRING(COALESCE(prov.code, prov.name, ''), 1, 25) AS cd_proveedores,
-        SUBSTRING(COALESCE(ep."servicios", ''), 1, 250) AS ds_servicio,
+        COALESCE(NULLIF(TRIM(pr."billingConcept"), ''), NULLIF(TRIM(pr.code), ''), '') AS cd_conceptofacturacion,
+        COALESCE(NULLIF(TRIM(pr."serviceType"), ''), '') AS cd_tiposservicio,
+        SUBSTRING(COALESCE(
+            NULLIF(TRIM(prov.code), ''),
+            NULLIF(TRIM(prov."airlineCode"), ''),
+            ''
+        ), 1, 25) AS cd_proveedores,
+        SUBSTRING(COALESCE(NULLIF(TRIM(ep."servicios"), ''), NULLIF(TRIM(ep."descripcion"), ''), NULLIF(TRIM(pr.description), ''), ''), 1, 250) AS ds_servicio,
         (
             COALESCE(ep.price, 0) +
             COALESCE((
@@ -7679,15 +9940,17 @@ BEGIN
         ) AS am_valorprov,
         '' AS cd_monedaprov,
         COALESCE(ep."checkInDate", e.date) AS dt_llegada,
-        COALESCE(ep."checkOutDate", e.date) AS dt_salida,
+        COALESCE(ep."checkOutDate", ep."checkInDate", e.date) AS dt_salida,
         0 AS am_pordescuento,
         0 AS am_basedescuento,
         COALESCE(ep."checkInDate", e.date) AS Fecha_Salida,
-        COALESCE(ep."checkOutDate", e.date) AS Fecha_Llegada,
+        COALESCE(ep."checkOutDate", ep."checkInDate", e.date) AS Fecha_Llegada,
+        SUBSTRING(COALESCE(ep."providerInvoice", ''), 1, 25) AS cd_facturaproveedor,
+        COALESCE(ep."providerDueDate", ep."checkInDate", e.date) AS dt_fechavencimientoproveedor,
         '' AS ColId,
         '' AS cd_Consecutivo_depende,
         SUBSTRING(COALESCE(ep."reservationCode", ''), 1, 50) AS CodigoReserva,
-        'I' || LPAD(ep.id::text, 7, '0') AS cd_Consecutivo_variablesadicionales,
+        SUBSTRING(MD5(RANDOM()::TEXT || ep.id::TEXT || CLOCK_TIMESTAMP()::TEXT), 1, 8) AS cd_Consecutivo_variablesadicionales,
         COALESCE(e."totalAmount", 0) AS am_valor_total,
         SUBSTRING(COALESCE(prov.code, ''), 1, 250) AS ds_proveedores,
         NULL AS id_FormasPagoAirPlus,
@@ -7713,7 +9976,13 @@ BEGIN
 		    			FROM public."InvoicesProductPasenger" pp 
 						WHERE pp."invoiceProductId" = ep.id
     					ORDER BY pp.id
-    					LIMIT 1) epp ON true;
+    					LIMIT 1) epp ON true
+    WHERE (
+        COALESCE(ep.price, 0) > 0 
+        OR COALESCE(ep.cost, 0) > 0 
+        OR COALESCE(NULLIF(TRIM(ep.descripcion), ''), '') <> '' 
+        OR COALESCE(NULLIF(TRIM(ep.servicios), ''), '') <> ''
+    );
 
     -- 6. Poblar Tabla itinerarios
     INSERT INTO itinerarios (
@@ -7729,8 +9998,8 @@ BEGIN
 		COALESCE(epi."origin",'') AS ds_origen, 
 		COALESCE(epi."destination",'') AS ds_destino, 
 		COALESCE(epi."class",'') AS ds_clase,
-		COALESCE(epi."checkInDate", CURRENT_DATE) AS dt_llegada,
-		COALESCE(epi."checkOutDate",CURRENT_DATE) AS dt_salida,
+		COALESCE(epi."checkOutDate", CURRENT_DATE) AS dt_llegada,
+		COALESCE(epi."checkInDate", CURRENT_DATE) AS dt_salida,
 		COALESCE(epi."terminal",'') AS ds_terminal,
 		COALESCE(epi."prestadoraCode",'') AS cd_aerolinea,
 		COALESCE(epi."farebasis",'') AS cd_farebasis,
@@ -7753,8 +10022,14 @@ BEGIN
         f.id_factura AS id_factura,
         itm.id_item AS id_item,
         itm.in_tipoitem AS in_tipoitem,
-	    CASE WHEN p.name IS NULL OR TRIM(p.name) = '' THEN '' WHEN TRIM(p.name) NOT LIKE '% %' THEN '' ELSE COALESCE(arr[2], '') END AS ds_paxape,
-	    CASE WHEN p.name IS NULL OR TRIM(p.name) = '' THEN '' WHEN TRIM(p.name) NOT LIKE '% %' THEN TRIM(p.name) ELSE COALESCE(arr[1], '') END AS ds_paxname,
+	    SUBSTRING(COALESCE(
+            NULLIF(TRIM(p."lastName"), ''),
+            CASE WHEN p.name IS NULL OR TRIM(p.name) = '' THEN '' WHEN TRIM(p.name) NOT LIKE '% %' THEN '' ELSE COALESCE(arr[2], '') END
+        ), 1, 30) AS ds_paxape,
+	    SUBSTRING(COALESCE(
+            NULLIF(TRIM(p."firstName"), ''),
+            CASE WHEN p.name IS NULL OR TRIM(p.name) = '' THEN '' WHEN TRIM(p.name) NOT LIKE '% %' THEN TRIM(p.name) ELSE COALESCE(arr[1], '') END
+        ), 1, 30) AS ds_paxname,
 	    CASE WHEN TRIM(p.name) LIKE '% %' THEN SUBSTRING(COALESCE(arr[3], ''), 1, 3)::char(3) ELSE ''::char(3) END AS ds_paxprefix,
         '' AS ds_paxClasificacion,
         '' AS cd_voucherpax,
@@ -7801,32 +10076,105 @@ BEGIN
                 ), 0)
             ELSE 0 END
         ) AS am_valor,
-        CASE WHEN itm.cd_FormasPago='EFE' THEN (
-            t."explicitAmount" +
-            CASE WHEN (t."isMain" = true OR ct.type = 'PRINCIPAL' OR ct.code = 'TAR' OR ct.name ILIKE '%TARIFA%') THEN
-                COALESCE((
-                    SELECT SUM(sub_t."explicitAmount")
-                    FROM public."InvoicesProductTax" sub_t
-                    JOIN public."ChargeAndTax" sub_ct ON sub_t."chargeAndTaxId" = sub_ct.id
-                    WHERE sub_t."invoiceProductId" = t."invoiceProductId"
-                      AND sub_t."isMain" = false
-                      AND sub_ct."targetTaxId" = ct.id
-                ), 0)
-            ELSE 0 END
-        ) ELSE 0 END AS am_contado,
-        CASE WHEN itm.cd_FormasPago='TC' THEN (
-            t."explicitAmount" +
-            CASE WHEN (t."isMain" = true OR ct.type = 'PRINCIPAL' OR ct.code = 'TAR' OR ct.name ILIKE '%TARIFA%') THEN
-                COALESCE((
-                    SELECT SUM(sub_t."explicitAmount")
-                    FROM public."InvoicesProductTax" sub_t
-                    JOIN public."ChargeAndTax" sub_ct ON sub_t."chargeAndTaxId" = sub_ct.id
-                    WHERE sub_t."invoiceProductId" = t."invoiceProductId"
-                      AND sub_t."isMain" = false
-                      AND sub_ct."targetTaxId" = ct.id
-                ), 0)
-            ELSE 0 END
-        ) ELSE 0 END AS am_credito,
+        CASE 
+            WHEN NOT EXISTS (
+                SELECT 1 FROM public."InvoicesProductPayment" ipp 
+                WHERE ipp."invoiceProductId" = t."invoiceProductId" AND (LOWER(ipp."paymentMethod") LIKE '%tarjeta%' OR LOWER(ipp."paymentMethod") LIKE '%credito%')
+            ) THEN (
+                t."explicitAmount" +
+                CASE WHEN (t."isMain" = true OR ct.type = 'PRINCIPAL' OR ct.code = 'TAR' OR ct.name ILIKE '%TARIFA%') THEN
+                    COALESCE((
+                        SELECT SUM(sub_t."explicitAmount")
+                        FROM public."InvoicesProductTax" sub_t
+                        JOIN public."ChargeAndTax" sub_ct ON sub_t."chargeAndTaxId" = sub_ct.id
+                        WHERE sub_t."invoiceProductId" = t."invoiceProductId"
+                          AND sub_t."isMain" = false
+                          AND sub_ct."targetTaxId" = ct.id
+                    ), 0)
+                ELSE 0 END
+            )
+            WHEN NOT EXISTS (
+                SELECT 1 FROM public."InvoicesProductPayment" ipp 
+                WHERE ipp."invoiceProductId" = t."invoiceProductId" AND (LOWER(ipp."paymentMethod") NOT LIKE '%tarjeta%' AND LOWER(ipp."paymentMethod") NOT LIKE '%credito%')
+            ) THEN 0
+            ELSE ROUND(
+                (
+                    (
+                        t."explicitAmount" +
+                        CASE WHEN (t."isMain" = true OR ct.type = 'PRINCIPAL' OR ct.code = 'TAR' OR ct.name ILIKE '%TARIFA%') THEN
+                            COALESCE((
+                                SELECT SUM(sub_t."explicitAmount")
+                                FROM public."InvoicesProductTax" sub_t
+                                JOIN public."ChargeAndTax" sub_ct ON sub_t."chargeAndTaxId" = sub_ct.id
+                                WHERE sub_t."invoiceProductId" = t."invoiceProductId"
+                                  AND sub_t."isMain" = false
+                                  AND sub_ct."targetTaxId" = ct.id
+                            ), 0)
+                        ELSE 0 END
+                    ) * 
+                    COALESCE((SELECT SUM(amount) FROM public."InvoicesProductPayment" WHERE "invoiceProductId" = t."invoiceProductId" AND LOWER("paymentMethod") NOT LIKE '%tarjeta%' AND LOWER("paymentMethod") NOT LIKE '%credito%'), 0) / 
+                    NULLIF((SELECT SUM(amount) FROM public."InvoicesProductPayment" WHERE "invoiceProductId" = t."invoiceProductId"), 0)
+                )::numeric,
+                2
+            )
+        END AS am_contado,
+        CASE 
+            WHEN NOT EXISTS (
+                SELECT 1 FROM public."InvoicesProductPayment" ipp 
+                WHERE ipp."invoiceProductId" = t."invoiceProductId" AND (LOWER(ipp."paymentMethod") LIKE '%tarjeta%' OR LOWER(ipp."paymentMethod") LIKE '%credito%')
+            ) THEN 0
+            WHEN NOT EXISTS (
+                SELECT 1 FROM public."InvoicesProductPayment" ipp 
+                WHERE ipp."invoiceProductId" = t."invoiceProductId" AND (LOWER(ipp."paymentMethod") NOT LIKE '%tarjeta%' AND LOWER(ipp."paymentMethod") NOT LIKE '%credito%')
+            ) THEN (
+                t."explicitAmount" +
+                CASE WHEN (t."isMain" = true OR ct.type = 'PRINCIPAL' OR ct.code = 'TAR' OR ct.name ILIKE '%TARIFA%') THEN
+                    COALESCE((
+                        SELECT SUM(sub_t."explicitAmount")
+                        FROM public."InvoicesProductTax" sub_t
+                        JOIN public."ChargeAndTax" sub_ct ON sub_t."chargeAndTaxId" = sub_ct.id
+                        WHERE sub_t."invoiceProductId" = t."invoiceProductId"
+                          AND sub_t."isMain" = false
+                          AND sub_ct."targetTaxId" = ct.id
+                    ), 0)
+                ELSE 0 END
+            )
+            ELSE (
+                (
+                    t."explicitAmount" +
+                    CASE WHEN (t."isMain" = true OR ct.type = 'PRINCIPAL' OR ct.code = 'TAR' OR ct.name ILIKE '%TARIFA%') THEN
+                        COALESCE((
+                            SELECT SUM(sub_t."explicitAmount")
+                            FROM public."InvoicesProductTax" sub_t
+                            JOIN public."ChargeAndTax" sub_ct ON sub_t."chargeAndTaxId" = sub_ct.id
+                            WHERE sub_t."invoiceProductId" = t."invoiceProductId"
+                              AND sub_t."isMain" = false
+                              AND sub_ct."targetTaxId" = ct.id
+                        ), 0)
+                    ELSE 0 END
+                ) -
+                ROUND(
+                    (
+                        (
+                            t."explicitAmount" +
+                            CASE WHEN (t."isMain" = true OR ct.type = 'PRINCIPAL' OR ct.code = 'TAR' OR ct.name ILIKE '%TARIFA%') THEN
+                                COALESCE((
+                                    SELECT SUM(sub_t."explicitAmount")
+                                    FROM public."InvoicesProductTax" sub_t
+                                    JOIN public."ChargeAndTax" sub_ct ON sub_t."chargeAndTaxId" = sub_ct.id
+                                    WHERE sub_t."invoiceProductId" = t."invoiceProductId"
+                                      AND sub_t."isMain" = false
+                                      AND sub_ct."targetTaxId" = ct.id
+                                ), 0)
+                            ELSE 0 END
+                        ) * 
+                        COALESCE((SELECT SUM(amount) FROM public."InvoicesProductPayment" WHERE "invoiceProductId" = t."invoiceProductId" AND LOWER("paymentMethod") NOT LIKE '%tarjeta%' AND LOWER("paymentMethod") NOT LIKE '%credito%'), 0) / 
+                        NULLIF((SELECT SUM(amount) FROM public."InvoicesProductPayment" WHERE "invoiceProductId" = t."invoiceProductId"), 0)
+                    )::numeric,
+                    2
+                )
+            )
+        END AS am_credito,
         ct.id AS id_carg,
         ct.id AS id_imp,
         CASE WHEN ct.code = 'IVA' THEN B'1' ELSE B'0' END AS bl_iva,
@@ -7884,14 +10232,109 @@ BEGIN
         f.id_factura AS id_factura,
         itm.id_item AS id_item,
         itm.in_tipoitem AS in_tipoitem,
-        CASE WHEN itm.in_tipoitem=1 THEN itm.cd_tiquete ELSE itm.cd_Consecutivo_variablesadicionales END AS ds_maestro,
-        COALESCE(mv.name, '') AS ds_VariableAdicional,
+        CASE WHEN itm.in_tipoitem=1 THEN 'Tiquetes' ELSE 'FacturacionServicios' END AS ds_maestro,
+        COALESCE(mv.name, mv.code, '') AS ds_VariableAdicional,
         COALESCE(v.value, '') AS ds_valor,
         COALESCE(mv.code, '') AS cd_codigo
     FROM public."InvoicesProductVariable" v
     JOIN public."MasterVariable" mv ON v."masterVariableId" = mv.id
     JOIN Item itm ON v."invoiceProductId" = itm.id_referencia_origen
     JOIN Facturacion f ON itm.id_factura = f.id_factura;
+
+    -- 10.1. Poblar Tabla Fac_Servicios_TiposFacturacionHoteles (controlado por parámetro general EnviarTiposFacturacionHotelesZeus)
+    SELECT COALESCE(TRIM(value), '1')
+    INTO v_enviar_tipos_fac_hoteles
+    FROM public."SystemParameter"
+    WHERE UPPER(code) = 'ENVIARTIPOSFACTURACIONHOTELESZEUS'
+    LIMIT 1;
+
+    IF UPPER(COALESCE(v_enviar_tipos_fac_hoteles, '1')) IN ('1', 'TRUE', 'SI', 'S') THEN
+        INSERT INTO Fac_Servicios_TiposFacturacionHoteles (
+            id_factura,
+            id_item,
+            in_tipoitem,
+            cd_TiposFacturacionHoteles,
+            ds_TiposFacturacionHoteles,
+            in_cantidad,
+            am_valor,
+            am_contado,
+            am_credito,
+            cd_cargosdesc,
+            ds_cargonm,
+            id_cargosdesc
+        )
+        SELECT
+            f.id_factura,
+            itm.id_item,
+            3 AS in_tipoitem,
+            'NCH' AS cd_TiposFacturacionHoteles,
+            'Noches' AS ds_TiposFacturacionHoteles,
+            nh.calc_nights AS in_cantidad,
+            ROUND((nh.total_val / NULLIF(nh.calc_nights, 0))::numeric, 2) AS am_valor,
+            CASE 
+                WHEN NOT EXISTS (
+                    SELECT 1 FROM public."InvoicesProductPayment" ipp 
+                    WHERE ipp."invoiceProductId" = ep.id AND (LOWER(ipp."paymentMethod") LIKE '%tarjeta%' OR LOWER(ipp."paymentMethod") LIKE '%credito%')
+                ) THEN nh.total_val
+                WHEN NOT EXISTS (
+                    SELECT 1 FROM public."InvoicesProductPayment" ipp 
+                    WHERE ipp."invoiceProductId" = ep.id AND (LOWER(ipp."paymentMethod") NOT LIKE '%tarjeta%' AND LOWER(ipp."paymentMethod") NOT LIKE '%credito%')
+                ) THEN 0
+                ELSE ROUND(
+                    (nh.total_val * 
+                    COALESCE((SELECT SUM(amount) FROM public."InvoicesProductPayment" WHERE "invoiceProductId" = ep.id AND LOWER("paymentMethod") NOT LIKE '%tarjeta%' AND LOWER("paymentMethod") NOT LIKE '%credito%'), 0) / 
+                    NULLIF((SELECT SUM(amount) FROM public."InvoicesProductPayment" WHERE "invoiceProductId" = ep.id), 0))::numeric, 2
+                )
+            END AS am_contado,
+            CASE 
+                WHEN NOT EXISTS (
+                    SELECT 1 FROM public."InvoicesProductPayment" ipp 
+                    WHERE ipp."invoiceProductId" = ep.id AND (LOWER(ipp."paymentMethod") LIKE '%tarjeta%' OR LOWER(ipp."paymentMethod") LIKE '%credito%')
+                ) THEN 0
+                WHEN NOT EXISTS (
+                    SELECT 1 FROM public."InvoicesProductPayment" ipp 
+                    WHERE ipp."invoiceProductId" = ep.id AND (LOWER(ipp."paymentMethod") NOT LIKE '%tarjeta%' AND LOWER(ipp."paymentMethod") NOT LIKE '%credito%')
+                ) THEN nh.total_val
+                ELSE (
+                    nh.total_val - 
+                    ROUND(
+                        (nh.total_val * 
+                        COALESCE((SELECT SUM(amount) FROM public."InvoicesProductPayment" WHERE "invoiceProductId" = ep.id AND LOWER("paymentMethod") NOT LIKE '%tarjeta%' AND LOWER("paymentMethod") NOT LIKE '%credito%'), 0) / 
+                        NULLIF((SELECT SUM(amount) FROM public."InvoicesProductPayment" WHERE "invoiceProductId" = ep.id), 0))::numeric, 2
+                    )
+                )
+            END AS am_credito,
+            COALESCE(ct_main.code, 'TAR') AS cd_cargosdesc,
+            COALESCE(ct_main.name, 'TARIFA') AS ds_cargonm,
+            COALESCE(ct_main.id, 1) AS id_cargosdesc
+        FROM public."InvoicesProduct" ep
+        JOIN Item itm ON ep.id = itm.id_item
+        JOIN Facturacion f ON itm.id_factura = f.id_factura
+        LEFT JOIN public."ChargeAndTax" ct_main ON ct_main.id = ep."mainTaxId"
+        CROSS JOIN LATERAL (
+            SELECT
+                CASE
+                    WHEN ep.nights IS NOT NULL AND ep.nights > 0 THEN ep.nights
+                    WHEN ep."checkInDate" IS NOT NULL AND ep."checkOutDate" IS NOT NULL
+                         AND (DATE(ep."checkOutDate") - DATE(ep."checkInDate")) > 0
+                    THEN (DATE(ep."checkOutDate") - DATE(ep."checkInDate"))::int
+                    ELSE 0
+                END AS calc_nights,
+                ROUND((COALESCE(ep.price, 0) * COALESCE(NULLIF(ep.quantity, 0), 1))::numeric, 2) AS total_val
+        ) nh
+        WHERE nh.calc_nights > 0
+          AND nh.total_val > 0;
+    END IF;
+
+    -- 10.2. Validación estricta de Proveedor (no permitir exportar ítems sin proveedor creado en Korex)
+    IF EXISTS (SELECT 1 FROM Item WHERE COALESCE(TRIM(cd_proveedores), '') = '') THEN
+        SELECT 'ERROR: La factura contiene ítems sin proveedor válido creado en Korex (ítem: ' || COALESCE(NULLIF(TRIM(ds_servicio), ''), NULLIF(TRIM(ds_descrip), ''), id_item::text) || ').'
+        INTO mensaje_resultado
+        FROM Item
+        WHERE COALESCE(TRIM(cd_proveedores), '') = ''
+        LIMIT 1;
+        RETURN;
+    END IF;
 
     -- 11. Generar XML
     SELECT xmlroot(
@@ -7945,6 +10388,7 @@ BEGIN
 									s.cd_conceptofacturacion, s.cd_tiposservicio, s.cd_proveedores, 
 									s.ds_servicio, s.am_valorprov, s.cd_monedaprov, s.dt_llegada, s.dt_salida, 
 									s.am_pordescuento, s.am_basedescuento, s.Fecha_Salida, s.Fecha_Llegada, 
+									s.cd_facturaproveedor, s.dt_fechavencimientoproveedor,
 									s.ColId, s.cd_Consecutivo_depende, s.CodigoReserva, 
 									s.cd_Consecutivo_variablesadicionales, s.am_valor_total, s.ds_proveedores, 
 									s.id_FormasPagoAirPlus, s.cd_FormasPagoAirPlus, s.ds_FormasPagoAirPlus, 
@@ -8013,6 +10457,19 @@ BEGIN
                                     )
                                     FROM Variables v
                                     WHERE v.id_item = s.id_item AND v.in_tipoitem = s.in_tipoitem
+                                ),
+                                (
+                                    SELECT xmlagg(
+                                        xmlelement(name "TiposFacturacionHoteles",
+                                            xmlforest(
+                                                tf.id_factura, tf.id_item, tf.in_tipoitem, tf.cd_TiposFacturacionHoteles,
+                                                tf.ds_TiposFacturacionHoteles, tf.in_cantidad, tf.am_valor, tf.am_contado,
+                                                tf.am_credito, tf.cd_cargosdesc, tf.ds_cargonm, tf.id_cargosdesc
+                                            )
+                                        )
+                                    )
+                                    FROM Fac_Servicios_TiposFacturacionHoteles tf
+                                    WHERE tf.id_item = s.id_item
                                 )
                             )
                         )
@@ -8037,7 +10494,7 @@ EXCEPTION
 		v_line := substring(v_context from 'line ([0-9]+)')::TEXT;
         mensaje_resultado := format('ERROR: %s | EN LÍNEA: %s | ESTADO: %s', v_msg, v_line, v_state);
 END;
-$$;
+$_$;
 
 
 --
@@ -8046,7 +10503,7 @@ $$;
 
 CREATE PROCEDURE public.spexportquotation(IN quotation_id text, IN user_id integer, INOUT mensaje_resultado text)
     LANGUAGE plpgsql
-    AS $$
+    AS $_$
 /*
     AUTOR: Rubiel Gelis Guzman
     DESCRIPCIÓN: Generación de XML poblando TODAS las columnas de las tablas temporales con nombres explícitos en los SELECT.
@@ -8058,6 +10515,7 @@ DECLARE
     v_msg     TEXT;
     v_context TEXT;
     v_line    TEXT;
+    v_enviar_tipos_fac_hoteles VARCHAR(50) := '1';
 BEGIN
     -- 1. Inicializar
     mensaje_resultado := '';
@@ -8068,191 +10526,198 @@ BEGIN
         RETURN;
     END IF;
 
-    -- 2. Validación de usuario
+    -- 2. Validación estricta de usuario (PROHIBIDO asignar usuario por defecto)
+    IF User_id IS NULL OR User_id <= 0 THEN
+        mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la exportación. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
     SELECT "name" INTO v_nombre_usuario FROM public."User" WHERE id = User_id;
     IF NOT FOUND THEN
-        mensaje_resultado := 'ERROR: El usuario ' || User_id || ' no existe.';
+        mensaje_resultado := 'ERROR: El usuario que ejecuta la exportación no existe en el sistema. Por favor inicie sesión nuevamente.';
         RETURN;
     END IF;
 
     -- 3. Crear Tablas Temporales (ESQUEMA COMPLETO)
     CREATE TEMP TABLE IF NOT EXISTS Cotizacion (
 		id INT GENERATED ALWAYS AS IDENTITY,
-		cd_sucursal VARCHAR(25),
-		cd_implante VARCHAR(25),
-		cd_consecutivo VARCHAR(25),
-		cd_usuario VARCHAR(25),
+		cd_sucursal VARCHAR(250),
+		ds_sucursal VARCHAR(250),
+		cd_implante VARCHAR(250),
+		ds_implante VARCHAR(250),
+		cd_consecutivo VARCHAR(250),
+		cd_usuario VARCHAR(250),
 		dt_fechacont TIMESTAMP ,
 		dt_fecha TIMESTAMP ,
-		cd_usuarioAct VARCHAR(25),
+		cd_usuarioAct VARCHAR(250),
 		dt_fechaAct TIMESTAMP ,
-		cd_tercero_codigo VARCHAR(25) ,
+		cd_tercero_codigo VARCHAR(250) ,
 		ds_tercero_nombre VARCHAR(250) ,
-		cd_cliente_codigo VARCHAR(25) ,
+		cd_cliente_codigo VARCHAR(250) ,
 		ds_cliente_nombre VARCHAR(250) ,
 		ds_cliente_dir VARCHAR(250) ,
-		ds_cliente_ciudad VARCHAR(100) ,
-		ds_cliente_tel VARCHAR(25) ,
+		ds_cliente_ciudad VARCHAR(250) ,
+		ds_cliente_tel VARCHAR(250) ,
 		ds_cliente_dirdesp VARCHAR(250) ,
-		ds_cliente_email VARCHAR(60) ,
-		ds_cliente_contacto VARCHAR(100) ,
-		ds_cliente_contacto_email VARCHAR(60) ,
-		cd_monedas_IATA VARCHAR(25),
-		cd_vendedor VARCHAR(25) ,
-		cd_tiqueteador VARCHAR(25) ,
+		ds_cliente_email VARCHAR(250) ,
+		ds_cliente_contacto VARCHAR(250) ,
+		ds_cliente_contacto_email VARCHAR(250) ,
+		cd_monedas_IATA VARCHAR(250),
+		cd_vendedor VARCHAR(250) ,
+		cd_tiqueteador VARCHAR(250) ,
 		bn_anexo BYTEA ,
 		am_tcambio DECIMAL ,
 		am_tcambiousd DECIMAL ,
-		cd_cencosto VARCHAR(16) ,
+		cd_cencosto VARCHAR(250) ,
 		ds_observacion VARCHAR(8000) ,
 		ds_Campo_libre1 VARCHAR(500) ,
 		ds_Campo_libre2 VARCHAR(500) ,
-		cd_tipoventa VARCHAR(25),
+		cd_tipoventa VARCHAR(250),
 		in_estado INT ,
 		dt_vence TIMESTAMP ,
-		cd_Etapa VARCHAR(25),
+		cd_Etapa VARCHAR(250),
 		ds_seguimiento_etapa VARCHAR(500) ,
 		bl_ManejaOpciones BIT(1) DEFAULT B'0',
 		in_NumeroOpciones INT ,
 		bl_CerrarCotizacion BIT(1) DEFAULT B'0',
 		in_OpcionSeleccionada INT ,
 		bl_grupos BIT(1) DEFAULT B'0',
-		gk_sabre VARCHAR(25) ,
-		cd_Especialista VARCHAR(25),
-		cd_TipoFormaPagoProveedor VARCHAR(25),
-		cd_MedioReservacion VARCHAR(25),
+		gk_sabre VARCHAR(250) ,
+		cd_Especialista VARCHAR(250),
+		cd_TipoFormaPagoProveedor VARCHAR(250),
+		cd_MedioReservacion VARCHAR(250),
 		bl_bloqueada BIT(1) DEFAULT B'0',
-		cd_usuario_Bloqueo VARCHAR(25),
+		cd_usuario_Bloqueo VARCHAR(250),
 		ds_AlertaSolicitud VARCHAR(8000) ,
 		bl_comisiona BIT(1) DEFAULT B'0',
-		ds_FormaDePago VARCHAR(250) ,
-		ds_records VARCHAR(25) ,
+		ds_FormaDePago VARCHAR(500) ,
+		ds_records VARCHAR(250) ,
 		bl_entregadoCliente BIT(1) DEFAULT B'0',
 		dt_entregadoCliente TIMESTAMP ,
 		id_sys_entidades INT ,
-		cd_MonedaPagoDestino VARCHAR(25) ,
-		cd_FormaPagoDestino VARCHAR(25) ,
-		ds_DocumentoPagoDestino VARCHAR(50) ,
+		cd_MonedaPagoDestino VARCHAR(250) ,
+		cd_FormaPagoDestino VARCHAR(250) ,
+		ds_DocumentoPagoDestino VARCHAR(250) ,
 		dt_CheckInPagoDestino TIMESTAMP ,
 		dt_CheckOutPagoDestino TIMESTAMP ,
 		bl_fechaPagoDestino BIT(1) DEFAULT B'0',
-		ds_hotelTieneTiquete VARCHAR(2),
-		ds_GDS VARCHAR(2),
-		cd_Evento VARCHAR(25),
+		ds_hotelTieneTiquete VARCHAR(20),
+		ds_GDS VARCHAR(20),
+		cd_Evento VARCHAR(250),
         orig_id_ref INT
     ) ON COMMIT DROP;
 
 	CREATE TEMP TABLE IF NOT EXISTS CotizacionServicios(
 		id INT GENERATED ALWAYS AS IDENTITY,
-		cd_TiposConceptFac VARCHAR(25),
-		cd_ConceptoFacturacion VARCHAR(25),
-		cd_TiposServicio VARCHAR(25) ,
-		cd_Cotizacion VARCHAR(25) ,
-		cd_fac_factura VARCHAR(25) ,
-		cd_fac_remision VARCHAR(25) ,
-		cd_proveedores VARCHAR(25) ,
-		ds_tiposervnm VARCHAR(50) ,
-		cd_prov_hotel VARCHAR(10) ,
-		cd_prov_car VARCHAR(10) ,
-		cd_prov_air VARCHAR(10) ,
-		ds_destino VARCHAR(30) ,
-		ds_servicio VARCHAR(250) ,
+		cd_TiposConceptFac VARCHAR(250),
+		cd_ConceptoFacturacion VARCHAR(250),
+		cd_TiposServicio VARCHAR(250) ,
+		cd_Cotizacion VARCHAR(250) ,
+		cd_fac_factura VARCHAR(250) ,
+		cd_fac_remision VARCHAR(250) ,
+		cd_proveedores VARCHAR(250) ,
+		ds_tiposervnm VARCHAR(250) ,
+		cd_prov_hotel VARCHAR(250) ,
+		cd_prov_car VARCHAR(250) ,
+		cd_prov_air VARCHAR(250) ,
+		ds_destino VARCHAR(250) ,
+		ds_servicio VARCHAR(500) ,
 		ds_descrip VARCHAR(4000) ,
-		ds_paxname VARCHAR(20) ,
-		ds_paxape VARCHAR(20) ,
-		cd_paxtype VARCHAR(25) ,
+		ds_paxname VARCHAR(250) ,
+		ds_paxape VARCHAR(250) ,
+		cd_paxtype VARCHAR(250) ,
 		in_nacionalidad INT ,
-		cd_voucher VARCHAR(20) ,
+		cd_voucher VARCHAR(250) ,
 		in_cantpax INT ,
 		dt_llegada TIMESTAMP ,
 		dt_salida TIMESTAMP ,
-		cd_cencosto VARCHAR(16) ,
-		cd_auxiliar VARCHAR(16) ,
-		cd_item VARCHAR(16) ,
+		cd_cencosto VARCHAR(250) ,
+		cd_auxiliar VARCHAR(250) ,
+		cd_item VARCHAR(250) ,
 		am_valorprov DECIMAL ,
-		cd_monedaprov VARCHAR(25) ,
+		cd_monedaprov VARCHAR(250) ,
 		ds_InfoAdicional VARCHAR(8000) ,
-		cd_carrental VARCHAR(25) ,
-		cd_hoteles VARCHAR(25) ,
+		cd_carrental VARCHAR(250) ,
+		cd_hoteles VARCHAR(250) ,
 		bl_anulado BIT(1) DEFAULT B'0' ,
-		cd_tiquete VARCHAR(11) ,
-		cd_fuente_anul VARCHAR(2) ,
-		cd_serie_anul VARCHAR(2) ,
-		cd_consecutivo_anul VARCHAR(8) ,
-		cd_usuario_anul VARCHAR(25),
-		cd_sucursal_anul VARCHAR(25) ,
-		cd_implante_anul VARCHAR(25) ,
+		cd_tiquete VARCHAR(250) ,
+		cd_fuente_anul VARCHAR(20) ,
+		cd_serie_anul VARCHAR(20) ,
+		cd_consecutivo_anul VARCHAR(50) ,
+		cd_usuario_anul VARCHAR(250),
+		cd_sucursal_anul VARCHAR(250) ,
+		cd_implante_anul VARCHAR(250) ,
 		am_basecomisionable DECIMAL ,
 		am_porcomision NUMERIC(8, 4) ,
-		cd_voucherPrefijo VARCHAR(25) ,
+		cd_voucherPrefijo VARCHAR(250) ,
 		bl_notdomicilionacional BIT(1) DEFAULT B'0' ,
 		Valor_Comision DECIMAL ,
 		Valor_Recaudo DECIMAL ,
 		dias_recaudo INT ,
-		ds_paxClasificacion VARCHAR(7) ,
-		cd_tipoplan VARCHAR(25) ,
-		cd_acomodacion VARCHAR(25) ,
+		ds_paxClasificacion VARCHAR(50) ,
+		cd_tipoplan VARCHAR(250) ,
+		cd_acomodacion VARCHAR(250) ,
 		in_dias INT ,
 		in_noches INT ,
-		ds_records VARCHAR(25) ,
-		cd_GrConcepto VARCHAR(25) ,
+		ds_records VARCHAR(250) ,
+		cd_GrConcepto VARCHAR(250) ,
 		in_diasSrv INT ,
 		in_nochesSrv INT ,
-		cd_Especialista VARCHAR(25),
+		cd_Especialista VARCHAR(250),
 		am_porcentaje_descuento NUMERIC(8, 4) ,
 		am_valor_descuento DECIMAL ,
 		ds_motivo_descuento VARCHAR(1000) ,
-		cd_cargosdesc_descuento VARCHAR(25) ,
+		cd_cargosdesc_descuento VARCHAR(250) ,
 		in_NumeroOpcion INT ,
 		dt_FechaSalidaSrv TIMESTAMP ,
 		dt_FechaLlegadaSrv TIMESTAMP ,
-		cd_localizador VARCHAR(25) ,
-		cd_voucherpax VARCHAR(25) ,
+		cd_localizador VARCHAR(250) ,
+		cd_voucherpax VARCHAR(250) ,
 		am_basecomisionableprov DECIMAL ,
 		am_porcomisionprov NUMERIC(8, 4) ,
-		cd_NumeFac VARCHAR(15) ,
+		cd_NumeFac VARCHAR(250) ,
 		dt_VenceFac TIMESTAMP ,
-		cd_AcomodacionSrv VARCHAR(25) ,
-		cd_TipoPlanSrv VARCHAR(25) ,
+		cd_AcomodacionSrv VARCHAR(250) ,
+		cd_TipoPlanSrv VARCHAR(250) ,
 		in_habitaciones INT ,
 		in_habitacionesSrv INT ,
-		cd_Consecutivo_VARiablesAdicionales VARCHAR(8) ,
-		cd_confirmacion VARCHAR(25) ,
+		cd_Consecutivo_VARiablesAdicionales VARCHAR(50) ,
+		cd_confirmacion VARCHAR(250) ,
 		ds_confirmadopor VARCHAR(250) ,
-		cd_paxidentificacion VARCHAR(25) ,
+		cd_paxidentificacion VARCHAR(250) ,
 		bl_politicaCancelacion BIT(1) DEFAULT B'0' ,
 		dt_politicaCancelacion TIMESTAMP ,
-		cd_tipoHabitacionacion VARCHAR(25) ,
-		cd_fac_facturaComision VARCHAR(25) ,
-		cd_fac_remisionComision VARCHAR(25) ,
-		cd_TarjetaAsistencia VARCHAR(25) ,
-		cd_Regiones VARCHAR(25) ,
+		cd_tipoHabitacionacion VARCHAR(250) ,
+		cd_fac_facturaComision VARCHAR(250) ,
+		cd_fac_remisionComision VARCHAR(250) ,
+		cd_TarjetaAsistencia VARCHAR(250) ,
+		cd_Regiones VARCHAR(250) ,
 		Iden_GDS INT ,
 		id_sys_entidades INT ,
-		ds_TipoAuto VARCHAR(50) ,
-		ds_Origen VARCHAR(30) ,
+		ds_TipoAuto VARCHAR(250) ,
+		ds_Origen VARCHAR(250) ,
 		ds_DirOrigen VARCHAR(250) ,
 		ds_DirDestino VARCHAR(250) ,
-		ds_TipoTarifa VARCHAR(50) ,
+		ds_TipoTarifa VARCHAR(250) ,
 		am_ValorUSD DECIMAL ,
-		ds_NoVuelo VARCHAR(25) ,
+		ds_NoVuelo VARCHAR(250) ,
 		ds_Vehiculo VARCHAR(250) ,
-		ds_Placa VARCHAR(25) ,
+		ds_Placa VARCHAR(250) ,
 		ds_CategoriaVehiculo VARCHAR(250) ,
-		ds_NombreConductor VARCHAR(50) ,
-		ds_telefono VARCHAR(25) ,
-		ds_IdiomaConductor VARCHAR(25) ,
-		cd_MonedaSrv VARCHAR(25) ,
-		cd_TipoServicio VARCHAR(25) ,
-		cd_Aerolinea VARCHAR(25) ,
+		ds_NombreConductor VARCHAR(250) ,
+		ds_telefono VARCHAR(250) ,
+		ds_IdiomaConductor VARCHAR(250) ,
+		cd_MonedaSrv VARCHAR(250) ,
+		cd_TipoServicio VARCHAR(250) ,
+		cd_Aerolinea VARCHAR(250) ,
 		in_EdadPax INT ,
 		am_PorFacParcial NUMERIC(8, 4) ,
-		ds_GDS VARCHAR(25) ,
+		ds_GDS VARCHAR(250) ,
 		dt_fechaficheroBBVA TIMESTAMP ,
 		bl_tiquete BIT(1) DEFAULT B'0' ,
 		am_basedescuento DECIMAL ,
 		am_pordescuento NUMERIC(18, 4) ,
-		cd_CotizacionServicios_Depende VARCHAR(25),
+		cd_CotizacionServicios_Depende VARCHAR(250),
         orig_id_ref INT,
 		orig_id_quotationref INT,
 		mainTaxId INT
@@ -8327,7 +10792,7 @@ BEGIN
 		in_cantidad INT,
 		am_contado DECIMAL,
 		am_credito DECIMAL,
-		am_valor DECIMAL GENERATED ALWAYS AS (am_contado + am_credito) STORED,
+		am_valor DECIMAL,
 		ds_cargonm varchar(50) NULL
 	) ON COMMIT DROP;
 
@@ -8345,19 +10810,19 @@ BEGIN
 		id INT GENERATED ALWAYS AS IDENTITY,
 		cd_Cotizacion VARCHAR(25),
 		cd_CotizacionServicios VARCHAR(25),
-		cd_codigo VARCHAR(3),
+		cd_codigo VARCHAR(25),
 		ds_FPnm VARCHAR(100),
 		bl_FPrepresenta BIT(1) DEFAULT B'0',
 		id_TarjetasCredito INT,
 		cd_tccode VARCHAR(10),
 		ds_tcnumber VARCHAR(16),
 		ds_tcvoucher VARCHAR(25),
-		cd_idbanco VARCHAR(3),
+		cd_idbanco VARCHAR(25),
 		ds_cheque VARCHAR(30),
 		ds_referencia VARCHAR(50),
 		am_valor DECIMAL,
 		ds_tcexp VARCHAR(7),
-		ds_plaza VARCHAR(3),
+		ds_plaza VARCHAR(25),
 		ds_Poliza VARCHAR(20),
 		ds_PolAnexo VARCHAR(20),
 		am_valor_ME DECIMAL DEFAULT 0,
@@ -8368,7 +10833,7 @@ BEGIN
     -- 4. Poblar Tablas Temporales (POBLANDO TODAS LAS COLUMNAS CON NOMBRES EXPLÍCITOS)
     
     INSERT INTO Cotizacion (
-        cd_sucursal, cd_implante, cd_consecutivo, cd_usuario, dt_fechacont, dt_fecha, 
+        cd_sucursal, ds_sucursal, cd_implante, ds_implante, cd_consecutivo, cd_usuario, dt_fechacont, dt_fecha, 
         cd_usuarioAct, dt_fechaAct, cd_tercero_codigo, ds_tercero_nombre, cd_cliente_codigo, 
         ds_cliente_nombre, ds_cliente_dir, ds_cliente_ciudad, ds_cliente_tel, ds_cliente_dirdesp, 
         ds_cliente_email, ds_cliente_contacto, ds_cliente_contacto_email, cd_monedas_IATA, 
@@ -8384,9 +10849,18 @@ BEGIN
     )
     SELECT 
         COALESCE(b.code, '') as cd_sucursal, 
+        NULLIF(COALESCE(b.name, ''), '') as ds_sucursal, 
         COALESCE(i.code, '') as cd_implante, 
-        'Q' || LPAD(q."id"::text, 7, '0') as cd_consecutivo, 
-        public."fnQuitarEspeciales"(v_nombre_usuario) as cd_usuario, 
+        NULLIF(COALESCE(i.name, ''), '') as ds_implante, 
+        COALESCE(
+            CASE 
+                WHEN TRIM(COALESCE(q."internalNumber", '')) ~ '^[0-9]+$' THEN LPAD(TRIM(q."internalNumber"), 8, '0')
+                WHEN NULLIF(TRIM(COALESCE(q."internalNumber", '')), '') IS NOT NULL THEN SUBSTRING(TRIM(q."internalNumber"), 1, 8)
+                ELSE LPAD(q."id"::text, 8, '0')
+            END,
+            LPAD(q."id"::text, 8, '0')
+        ) as cd_consecutivo, 
+        public."fnQuitarEspeciales"(v_nombre_usuario) as cd_usuario,
         q.date as dt_fechacont, 
         q.date as dt_fecha,
         public."fnQuitarEspeciales"(v_nombre_usuario) as cd_usuarioAct, 
@@ -8397,7 +10871,7 @@ BEGIN
         public."fnQuitarEspeciales"(c.name) as ds_cliente_nombre, 
         public."fnQuitarEspeciales"(COALESCE(c.address, '')) as ds_cliente_dir, 
         '' as ds_cliente_ciudad, 
-        '' as ds_cliente_tel, 
+        public."fnQuitarEspeciales"(COALESCE(c."contactInfo", '')) as ds_cliente_tel, 
         '' as ds_cliente_dirdesp, 
         COALESCE(u.email, '') as ds_cliente_email, 
         public."fnQuitarEspeciales"(c.name) as ds_cliente_contacto, 
@@ -8409,12 +10883,16 @@ BEGIN
         q."exchangeRate" as am_tcambio, 
         q."exchangeRate" as am_tcambiousd, 
         '' as cd_cencosto,
-        '' as ds_observacion, 
+        public."fnQuitarEspeciales"(COALESCE(q."observations", '')) as ds_observacion, 
         '' as ds_Campo_libre1, 
         '' as ds_Campo_libre2, 
         '' as cd_tipoventa, 
         1 as in_estado, 
-        q.date as dt_vence, 
+        CASE
+            WHEN q."dueDate" IS NOT NULL AND DATE(q."dueDate") > DATE(q.date) THEN q."dueDate"
+            WHEN COALESCE(c."creditDays", 0) > 0 THEN q.date + (COALESCE(c."creditDays", 0) * INTERVAL '1 day')
+            ELSE COALESCE(q."dueDate", q.date)
+        END as dt_vence, 
         '' as cd_Etapa, 
         '' as ds_seguimiento_etapa, 
         B'0' as bl_ManejaOpciones, 
@@ -8438,10 +10916,10 @@ BEGIN
               AND qpmt."paymentMethod" IS NOT NULL
               AND qpmt."paymentMethod" <> ''
         ), '') as ds_FormaDePago, 
-        '' as ds_records, 
+        SUBSTRING(public."fnQuitarEspeciales"(COALESCE(q."reservationCode", '')), 1, 25) as ds_records, 
         B'0' as bl_entregadoCliente, 
         q.date as dt_entregadoCliente, 
-        0 as id_sys_entidades, 
+        65 as id_sys_entidades, 
         '' as cd_MonedaPagoDestino, 
         '' as cd_FormaPagoDestino, 
         '' as ds_DocumentoPagoDestino, 
@@ -8490,8 +10968,8 @@ BEGIN
     )
     SELECT 
         COALESCE(pr."type", '') as cd_TiposConceptFac, 
-        COALESCE(pr."billingConcept", pr."code", '') as cd_ConceptoFacturacion, 
-        COALESCE(pr."serviceType", qp."serviceType", '') as cd_TiposServicio, 
+        COALESCE(NULLIF(TRIM(pr."billingConcept"), ''), NULLIF(TRIM(pr.code), ''), '') as cd_ConceptoFacturacion, 
+        COALESCE(NULLIF(TRIM(qp."serviceType"), ''), '') as cd_TiposServicio, 
         q.cd_consecutivo as cd_Cotizacion,
         '' as cd_fac_factura, 
         '' as cd_fac_remision, 
@@ -8501,27 +10979,33 @@ BEGIN
         '' as cd_prov_car, 
         '' as cd_prov_air, 
         COALESCE(qp.destination, '') as ds_destino, 
-        COALESCE(pr.description, '') as ds_servicio, 
-        COALESCE(pr.description, '') as ds_descrip, 
-		CASE 
-	        WHEN qpp.name IS NULL OR TRIM(qpp.name) = '' THEN ''
-	        WHEN TRIM(qpp.name) NOT LIKE '% %' THEN TRIM(qpp.name)
-	        ELSE COALESCE(arr[1], '')
-	    END AS ds_paxname,
-	    CASE 
-	        WHEN qpp.name IS NULL OR TRIM(qpp.name) = '' THEN ''
-	        WHEN TRIM(qpp.name) NOT LIKE '% %' THEN ''
-	        ELSE COALESCE(arr[2], '')
-	    END AS ds_paxape,
+        COALESCE(NULLIF(TRIM(qp.servicios), ''), NULLIF(TRIM(qp.descripcion), ''), NULLIF(TRIM(pr.description), ''), '') as ds_servicio, 
+        COALESCE(NULLIF(TRIM(qp.descripcion), ''), NULLIF(TRIM(pr.description), ''), '') as ds_descrip, 
+		SUBSTRING(COALESCE(
+	        NULLIF(TRIM(qpp.firstName), ''),
+	        CASE 
+	            WHEN qpp.name IS NULL OR TRIM(qpp.name) = '' THEN ''
+	            WHEN TRIM(qpp.name) NOT LIKE '% %' THEN TRIM(qpp.name)
+	            ELSE COALESCE(arr[1], '')
+	        END
+	    ), 1, 20) AS ds_paxname,
+	    SUBSTRING(COALESCE(
+	        NULLIF(TRIM(qpp.lastName), ''),
+	        CASE 
+	            WHEN qpp.name IS NULL OR TRIM(qpp.name) = '' THEN ''
+	            WHEN TRIM(qpp.name) NOT LIKE '% %' THEN ''
+	            ELSE COALESCE(arr[2], '')
+	        END
+	    ), 1, 20) AS ds_paxape,
         CASE 
-	        WHEN TRIM(qpp.name) LIKE '% %' THEN COALESCE(arr[3], '')
+	        WHEN TRIM(qpp.name) LIKE '% %' THEN SUBSTRING(COALESCE(arr[3], ''), 1, 3)
 	        ELSE ''
 	    END as cd_paxtype, 
         COALESCE(qp."inNationality", 1) as in_nacionalidad, 
         '' as cd_voucher, 
         qp.quantity as in_cantpax, 
         COALESCE(qp."checkInDate", q.dt_fecha) as dt_llegada,
-        COALESCE(qp."checkOutDate", q.dt_fecha) as dt_salida, 
+        COALESCE(qp."checkOutDate", qp."checkInDate", q.dt_fecha) as dt_salida, 
         '' as cd_cencosto, 
         '' as cd_auxiliar, 
         '' as cd_item, 
@@ -8565,32 +11049,32 @@ BEGIN
 	    END  as ds_paxClasificacion, 
         '' as cd_tipoplan, 
         '' as cd_acomodacion, 
-        0 as in_dias,
-        COALESCE(qp.nights, 0) as in_noches, 
-        '' as ds_records, 
+        COALESCE(NULLIF(qp.nights, 0), GREATEST(ABS(DATE(COALESCE(qp."checkOutDate", qp."checkInDate", q.dt_fecha)) - DATE(COALESCE(qp."checkInDate", q.dt_fecha))), 1)) as in_dias,
+        COALESCE(NULLIF(qp.nights, 0), GREATEST(ABS(DATE(COALESCE(qp."checkOutDate", qp."checkInDate", q.dt_fecha)) - DATE(COALESCE(qp."checkInDate", q.dt_fecha))), 1)) as in_noches, 
+        SUBSTRING(public."fnQuitarEspeciales"(COALESCE(NULLIF(TRIM(qp."reservationCode"), ''), NULLIF(TRIM(qt."reservationCode"), ''), '')), 1, 25) as ds_records, 
         '' as cd_GrConcepto, 
-        0 as in_diasSrv, 
-        0 as in_nochesSrv, 
+        COALESCE(NULLIF(qp.nights, 0), GREATEST(ABS(DATE(COALESCE(qp."checkOutDate", qp."checkInDate", q.dt_fecha)) - DATE(COALESCE(qp."checkInDate", q.dt_fecha))), 1)) as in_diasSrv, 
+        COALESCE(NULLIF(qp.nights, 0), GREATEST(ABS(DATE(COALESCE(qp."checkOutDate", qp."checkInDate", q.dt_fecha)) - DATE(COALESCE(qp."checkInDate", q.dt_fecha))), 1)) as in_nochesSrv, 
         '' as cd_Especialista,
         0 as am_porcentaje_descuento, 
         0 as am_valor_descuento, 
         '' as ds_motivo_descuento,
         '' as cd_cargosdesc_descuento, 
         0 as in_NumeroOpcion, 
-        q.dt_fecha as dt_FechaSalidaSrv, 
-        q.dt_fecha as dt_FechaLlegadaSrv,
-        '' as cd_localizador, 
+        COALESCE(qp."checkInDate", q.dt_fecha) as dt_FechaSalidaSrv, 
+        COALESCE(qp."checkOutDate", qp."checkInDate", q.dt_fecha) as dt_FechaLlegadaSrv,
+        SUBSTRING(public."fnQuitarEspeciales"(COALESCE(NULLIF(TRIM(qp."reservationCode"), ''), NULLIF(TRIM(qt."reservationCode"), ''), '')), 1, 25) as cd_localizador, 
         '' as cd_voucherpax, 
         0 as am_basecomisionableprov, 
         0 as am_porcomisionprov,
-        '' as cd_NumeFac, 
-        q.dt_fecha as dt_VenceFac, 
+        COALESCE(qp."providerInvoice", '') as cd_NumeFac, 
+        COALESCE(qp."providerDueDate", qp."checkInDate", q.dt_fecha) as dt_VenceFac, 
         '' as cd_AcomodacionSrv, 
         '' as cd_TipoPlanSrv, 
-        0 as in_habitaciones,
-        0 as in_habitacionesSrv, 
+        1 as in_habitaciones,
+        1 as in_habitacionesSrv, 
         'Q' || LPAD(qp."id"::text, 7, '0') as cd_Consecutivo_VARiablesAdicionales, 
-        '' as cd_confirmacion,
+        SUBSTRING(public."fnQuitarEspeciales"(COALESCE(NULLIF(TRIM(qp."reservationCode"), ''), NULLIF(TRIM(qt."reservationCode"), ''), '')), 1, 25) as cd_confirmacion,
         '' as ds_confirmadopor, 
         COALESCE(qpp.document,'') as cd_paxidentificacion, 
         B'0' as bl_politicaCancelacion,
@@ -8601,7 +11085,7 @@ BEGIN
         '' as cd_TarjetaAsistencia, 
         '' as cd_Regiones, 
         0 as Iden_GDS, 
-        0 as id_sys_entidades,
+        109 as id_sys_entidades,
         '' as ds_TipoAuto, 
         '' as ds_Origen, 
         '' as ds_DirOrigen, 
@@ -8638,6 +11122,8 @@ BEGIN
 	LEFT JOIN LATERAL ( 
         SELECT 
             COALESCE(pp.id, 999999) as id,
+            COALESCE(NULLIF(TRIM(pp."firstName"), ''), NULLIF(TRIM(qp."passengerFirstName"), ''), NULLIF(TRIM(qt."passengerFirstName"), '')) as firstName,
+            COALESCE(NULLIF(TRIM(pp."lastName"), ''), NULLIF(TRIM(qp."passengerLastName"), ''), NULLIF(TRIM(qt."passengerLastName"), '')) as lastName,
             COALESCE(pp.name, qp.passenger, '') as name,
             COALESCE(pp.document, '') as document,
             regexp_split_to_array(TRIM(COALESCE(pp.name, qp.passenger, '')), '\s+') AS arr
@@ -8672,29 +11158,35 @@ BEGIN
 	SELECT 
 	    cs.cd_Cotizacion, 
 	    cs.cd_Consecutivo_VARiablesAdicionales AS cd_CotizacionServicios, 
+	    SUBSTRING(COALESCE(
+	        NULLIF(TRIM(p."lastName"), ''),
+	        CASE 
+	            WHEN p.name IS NULL OR TRIM(p.name) = '' THEN ''
+	            WHEN TRIM(p.name) NOT LIKE '% %' THEN ''
+	            ELSE COALESCE(arr[2], '')
+	        END
+	    ), 1, 30) AS ds_paxape,
+	    SUBSTRING(COALESCE(
+	        NULLIF(TRIM(p."firstName"), ''),
+	        CASE 
+	            WHEN p.name IS NULL OR TRIM(p.name) = '' THEN ''
+	            WHEN TRIM(p.name) NOT LIKE '% %' THEN TRIM(p.name)
+	            ELSE COALESCE(arr[1], '')
+	        END
+	    ), 1, 30) AS ds_paxname,
 	    CASE 
-	        WHEN p.name IS NULL OR TRIM(p.name) = '' THEN ''
-	        WHEN TRIM(p.name) NOT LIKE '% %' THEN ''
-	        ELSE COALESCE(arr[2], '')
-	    END AS ds_paxape,
-	    CASE 
-	        WHEN p.name IS NULL OR TRIM(p.name) = '' THEN ''
-	        WHEN TRIM(p.name) NOT LIKE '% %' THEN TRIM(p.name)
-	        ELSE COALESCE(arr[1], '')
-	    END AS ds_paxname,
-	    CASE 
-	        WHEN TRIM(p.name) LIKE '% %' THEN COALESCE(arr[3], '')
+	        WHEN TRIM(p.name) LIKE '% %' THEN SUBSTRING(COALESCE(arr[3], ''), 1, 3)
 	        ELSE ''
 	    END AS ds_paxprefix,
 	    CASE 
-	        WHEN TRIM(p.name) LIKE '% %' THEN COALESCE(arr[4], '')
+	        WHEN TRIM(p.name) LIKE '% %' THEN SUBSTRING(COALESCE(arr[4], ''), 1, 7)
 	        ELSE ''
 	    END AS ds_paxClasificacion,
 	    CASE 
-	        WHEN TRIM(p.name) LIKE '% %' THEN COALESCE(arr[5], '')
+	        WHEN TRIM(p.name) LIKE '% %' THEN SUBSTRING(COALESCE(arr[5], ''), 1, 25)
 	        ELSE ''
 	    END AS cd_voucherpax,
-	    p.document AS cd_paxidentificacion, 
+	    SUBSTRING(COALESCE(p.document, ''), 1, 25) AS cd_paxidentificacion, 
 	    0 AS in_edad, 
 	    '' AS cd_tiquete
 		FROM (
@@ -8792,29 +11284,57 @@ BEGIN
 	LEFT JOIN public."QuotationProductTax" tp ON tp."quotationProductId" = cs.orig_id_ref and tp."chargeAndTaxId" = qp."mainTaxId"
     WHERE COALESCE(target_ct.type, ct.type) = 'TAX';
 
-	INSERT INTO Fac_Servicios_TiposFacturacionHoteles(
-		cd_Cotizacion,
-		cd_CotizacionServicios,
-		cd_TiposFacturacionHoteles,
-		cd_cargosdesc,
-		in_cantidad,
-		am_contado,
-		am_credito,
-		ds_cargonm
-	)	
-	SELECT 
-		'Q' || LPAD(qp."quotationId"::text, 7, '0') as cd_Cotizacion, 
-		'Q' || LPAD(qp."id"::text, 7, '0') as cd_CotizacionServicios,
-		'NCH' AS cd_TiposFacturacionHoteles, --ADT Adulto,CHD Niño,HAB Habitacion,CAN Cantidad,NCH Noches
-		COALESCE(ct."code",'TAR') AS cd_cargosdesc,
-		COALESCE(qp."quantity",0) AS in_cantidad,
-		COALESCE(tp."explicitAmount",0)/COALESCE(qp."quantity",1) AS am_contado,
-		0 AS am_credito,
-		COALESCE(ct."name",'Tarifa') AS ds_cargonm
-	FROM public."QuotationProduct" qp
-	JOIN Cotizacion q ON qp."quotationId" = q.orig_id_ref
-	LEFT JOIN public."ChargeAndTax" ct ON ct.id = qp."mainTaxId"
-	LEFT JOIN public."QuotationProductTax" tp ON tp."quotationProductId" = qp."id" and tp."chargeAndTaxId" = qp."mainTaxId";
+	-- Poblar Fac_Servicios_TiposFacturacionHoteles (controlado por parámetro general EnviarTiposFacturacionHotelesZeus)
+	SELECT COALESCE(TRIM(value), '1')
+	INTO v_enviar_tipos_fac_hoteles
+	FROM public."SystemParameter"
+	WHERE UPPER(code) = 'ENVIARTIPOSFACTURACIONHOTELESZEUS'
+	LIMIT 1;
+
+	IF UPPER(COALESCE(v_enviar_tipos_fac_hoteles, '1')) IN ('1', 'TRUE', 'SI', 'S') THEN
+		INSERT INTO Fac_Servicios_TiposFacturacionHoteles(
+			cd_Cotizacion,
+			cd_CotizacionServicios,
+			cd_TiposFacturacionHoteles,
+			cd_cargosdesc,
+			in_cantidad,
+			am_valor,
+			am_contado,
+			am_credito,
+			ds_cargonm
+		)	
+		SELECT 
+			'Q' || LPAD(qp."quotationId"::text, 7, '0') as cd_Cotizacion, 
+			'Q' || LPAD(qp."id"::text, 7, '0') as cd_CotizacionServicios,
+			'NCH' AS cd_TiposFacturacionHoteles, --ADT Adulto,CHD Niño,HAB Habitacion,CAN Cantidad,NCH Noches
+			COALESCE(ct."code",'TAR') AS cd_cargosdesc,
+			nh.calc_nights AS in_cantidad,
+			ROUND((nh.total_val / NULLIF(nh.calc_nights, 0))::numeric, 2) AS am_valor,
+			nh.total_val AS am_contado,
+			0 AS am_credito,
+			COALESCE(ct."name",'Tarifa') AS ds_cargonm
+		FROM public."QuotationProduct" qp
+		JOIN Cotizacion q ON qp."quotationId" = q.orig_id_ref
+		LEFT JOIN public."ChargeAndTax" ct ON ct.id = qp."mainTaxId"
+		LEFT JOIN public."QuotationProductTax" tp ON tp."quotationProductId" = qp."id" and tp."chargeAndTaxId" = qp."mainTaxId"
+		CROSS JOIN LATERAL (
+			SELECT
+				CASE
+					WHEN qp.nights IS NOT NULL AND qp.nights > 0 THEN qp.nights
+					WHEN qp."checkInDate" IS NOT NULL AND qp."checkOutDate" IS NOT NULL
+					     AND (DATE(qp."checkOutDate") - DATE(qp."checkInDate")) > 0
+					THEN (DATE(qp."checkOutDate") - DATE(qp."checkInDate"))::int
+					ELSE 0
+				END AS calc_nights,
+				ROUND(COALESCE(
+					NULLIF(tp."explicitAmount", 0),
+					COALESCE(qp.price, 0) * COALESCE(NULLIF(qp.quantity, 0), 1),
+					0
+				)::numeric, 2) AS total_val
+		) nh
+		WHERE nh.calc_nights > 0
+		  AND nh.total_val > 0;
+	END IF;
 
 	INSERT INTO CotizacionServicios_TipoProv(
 		cd_Cotizacion,
@@ -8853,7 +11373,7 @@ BEGIN
 	SELECT
 		cs.cd_Cotizacion,
 		cs.cd_Consecutivo_VARiablesAdicionales AS cd_CotizacionServicios,
-		COALESCE(p.code,'') AS cd_codigo,
+		SUBSTRING(COALESCE(p.code, qpmt."paymentMethod", ''), 1, 25) AS cd_codigo,
 		COALESCE(qpmt."paymentMethod", '') AS ds_FPnm,
 		B'0' AS bl_FPrepresenta,
 		COALESCE(qpmt."cardNumber", '') AS ds_tcnumber,
@@ -8874,7 +11394,7 @@ BEGIN
             xmlagg(
                 xmlelement(name "Cotizacion",
                     xmlforest(
-                        q.cd_sucursal, q.cd_implante, q.cd_consecutivo, q.cd_usuario,
+                        q.cd_sucursal, q.ds_sucursal, q.cd_implante, q.ds_implante, q.cd_consecutivo, q.cd_usuario,
                         q.dt_fechacont, q.dt_fecha, q.cd_usuarioAct, q.dt_fechaAct,
                         q.cd_tercero_codigo, q.ds_tercero_nombre, q.cd_cliente_codigo,
                         q.ds_cliente_nombre, q.ds_cliente_dir, q.ds_cliente_ciudad,
@@ -9079,14 +11599,14 @@ EXCEPTION
 
         mensaje_resultado := format('ERROR: %s | EN LÍNEA: %s | ESTADO: %s', v_msg, v_line, v_state);
 END;
-$$;
+$_$;
 
 
 --
 -- Name: spimplantactualizar(integer, text, text, bytea, bytea, jsonb, text, integer, integer, bytea, jsonb, text, boolean, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spimplantactualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_logo bytea, IN p_template bytea, IN p_template_config jsonb, IN p_html_template text, IN p_branch_id integer, IN p_resolution_id integer DEFAULT NULL::integer, IN p_invoice_template bytea DEFAULT NULL::bytea, IN p_invoice_template_config jsonb DEFAULT NULL::jsonb, IN p_invoice_html_template text DEFAULT NULL::text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT 1, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spimplantactualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_logo bytea, IN p_template bytea, IN p_template_config jsonb, IN p_html_template text, IN p_branch_id integer, IN p_resolution_id integer DEFAULT NULL::integer, IN p_invoice_template bytea DEFAULT NULL::bytea, IN p_invoice_template_config jsonb DEFAULT NULL::jsonb, IN p_invoice_html_template text DEFAULT NULL::text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT NULL::integer, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
     AS $$
 BEGIN
@@ -9122,7 +11642,7 @@ $$;
 -- Name: spimplantcrear(text, text, bytea, bytea, jsonb, text, integer, integer, bytea, jsonb, text, boolean, integer, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spimplantcrear(IN p_code text, IN p_name text, IN p_logo bytea, IN p_template bytea, IN p_template_config jsonb, IN p_html_template text, IN p_branch_id integer, IN p_resolution_id integer DEFAULT NULL::integer, IN p_invoice_template bytea DEFAULT NULL::bytea, IN p_invoice_template_config jsonb DEFAULT NULL::jsonb, IN p_invoice_html_template text DEFAULT NULL::text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT 1, INOUT p_implant_id integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spimplantcrear(IN p_code text, IN p_name text, IN p_logo bytea, IN p_template bytea, IN p_template_config jsonb, IN p_html_template text, IN p_branch_id integer, IN p_resolution_id integer DEFAULT NULL::integer, IN p_invoice_template bytea DEFAULT NULL::bytea, IN p_invoice_template_config jsonb DEFAULT NULL::jsonb, IN p_invoice_html_template text DEFAULT NULL::text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT NULL::integer, INOUT p_implant_id integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
     AS $$
 BEGIN
@@ -9170,10 +11690,17 @@ $$;
 -- Name: spimpuestoactualizar(integer, text, text, text, text, numeric, boolean, integer, jsonb, integer, boolean, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spimpuestoactualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_type text, IN p_value_type text, IN p_value numeric, IN p_is_editable boolean, IN p_orden integer DEFAULT 0, IN p_product_ids jsonb DEFAULT '[]'::jsonb, IN p_target_tax_id integer DEFAULT NULL::integer, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT 1, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spimpuestoactualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_type text, IN p_value_type text, IN p_value numeric, IN p_is_editable boolean, IN p_orden integer DEFAULT 0, IN p_product_ids jsonb DEFAULT '[]'::jsonb, IN p_target_tax_id integer DEFAULT NULL::integer, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT NULL::integer, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
     AS $$
 BEGIN
+    IF p_code IS NOT NULL AND TRIM(p_code) <> '' THEN
+        IF EXISTS (SELECT 1 FROM public."ChargeAndTax" WHERE LOWER("code") = LOWER(TRIM(p_code)) AND id <> p_id) THEN
+            p_mensaje_resultado := 'ERROR: Ya existe otro cargo o impuesto registrado con el código ' || quote_literal(p_code);
+            RETURN;
+        END IF;
+    END IF;
+
     UPDATE public."ChargeAndTax" SET
         "code" = p_code,
         "name" = p_name,
@@ -9199,10 +11726,17 @@ $$;
 -- Name: spimpuestocrear(text, text, text, text, numeric, boolean, integer, jsonb, integer, boolean, integer, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spimpuestocrear(IN p_code text, IN p_name text, IN p_type text, IN p_value_type text, IN p_value numeric, IN p_is_editable boolean, IN p_orden integer DEFAULT 0, IN p_product_ids jsonb DEFAULT '[]'::jsonb, IN p_target_tax_id integer DEFAULT NULL::integer, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT 1, INOUT p_tax_id integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spimpuestocrear(IN p_code text, IN p_name text, IN p_type text, IN p_value_type text, IN p_value numeric, IN p_is_editable boolean, IN p_orden integer DEFAULT 0, IN p_product_ids jsonb DEFAULT '[]'::jsonb, IN p_target_tax_id integer DEFAULT NULL::integer, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT NULL::integer, INOUT p_tax_id integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
     AS $$
 BEGIN
+    IF p_code IS NOT NULL AND TRIM(p_code) <> '' THEN
+        IF EXISTS (SELECT 1 FROM public."ChargeAndTax" WHERE LOWER("code") = LOWER(TRIM(p_code))) THEN
+            p_mensaje_resultado := 'ERROR: Ya existe un cargo o impuesto registrado con el código ' || quote_literal(p_code);
+            RETURN;
+        END IF;
+    END IF;
+
     INSERT INTO public."ChargeAndTax" ("code", "name", "type", "valueType", "value", "isEditable", "orden", "productIds", "targetTaxId", "isActive")
     VALUES (p_code, p_name, p_type, p_value_type, p_value, p_is_editable, COALESCE(p_orden, 0), COALESCE(p_product_ids, '[]'::jsonb), p_target_tax_id, COALESCE(p_is_active, true))
     RETURNING id INTO p_tax_id;
@@ -9219,7 +11753,7 @@ $$;
 -- Name: spimpuestoeliminar(integer, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spimpuestoeliminar(IN p_id integer, IN p_acting_user_id integer DEFAULT 1, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spimpuestoeliminar(IN p_id integer, IN p_acting_user_id integer DEFAULT NULL::integer, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -10099,222 +12633,315 @@ $$;
 
 CREATE PROCEDURE public.spinvoicesactualizar(IN p_id integer, IN p_data jsonb, IN p_acting_user_id integer, INOUT p_mensaje_resultado text)
     LANGUAGE plpgsql
-    AS $$
-DECLARE
-    v_item RECORD;
-    v_tax RECORD;
-    v_pax RECORD;
-    v_var RECORD;
-    v_combo RECORD;
-    v_payment RECORD;
-    v_itinerary RECORD;
-    v_invoice_product_id INT;
-    v_real_product_id INT;
-    v_existing_invoice_number TEXT;
-    v_temp_msg TEXT;
-    v_decimals INT;
-BEGIN
-    -- Validaciones
-    IF NOT EXISTS (SELECT 1 FROM public."Invoices" WHERE id = p_id) THEN
-        p_mensaje_resultado := 'ERROR: La factura con ID ' || p_id || ' no existe.';
-        RETURN;
-    END IF;
-
-    IF NULLIF(p_data->>'clientId', '') IS NULL THEN
-        p_mensaje_resultado := 'ERROR: El campo Cliente es obligatorio.';
-        RETURN;
-    END IF;
-
-    IF p_data->'items' IS NULL OR jsonb_array_length(p_data->'items') = 0 THEN
-        p_mensaje_resultado := 'ERROR: La factura debe tener al menos un producto.';
-        RETURN;
-    END IF;
-
-    -- Obtener decimales de la moneda
-    v_decimals := public.fn_obtener_decimales_moneda(p_data->>'currency');
-
-    UPDATE public."Invoices" SET
-        "clientId" = NULLIF(p_data->>'clientId', '')::INT,
-        "currency" = p_data->>'currency',
-        "exchangeRate" = NULLIF(p_data->>'exchangeRate', '')::FLOAT,
-        "branchId" = NULLIF(p_data->>'branchId', '')::INT,
-        "implantId" = NULLIF(p_data->>'implantId', '')::INT,
-        "sellerId" = NULLIF(p_data->>'sellerId', '')::INT,
-        "ticketPrinterId" = NULLIF(p_data->>'ticketPrinterId', '')::INT,
-        "commissionPercentage" = NULLIF(p_data->>'commissionPercentage', '')::FLOAT,
-        "chargesAndTaxes" = ROUND(NULLIF(p_data->>'chargesAndTaxes', '')::numeric, v_decimals)::double precision,
-        "totalAmount" = ROUND(NULLIF(p_data->>'totalAmount', '')::numeric, v_decimals)::double precision,
-        "state" = COALESCE(p_data->>'state', 'Nuevo'),
-        "date" = CURRENT_TIMESTAMP,
-        "fuente" = NULLIF(p_data->>'fuente', ''),
-        "serie" = NULLIF(p_data->>'fuente', ''),
-        "consecutivo" = NULLIF(p_data->>'consecutivo', '')
-    WHERE id = p_id;
-
-    DELETE FROM public."InvoicesProductCombo" WHERE "invoiceId" = p_id;
-    FOR v_combo IN SELECT * FROM jsonb_to_recordset(p_data->'combos') AS x("comboId" INT, "id" INT)
-    LOOP
-        INSERT INTO public."InvoicesProductCombo" ("invoiceId", "comboId")
-        VALUES (p_id, COALESCE(v_combo."comboId", v_combo.id));
-    END LOOP;
-
-    DELETE FROM public."InvoicesProductItinerary" WHERE "invoiceProductId" IN (SELECT id FROM public."InvoicesProduct" WHERE "invoiceId" = p_id);
-    DELETE FROM public."InvoicesProductPayment" WHERE "invoiceProductId" IN (SELECT id FROM public."InvoicesProduct" WHERE "invoiceId" = p_id);
-    DELETE FROM public."InvoicesProduct" WHERE "invoiceId" = p_id;
-    FOR v_item IN SELECT * FROM jsonb_to_recordset(p_data->'items') AS x(
-                      "productId" INT, "ticketCode" TEXT, "type" TEXT, "description" TEXT,
-                      quantity INT, price FLOAT, cost FLOAT, "providerId" TEXT, "prestadoraId" TEXT,
-                      "checkIn" TEXT, "checkOut" TEXT, "nights" INT, "mainTaxId" TEXT,
-                      "paxAdults" INT, "paxChildren" INT, "serviceType" TEXT, "destination" TEXT,
-                      "reservationCode" TEXT, "sellerCommission" FLOAT, "ticketPrinterCommission" FLOAT,
-                      "comboId" TEXT, "appliedTaxes" JSONB, "passengers" JSONB, "variables" JSONB, "inNationality" INT,
-                      "servicios" TEXT, "itemDescription" TEXT, "itinerary" TEXT, "class" TEXT, "airline" TEXT, "ticketTypeId" TEXT, "payments" JSONB, "itinerariesItineraryList" JSONB
-                  )
-    LOOP
-        -- 1. Lógica de Producto Al Vuelo
-        IF v_item."productId" IS NULL AND v_item."ticketCode" IS NOT NULL THEN
-            SELECT id INTO v_real_product_id FROM public."Product" WHERE code = v_item."ticketCode";
-            
-            IF v_real_product_id IS NULL THEN
-                CALL public.spProductoCrear(
-                    v_item."ticketCode",
-                    COALESCE(v_item."type", 'Tiquete'),
-                    COALESCE(v_item."description", 'Tiquete ' || v_item."ticketCode"),
-                    COALESCE(v_item.price, 0),
-                    COALESCE(v_item.cost, 0),
-                    NULL, 
-                    COALESCE(v_item."serviceType", 'Aire'),
-                    p_acting_user_id,
-                    v_real_product_id,
-                    v_temp_msg
-                );
-                IF v_temp_msg LIKE 'ERROR%' THEN
-                    p_mensaje_resultado := v_temp_msg;
-                    RETURN;
-                END IF;
-            END IF;
-        ELSE
-            v_real_product_id := v_item."productId";
-        END IF;
-
-        IF v_real_product_id IS NULL THEN
-            p_mensaje_resultado := 'ERROR: Todos los productos deben tener un producto seleccionado o un ticketCode.';
-            RETURN;
-        END IF;
-
-        -- 2. Validación de Unicidad para Aire/Tiquete por número de tiquete (ticketCode)
-        IF v_item."ticketCode" IS NOT NULL AND TRIM(v_item."ticketCode") <> '' AND TRIM(v_item."ticketCode") <> 'TAN' THEN
-            SELECT inv."internalNumber" INTO v_existing_invoice_number
-            FROM public."InvoicesProduct" ip
-            JOIN public."Invoices" inv ON ip."invoiceId" = inv.id
-            WHERE ip."ticketCode" = TRIM(v_item."ticketCode") AND inv.id <> p_id
-            LIMIT 1;
-
-            IF v_existing_invoice_number IS NOT NULL THEN
-                p_mensaje_resultado := 'ERROR: El tiquete N° ' || TRIM(v_item."ticketCode") || ' ya está facturado en la factura ' || v_existing_invoice_number;
-                RETURN;
-            END IF;
-        END IF;
-
-        -- 3. Inserción de Producto
-        INSERT INTO public."InvoicesProduct" (
-            "invoiceId", "productId", "ticketCode", "quantity", "price", "cost", "providerId", "prestadoraId",
-            "checkInDate", "checkOutDate", "nights", "paxAdults", "paxChildren",
-            "serviceType", "destination", "reservationCode", "sellerCommission", 
-            "ticketPrinterCommission", "comboId", "mainTaxId", "inNationality",
-            "servicios", "descripcion", "itinerary", "class", "airline", "ticketTypeId"
-        ) VALUES (
-            p_id, v_real_product_id, NULLIF(TRIM(v_item."ticketCode"), ''), v_item.quantity, 
-            ROUND(v_item.price::numeric, v_decimals)::double precision, 
-            ROUND(v_item.cost::numeric, v_decimals)::double precision, 
-            NULLIF(v_item."providerId", '')::INT, NULLIF(v_item."prestadoraId", '')::INT,
-            CASE WHEN v_item."checkIn" IS NOT NULL AND v_item."checkIn" <> '' THEN v_item."checkIn"::TIMESTAMP ELSE NULL END,
-            CASE WHEN v_item."checkOut" IS NOT NULL AND v_item."checkOut" <> '' THEN v_item."checkOut"::TIMESTAMP ELSE NULL END,
-            v_item.nights, v_item."paxAdults", v_item."paxChildren",
-            v_item."serviceType", v_item."destination", v_item."reservationCode", 
-            ROUND(v_item."sellerCommission"::numeric, v_decimals)::double precision,
-            ROUND(v_item."ticketPrinterCommission"::numeric, v_decimals)::double precision, 
-            NULLIF(v_item."comboId", '')::INT, NULLIF(v_item."mainTaxId", '')::INT, COALESCE(v_item."inNationality", 1),
-            v_item."servicios", COALESCE(v_item."itemDescription", v_item."description"), v_item."itinerary", v_item."class", v_item."airline", NULLIF(v_item."ticketTypeId", '')::INT
-        ) RETURNING id INTO v_invoice_product_id;
-
-        IF v_item.passengers IS NOT NULL THEN
-            FOR v_pax IN SELECT * FROM jsonb_to_recordset(v_item.passengers) AS x(name TEXT, document TEXT)
-            LOOP
-                INSERT INTO public."InvoicesProductPasenger" ("invoiceProductId", "name", "document")
-                VALUES (v_invoice_product_id, v_pax.name, v_pax.document);
-            END LOOP;
-        END IF;
-
-        IF v_item."appliedTaxes" IS NOT NULL THEN
-            FOR v_tax IN SELECT * FROM jsonb_to_recordset(v_item."appliedTaxes") AS x("chargeAndTaxId" INT, "explicitAmount" FLOAT)
-            LOOP
-                INSERT INTO public."InvoicesProductTax" (
-                    "invoiceProductId", "chargeAndTaxId", "valueSnapshot", "valueTypeSnapshot", "explicitAmount", "isMain"
-                )
-                SELECT v_invoice_product_id, ct.id, ct.value, ct."valueType", 
-                       ROUND(v_tax."explicitAmount"::numeric, v_decimals)::double precision, 
-                       CASE WHEN NULLIF(v_item."mainTaxId", '')::INT = ct.id THEN TRUE ELSE FALSE END
-                FROM public."ChargeAndTax" ct
-                WHERE ct.id = v_tax."chargeAndTaxId";
-            END LOOP;
-        END IF;
-
-        IF v_item.variables IS NOT NULL THEN
-            FOR v_var IN SELECT * FROM jsonb_to_recordset(v_item.variables) AS x("masterVariableId" INT, value TEXT)
-            LOOP
-                INSERT INTO public."InvoicesProductVariable" ("invoiceProductId", "masterVariableId", "value")
-                VALUES (v_invoice_product_id, v_var."masterVariableId", v_var.value);
-            END LOOP;
-        END IF;
-
-        IF v_item.payments IS NOT NULL THEN
-            FOR v_payment IN SELECT * FROM jsonb_to_recordset(v_item.payments) AS x(amount FLOAT, "paymentMethod" TEXT, "reference" TEXT, "date" TEXT, "creditCardId" INT, "cardNumber" TEXT, "authorizationCode" TEXT, "voucher" TEXT, "expirationDate" TEXT)
-            LOOP
-                INSERT INTO public."InvoicesProductPayment" ("invoiceProductId", "amount", "paymentMethod", "reference", "date", "creditCardId", "cardNumber", "authorizationCode", "voucher", "expirationDate")
-                VALUES (
-                    v_invoice_product_id, 
-                    ROUND(v_payment.amount::numeric, v_decimals)::double precision, 
-                    v_payment."paymentMethod", v_payment.reference, 
-                    CASE WHEN v_payment."date" IS NOT NULL AND v_payment."date" <> '' THEN v_payment."date"::TIMESTAMP ELSE CURRENT_TIMESTAMP END, 
-                    v_payment."creditCardId", v_payment."cardNumber", v_payment."authorizationCode", v_payment."voucher", v_payment."expirationDate"
-                );
-            END LOOP;
-        END IF;
-
-        IF v_item."itinerariesItineraryList" IS NOT NULL THEN
-            FOR v_itinerary IN SELECT * FROM jsonb_to_recordset(v_item."itinerariesItineraryList") AS x(origin TEXT, destination TEXT, class TEXT, "checkInDate" TEXT, "checkOutDate" TEXT, "prestadoraCode" TEXT, "farebasis" TEXT, "Numflight" TEXT, "Typeflight" TEXT, "amount" FLOAT, "co2" NUMERIC, orden INT)
-            LOOP
-                INSERT INTO public."InvoicesProductItinerary" ("invoiceProductId", "origin", "destination", "class", "checkInDate", "checkOutDate", "prestadoraCode", "farebasis", "Numflight", "Typeflight", "amount", "co2", "orden")
-                VALUES (
-                    v_invoice_product_id, v_itinerary.origin, v_itinerary.destination, v_itinerary.class, 
-                    CASE WHEN v_itinerary."checkInDate" IS NOT NULL AND v_itinerary."checkInDate" <> '' THEN v_itinerary."checkInDate"::TIMESTAMP ELSE NULL END, 
-                    CASE WHEN v_itinerary."checkOutDate" IS NOT NULL AND v_itinerary."checkOutDate" <> '' THEN v_itinerary."checkOutDate"::TIMESTAMP ELSE NULL END, 
-                    COALESCE(v_itinerary."prestadoraCode", ''), COALESCE(v_itinerary."farebasis", ''), v_itinerary."Numflight", v_itinerary."Typeflight", 
-                    ROUND(COALESCE(v_itinerary."amount", 0)::numeric, v_decimals)::double precision, 
-                    v_itinerary."co2", v_itinerary.orden
-                );
-            END LOOP;
-        END IF;
-
-    END LOOP;
-
-    -- Calcular y actualizar el totalAmount
-    UPDATE public."Invoices"
-    SET "totalAmount" = ROUND((COALESCE("chargesAndTaxes", 0) + (
-        SELECT COALESCE(SUM(ipt."explicitAmount"), 0)
-        FROM public."InvoicesProductTax" ipt
-        JOIN public."InvoicesProduct" ip ON ipt."invoiceProductId" = ip.id
-        WHERE ip."invoiceId" = p_id
-    ))::numeric, v_decimals)::double precision
-    WHERE id = p_id;
-
-    p_mensaje_resultado := 'SUCCESS: Factura ' || p_id || ' actualizada correctamente.';
-
-EXCEPTION
-    WHEN OTHERS THEN
-        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
-END;
+    AS $$
+DECLARE
+    v_item RECORD;
+    v_tax RECORD;
+    v_pax RECORD;
+    v_var RECORD;
+    v_combo RECORD;
+    v_payment RECORD;
+    v_itinerary RECORD;
+    v_invoice_product_id INT;
+    v_real_product_id INT;
+    v_existing_invoice_number TEXT;
+    v_temp_msg TEXT;
+    v_decimals INT;
+    -- Variables para validación de variables obligatorias específicas del cliente
+    v_client_id INT;
+    v_client_mandatory_vars JSONB;
+    v_client_var_id_text TEXT;
+    v_req_var_id INT;
+    v_req_var_name TEXT;
+    v_item_json JSONB;
+    v_item_prod_id INT;
+    v_item_prod_desc TEXT;
+    v_has_var BOOLEAN;
+    v_pax_first TEXT;
+    v_pax_last TEXT;
+    v_pax_full TEXT;
+BEGIN
+    -- Validaciones
+    IF p_acting_user_id IS NULL OR p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public."User" WHERE id = p_acting_user_id) THEN
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la actualización de la factura. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM public."Invoices" WHERE id = p_id) THEN
+        p_mensaje_resultado := 'ERROR: La factura con ID ' || p_id || ' no existe.';
+        RETURN;
+    END IF;
+
+    IF NULLIF(p_data->>'clientId', '') IS NULL THEN
+        p_mensaje_resultado := 'ERROR: El campo Cliente es obligatorio.';
+        RETURN;
+    END IF;
+
+    IF p_data->'items' IS NULL OR jsonb_array_length(p_data->'items') = 0 THEN
+        p_mensaje_resultado := 'ERROR: La factura debe tener al menos un producto.';
+        RETURN;
+    END IF;
+
+    -- Validación de variables obligatorias específicas del cliente para Facturas
+    v_client_id := NULLIF(p_data->>'clientId', '')::INT;
+    IF v_client_id IS NOT NULL THEN
+        SELECT "mandatoryVariables" INTO v_client_mandatory_vars
+        FROM public."Client"
+        WHERE id = v_client_id;
+
+        IF v_client_mandatory_vars IS NOT NULL THEN
+            IF jsonb_typeof(v_client_mandatory_vars) = 'object' AND v_client_mandatory_vars ? 'invoice' AND jsonb_typeof(v_client_mandatory_vars->'invoice') = 'array' THEN
+                v_client_mandatory_vars := v_client_mandatory_vars->'invoice';
+            ELSIF jsonb_typeof(v_client_mandatory_vars) = 'object' AND v_client_mandatory_vars ? 'invoices' AND jsonb_typeof(v_client_mandatory_vars->'invoices') = 'array' THEN
+                v_client_mandatory_vars := v_client_mandatory_vars->'invoices';
+            ELSE
+                v_client_mandatory_vars := '[]'::JSONB;
+            END IF;
+        END IF;
+
+        IF v_client_mandatory_vars IS NOT NULL AND jsonb_typeof(v_client_mandatory_vars) = 'array' AND jsonb_array_length(v_client_mandatory_vars) > 0 THEN
+            FOR v_client_var_id_text IN SELECT jsonb_array_elements_text(v_client_mandatory_vars)
+            LOOP
+                v_req_var_id := v_client_var_id_text::INT;
+                
+                SELECT "name" INTO v_req_var_name FROM public."MasterVariable" WHERE id = v_req_var_id;
+                v_req_var_name := COALESCE(v_req_var_name, 'Variable #' || v_req_var_id);
+
+                FOR v_item_json IN SELECT jsonb_array_elements(p_data->'items')
+                LOOP
+                    v_item_prod_id := NULLIF(v_item_json->>'productId', '')::INT;
+                    IF v_item_prod_id IS NOT NULL THEN
+                        SELECT "description" INTO v_item_prod_desc FROM public."Product" WHERE id = v_item_prod_id;
+                    ELSE
+                        v_item_prod_desc := NULL;
+                    END IF;
+                    v_item_prod_desc := COALESCE(v_item_prod_desc, COALESCE(v_item_json->>'description', COALESCE(v_item_json->>'itemDescription', COALESCE(v_item_json->>'ticketCode', 'Producto #' || COALESCE(v_item_prod_id::TEXT, '1')))));
+
+                    SELECT EXISTS (
+                        SELECT 1 FROM jsonb_to_recordset(v_item_json->'variables') AS v("masterVariableId" INT, value TEXT)
+                        WHERE v."masterVariableId" = v_req_var_id AND NULLIF(trim(v.value), '') IS NOT NULL
+                    ) INTO v_has_var;
+
+                    IF NOT v_has_var THEN
+                        p_mensaje_resultado := 'ERROR: El cliente requiere completar la variable adicional "' || v_req_var_name || '" en el producto "' || v_item_prod_desc || '".';
+                        RETURN;
+                    END IF;
+                END LOOP;
+            END LOOP;
+        END IF;
+    END IF;
+
+    -- Obtener decimales de la moneda
+    v_decimals := COALESCE(public.fn_obtener_decimales_moneda(p_data->>'currency'), 2);
+
+    UPDATE public."Invoices" SET
+        "clientId" = NULLIF(p_data->>'clientId', '')::INT,
+        "currency" = p_data->>'currency',
+        "exchangeRate" = NULLIF(p_data->>'exchangeRate', '')::FLOAT,
+        "branchId" = NULLIF(p_data->>'branchId', '')::INT,
+        "implantId" = NULLIF(p_data->>'implantId', '')::INT,
+        "sellerId" = NULLIF(p_data->>'sellerId', '')::INT,
+        "ticketPrinterId" = NULLIF(p_data->>'ticketPrinterId', '')::INT,
+        "commissionPercentage" = NULLIF(p_data->>'commissionPercentage', '')::FLOAT,
+        "chargesAndTaxes" = COALESCE(ROUND(NULLIF(p_data->>'chargesAndTaxes', '')::numeric, v_decimals)::double precision, 0.0),
+        "totalAmount" = COALESCE(ROUND(NULLIF(p_data->>'totalAmount', '')::numeric, v_decimals)::double precision, 0.0),
+        "state" = COALESCE(p_data->>'state', 'Nuevo'),
+        "date" = CURRENT_TIMESTAMP,
+        "fuente" = NULLIF(p_data->>'fuente', ''),
+        "serie" = NULLIF(p_data->>'serie', ''),
+        "consecutivo" = NULLIF(p_data->>'consecutivo', ''),
+        "observations" = p_data->>'observations'
+    WHERE id = p_id;
+
+    DELETE FROM public."InvoicesProductCombo" WHERE "invoiceId" = p_id;
+    FOR v_combo IN SELECT * FROM jsonb_to_recordset(p_data->'combos') AS x("comboId" INT, "id" INT)
+    LOOP
+        INSERT INTO public."InvoicesProductCombo" ("invoiceId", "comboId")
+        VALUES (p_id, COALESCE(v_combo."comboId", v_combo.id));
+    END LOOP;
+
+    DELETE FROM public."InvoicesProductItinerary" WHERE "invoiceProductId" IN (SELECT id FROM public."InvoicesProduct" WHERE "invoiceId" = p_id);
+    DELETE FROM public."InvoicesProductPayment" WHERE "invoiceProductId" IN (SELECT id FROM public."InvoicesProduct" WHERE "invoiceId" = p_id);
+    DELETE FROM public."InvoicesProduct" WHERE "invoiceId" = p_id;
+    FOR v_item IN SELECT * FROM jsonb_to_recordset(p_data->'items') AS x(
+                      "productId" INT, "ticketCode" TEXT, "type" TEXT, "description" TEXT,
+                      quantity INT, price FLOAT, cost FLOAT, "providerId" TEXT, "prestadoraId" TEXT,
+                      "checkIn" TEXT, "checkOut" TEXT, "nights" INT, "mainTaxId" TEXT,
+                      "paxAdults" INT, "paxChildren" INT, "serviceType" TEXT, "destination" TEXT,
+                      "reservationCode" TEXT, "sellerCommission" FLOAT, "ticketPrinterCommission" FLOAT,
+                      "comboId" TEXT, "appliedTaxes" JSONB, "passengers" JSONB, "variables" JSONB, "inNationality" INT,
+                      "servicios" TEXT, "itemDescription" TEXT, "itinerary" TEXT, "class" TEXT, "airline" TEXT, "ticketTypeId" TEXT, "payments" JSONB, "itinerariesItineraryList" JSONB,
+                      "providerDueDate" TEXT, "providerInvoice" TEXT
+                  )
+    LOOP
+        -- 1. Lógica de Producto Al Vuelo
+        IF v_item."productId" IS NULL AND v_item."ticketCode" IS NOT NULL THEN
+            SELECT id INTO v_real_product_id FROM public."Product" WHERE code = v_item."ticketCode";
+            
+            IF v_real_product_id IS NULL THEN
+                CALL public.spProductoCrear(
+                    v_item."ticketCode",
+                    COALESCE(v_item."type", 'Tiquete'),
+                    COALESCE(v_item."description", 'Tiquete ' || v_item."ticketCode"),
+                    COALESCE(v_item.price, 0),
+                    COALESCE(v_item.cost, 0),
+                    NULL, 
+                    COALESCE(v_item."serviceType", 'Aire'),
+                    p_acting_user_id,
+                    v_real_product_id,
+                    v_temp_msg
+                );
+                IF v_temp_msg LIKE 'ERROR%' THEN
+                    p_mensaje_resultado := v_temp_msg;
+                    RETURN;
+                END IF;
+            END IF;
+        ELSE
+            v_real_product_id := v_item."productId";
+        END IF;
+
+        IF v_real_product_id IS NULL THEN
+            p_mensaje_resultado := 'ERROR: Todos los productos deben tener un producto seleccionado o un ticketCode.';
+            RETURN;
+        END IF;
+
+        -- 2. Validación de Unicidad para Aire/Tiquete por número de tiquete (ticketCode)
+        IF v_item."ticketCode" IS NOT NULL AND TRIM(v_item."ticketCode") <> '' AND TRIM(v_item."ticketCode") <> 'TAN' THEN
+            SELECT inv."internalNumber" INTO v_existing_invoice_number
+            FROM public."InvoicesProduct" ip
+            JOIN public."Invoices" inv ON ip."invoiceId" = inv.id
+            WHERE ip."ticketCode" = TRIM(v_item."ticketCode") AND inv.id <> p_id
+            LIMIT 1;
+
+            IF v_existing_invoice_number IS NOT NULL THEN
+                p_mensaje_resultado := 'ERROR: El tiquete N° ' || TRIM(v_item."ticketCode") || ' ya está facturado en la factura ' || v_existing_invoice_number;
+                RETURN;
+            END IF;
+        END IF;
+
+        -- 3. Inserción de Producto
+        INSERT INTO public."InvoicesProduct" (
+            "invoiceId", "productId", "ticketCode", "quantity", "price", "cost", "providerId", "prestadoraId",
+            "checkInDate", "checkOutDate", "nights", "paxAdults", "paxChildren",
+            "serviceType", "destination", "reservationCode", "sellerCommission", 
+            "ticketPrinterCommission", "comboId", "mainTaxId", "inNationality",
+            "servicios", "descripcion", "itinerary", "class", "airline", "ticketTypeId",
+            "providerDueDate", "providerInvoice"
+        ) VALUES (
+            p_id, v_real_product_id, NULLIF(TRIM(v_item."ticketCode"), ''), COALESCE(v_item.quantity, 1), 
+            COALESCE(ROUND(v_item.price::numeric, v_decimals)::double precision, 0), 
+            COALESCE(ROUND(v_item.cost::numeric, v_decimals)::double precision, 0), 
+            NULLIF(v_item."providerId", '')::INT, NULLIF(v_item."prestadoraId", '')::INT,
+            CASE WHEN v_item."checkIn" IS NOT NULL AND v_item."checkIn" <> '' THEN v_item."checkIn"::TIMESTAMP ELSE NULL END,
+            CASE WHEN v_item."checkOut" IS NOT NULL AND v_item."checkOut" <> '' THEN v_item."checkOut"::TIMESTAMP ELSE NULL END,
+            v_item.nights, v_item."paxAdults", v_item."paxChildren",
+            v_item."serviceType", v_item."destination", v_item."reservationCode", 
+            ROUND(v_item."sellerCommission"::numeric, v_decimals)::double precision,
+            ROUND(v_item."ticketPrinterCommission"::numeric, v_decimals)::double precision, 
+            NULLIF(v_item."comboId", '')::INT, NULLIF(v_item."mainTaxId", '')::INT, COALESCE(v_item."inNationality", 1),
+            v_item."servicios", COALESCE(v_item."itemDescription", v_item."description"), v_item."itinerary", v_item."class", v_item."airline", NULLIF(v_item."ticketTypeId", '')::INT,
+            CASE WHEN v_item."providerDueDate" IS NOT NULL AND v_item."providerDueDate" <> '' THEN v_item."providerDueDate"::TIMESTAMP ELSE NULL END,
+            v_item."providerInvoice"
+        ) RETURNING id INTO v_invoice_product_id;
+
+        IF v_item.passengers IS NOT NULL THEN
+            FOR v_pax IN SELECT * FROM jsonb_to_recordset(v_item.passengers) AS x("firstName" TEXT, "lastName" TEXT, name TEXT, document TEXT)
+            LOOP
+                v_pax_first := NULLIF(TRIM(v_pax."firstName"), '');
+                v_pax_last := NULLIF(TRIM(v_pax."lastName"), '');
+                IF v_pax_first IS NULL AND v_pax_last IS NULL AND NULLIF(TRIM(v_pax.name), '') IS NOT NULL THEN
+                    IF POSITION(' ' IN TRIM(v_pax.name)) = 0 THEN
+                        v_pax_first := TRIM(v_pax.name);
+                        v_pax_last := '';
+                    ELSE
+                        v_pax_first := SPLIT_PART(TRIM(v_pax.name), ' ', 1);
+                        v_pax_last := SUBSTRING(TRIM(v_pax.name) FROM POSITION(' ' IN TRIM(v_pax.name)) + 1);
+                    END IF;
+                END IF;
+                v_pax_full := COALESCE(NULLIF(TRIM(COALESCE(v_pax_first, '') || ' ' || COALESCE(v_pax_last, '')), ''), v_pax.name, '');
+
+                INSERT INTO public."InvoicesProductPasenger" ("invoiceProductId", "firstName", "lastName", "name", "document")
+                VALUES (v_invoice_product_id, v_pax_first, v_pax_last, v_pax_full, COALESCE(v_pax.document, ''));
+            END LOOP;
+        END IF;
+
+        IF v_item."appliedTaxes" IS NOT NULL THEN
+            FOR v_tax IN SELECT * FROM jsonb_to_recordset(v_item."appliedTaxes") AS x("chargeAndTaxId" INT, "explicitAmount" FLOAT)
+            LOOP
+                INSERT INTO public."InvoicesProductTax" (
+                    "invoiceProductId", "chargeAndTaxId", "valueSnapshot", "valueTypeSnapshot", "explicitAmount", "isMain"
+                )
+                SELECT v_invoice_product_id, ct.id, ct.value, ct."valueType", 
+                       ROUND(v_tax."explicitAmount"::numeric, v_decimals)::double precision, 
+                       CASE WHEN NULLIF(v_item."mainTaxId", '')::INT = ct.id THEN TRUE ELSE FALSE END
+                FROM public."ChargeAndTax" ct
+                WHERE ct.id = v_tax."chargeAndTaxId";
+            END LOOP;
+        END IF;
+
+        IF v_item.variables IS NOT NULL THEN
+            FOR v_var IN SELECT * FROM jsonb_to_recordset(v_item.variables) AS x("masterVariableId" INT, value TEXT)
+            LOOP
+                INSERT INTO public."InvoicesProductVariable" ("invoiceProductId", "masterVariableId", "value")
+                VALUES (v_invoice_product_id, v_var."masterVariableId", v_var.value);
+            END LOOP;
+        END IF;
+
+        IF v_item.payments IS NOT NULL THEN
+            FOR v_payment IN SELECT * FROM jsonb_to_recordset(v_item.payments) AS x(amount FLOAT, "paymentMethod" TEXT, "reference" TEXT, "date" TEXT, "creditCardId" INT, "cardNumber" TEXT, "authorizationCode" TEXT, "voucher" TEXT, "expirationDate" TEXT)
+            LOOP
+                INSERT INTO public."InvoicesProductPayment" ("invoiceProductId", "amount", "paymentMethod", "reference", "date", "creditCardId", "cardNumber", "authorizationCode", "voucher", "expirationDate")
+                VALUES (
+                    v_invoice_product_id, 
+                    ROUND(v_payment.amount::numeric, v_decimals)::double precision, 
+                    v_payment."paymentMethod", v_payment.reference, 
+                    CASE WHEN v_payment."date" IS NOT NULL AND v_payment."date" <> '' THEN v_payment."date"::TIMESTAMP ELSE CURRENT_TIMESTAMP END, 
+                    v_payment."creditCardId", v_payment."cardNumber", v_payment."authorizationCode", v_payment."voucher", v_payment."expirationDate"
+                );
+            END LOOP;
+        END IF;
+
+        IF v_item."itinerariesItineraryList" IS NOT NULL THEN
+            FOR v_itinerary IN SELECT * FROM jsonb_to_recordset(v_item."itinerariesItineraryList") AS x(origin TEXT, destination TEXT, class TEXT, "checkInDate" TEXT, "checkOutDate" TEXT, "prestadoraCode" TEXT, "farebasis" TEXT, "Numflight" TEXT, "Typeflight" TEXT, "amount" FLOAT, "co2" NUMERIC, orden INT)
+            LOOP
+                INSERT INTO public."InvoicesProductItinerary" ("invoiceProductId", "origin", "destination", "class", "checkInDate", "checkOutDate", "prestadoraCode", "farebasis", "Numflight", "Typeflight", "amount", "co2", "orden")
+                VALUES (
+                    v_invoice_product_id, v_itinerary.origin, v_itinerary.destination, v_itinerary.class, 
+                    CASE WHEN v_itinerary."checkInDate" IS NOT NULL AND v_itinerary."checkInDate" <> '' THEN v_itinerary."checkInDate"::TIMESTAMP ELSE NULL END, 
+                    CASE WHEN v_itinerary."checkOutDate" IS NOT NULL AND v_itinerary."checkOutDate" <> '' THEN v_itinerary."checkOutDate"::TIMESTAMP ELSE NULL END, 
+                    COALESCE(v_itinerary."prestadoraCode", ''), COALESCE(v_itinerary."farebasis", ''), v_itinerary."Numflight", v_itinerary."Typeflight", 
+                    ROUND(COALESCE(v_itinerary."amount", 0)::numeric, v_decimals)::double precision, 
+                    v_itinerary."co2", v_itinerary.orden
+                );
+            END LOOP;
+        END IF;
+
+    END LOOP;
+
+    -- Calcular y actualizar el totalAmount
+    UPDATE public."Invoices"
+    SET "totalAmount" = ROUND((
+        COALESCE((
+            SELECT SUM(COALESCE(ip."price" * ip."quantity", 0))
+            FROM public."InvoicesProduct" ip
+            WHERE ip."invoiceId" = p_id
+        ), 0)
+        + COALESCE("chargesAndTaxes", 0) 
+        + COALESCE((
+            SELECT SUM(ipt."explicitAmount")
+            FROM public."InvoicesProductTax" ipt
+            JOIN public."InvoicesProduct" ip ON ipt."invoiceProductId" = ip.id
+            WHERE ip."invoiceId" = p_id
+        ), 0)
+    )::numeric, v_decimals)::double precision
+    WHERE id = p_id;
+
+    p_mensaje_resultado := 'SUCCESS: Factura ' || p_id || ' actualizada correctamente.';
+
+EXCEPTION
+    WHEN OTHERS THEN
+        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+END;
 $$;
 
 
@@ -10340,6 +12967,7 @@ DECLARE
     v_existing_invoice_number TEXT;
     v_temp_msg TEXT;
     v_decimals INT;
+    v_padding INT;
     v_fuente TEXT;
     v_serie TEXT;
     v_consecutivo TEXT;
@@ -10356,10 +12984,31 @@ DECLARE
     v_serie_val TEXT;
     v_consec_val TEXT;
     v_consec_num BIGINT;
+    v_date TIMESTAMP;
+    v_due_date TIMESTAMP;
+    v_credit_days INT;
+    v_client_id INT;
+    -- Variables para validación de variables obligatorias específicas del cliente
+    v_client_mandatory_vars JSONB;
+    v_client_var_id_text TEXT;
+    v_pax_first TEXT;
+    v_pax_last TEXT;
+    v_pax_full TEXT;
+    v_req_var_id INT;
+    v_req_var_name TEXT;
+    v_item_json JSONB;
+    v_item_prod_id INT;
+    v_item_prod_desc TEXT;
+    v_has_var BOOLEAN;
 BEGIN
     -- ----------------------------------------------------
     -- FASE 1: PRE-VALIDACIONES OBLIGATORIAS (Síncrona sin modificar BD)
     -- ----------------------------------------------------
+    IF p_acting_user_id IS NULL OR p_acting_user_id <= 0 OR NOT EXISTS (SELECT 1 FROM public."User" WHERE id = p_acting_user_id) THEN
+        p_mensaje_resultado := 'ERROR: No se pudo identificar el usuario que ejecuta la creación de la factura. Por favor inicie sesión nuevamente.';
+        RETURN;
+    END IF;
+
     IF NULLIF(p_data->>'clientId', '') IS NULL THEN
         p_mensaje_resultado := 'ERROR: El campo Cliente es obligatorio.';
         RETURN;
@@ -10370,55 +13019,132 @@ BEGIN
         RETURN;
     END IF;
 
+    -- Validación de variables obligatorias específicas del cliente para Facturas
+    v_client_id := NULLIF(p_data->>'clientId', '')::INT;
+    IF v_client_id IS NOT NULL THEN
+        SELECT "mandatoryVariables" INTO v_client_mandatory_vars
+        FROM public."Client"
+        WHERE id = v_client_id;
+
+        IF v_client_mandatory_vars IS NOT NULL THEN
+            IF jsonb_typeof(v_client_mandatory_vars) = 'object' AND v_client_mandatory_vars ? 'invoice' AND jsonb_typeof(v_client_mandatory_vars->'invoice') = 'array' THEN
+                v_client_mandatory_vars := v_client_mandatory_vars->'invoice';
+            ELSIF jsonb_typeof(v_client_mandatory_vars) = 'object' AND v_client_mandatory_vars ? 'invoices' AND jsonb_typeof(v_client_mandatory_vars->'invoices') = 'array' THEN
+                v_client_mandatory_vars := v_client_mandatory_vars->'invoices';
+            ELSE
+                v_client_mandatory_vars := '[]'::JSONB;
+            END IF;
+        END IF;
+
+        IF v_client_mandatory_vars IS NOT NULL AND jsonb_typeof(v_client_mandatory_vars) = 'array' AND jsonb_array_length(v_client_mandatory_vars) > 0 THEN
+            FOR v_client_var_id_text IN SELECT jsonb_array_elements_text(v_client_mandatory_vars)
+            LOOP
+                v_req_var_id := v_client_var_id_text::INT;
+                
+                SELECT "name" INTO v_req_var_name FROM public."MasterVariable" WHERE id = v_req_var_id;
+                v_req_var_name := COALESCE(v_req_var_name, 'Variable #' || v_req_var_id);
+
+                FOR v_item_json IN SELECT jsonb_array_elements(p_data->'items')
+                LOOP
+                    v_item_prod_id := NULLIF(v_item_json->>'productId', '')::INT;
+                    IF v_item_prod_id IS NOT NULL THEN
+                        SELECT "description" INTO v_item_prod_desc FROM public."Product" WHERE id = v_item_prod_id;
+                    ELSE
+                        v_item_prod_desc := NULL;
+                    END IF;
+                    v_item_prod_desc := COALESCE(v_item_prod_desc, COALESCE(v_item_json->>'description', COALESCE(v_item_json->>'itemDescription', COALESCE(v_item_json->>'ticketCode', 'Producto #' || COALESCE(v_item_prod_id::TEXT, '1')))));
+
+                    SELECT EXISTS (
+                        SELECT 1 FROM jsonb_to_recordset(v_item_json->'variables') AS v("masterVariableId" INT, value TEXT)
+                        WHERE v."masterVariableId" = v_req_var_id AND NULLIF(trim(v.value), '') IS NOT NULL
+                    ) INTO v_has_var;
+
+                    IF NOT v_has_var THEN
+                        p_mensaje_resultado := 'ERROR: El cliente requiere completar la variable adicional "' || v_req_var_name || '" en el producto "' || v_item_prod_desc || '".';
+                        RETURN;
+                    END IF;
+                END LOOP;
+            END LOOP;
+        END IF;
+    END IF;
+
     v_branch_id := NULLIF(p_data->>'branchId', '')::INT;
+    IF v_branch_id IS NULL THEN
+        SELECT id INTO v_branch_id FROM public."Branch" ORDER BY id ASC LIMIT 1;
+    END IF;
     v_implant_id := NULLIF(p_data->>'implantId', '')::INT;
 
     -- Obtener decimales de la moneda
-    v_decimals := public.fn_obtener_decimales_moneda(p_data->>'currency');
+    v_decimals := COALESCE(public.fn_obtener_decimales_moneda(p_data->>'currency'), 2);
 
     v_resolution_id := NULLIF(p_data->>'resolutionId', '')::INT;
 
-    v_internal_number := 'INV-' || to_char(CURRENT_DATE, 'YYYYMMDD') || '-' || floor(random() * 1000)::text;
+    v_internal_number := NULL;
 
     v_fuente := NULLIF(p_data->>'fuente', '');
     v_serie := NULLIF(p_data->>'serie', '');
     v_consecutivo := NULLIF(p_data->>'consecutivo', '');
 
-    -- Lógica de asignación de consecutivo automático desde SysConsecutivo si consecutivo es nulo o vacío
+    -- Lógica de asignación de consecutivo automático desde TransactionConsecutive / SysConsecutivo
     IF v_consecutivo IS NULL THEN
-        v_billing_code := COALESCE(
-            NULLIF(p_data->>'codigo', ''), 
-            NULLIF(p_data->>'codigoFacturacion', ''), 
-            NULLIF(p_data->>'billingCode', ''), 
-            v_fuente, 
-            'FACT'
-        );
-
-        SELECT id, NULLIF(fuente, ''), NULLIF(serie, '') 
-        INTO v_consec_id, v_fuente, v_serie
-        FROM public."SysConsecutivo"
-        WHERE LOWER(codigo) = LOWER(v_billing_code)
-           OR (v_branch_id IS NOT NULL AND "branchId" = v_branch_id AND ("implantId" IS NULL OR "implantId" = v_implant_id))
+        SELECT id, NULLIF(NULLIF(TRIM(prefix), '-'), ''), COALESCE("currentNumber", COALESCE("initialNumber", 1)), COALESCE(padding, 4)
+        INTO v_consec_id, v_serie_val, v_consec_num, v_padding
+        FROM public."TransactionConsecutive"
+        WHERE UPPER("transactionType") IN ('INVOICE', 'FACTURA', 'FACTURACION')
+          AND "isActive" = true
+          AND (v_branch_id IS NULL OR "branchId" = v_branch_id)
+          AND (v_implant_id IS NULL OR "implantId" = v_implant_id)
         ORDER BY 
-            (CASE WHEN LOWER(codigo) = LOWER(v_billing_code) THEN 1 ELSE 2 END),
             (CASE WHEN "implantId" IS NOT NULL THEN 1 WHEN "branchId" IS NOT NULL THEN 2 ELSE 3 END),
             id DESC
-        LIMIT 1;
+        LIMIT 1
+        FOR UPDATE;
 
         IF v_consec_id IS NOT NULL THEN
-            UPDATE public."SysConsecutivo"
-            SET consecutivo = consecutivo + 1,
+            v_consecutivo := LPAD(v_consec_num::TEXT, COALESCE(v_padding, 4), '0');
+            IF v_serie IS NULL AND v_serie_val IS NOT NULL THEN
+                v_serie := v_serie_val;
+            END IF;
+
+            UPDATE public."TransactionConsecutive"
+            SET "currentNumber" = "currentNumber" + 1,
                 "updatedAt" = CURRENT_TIMESTAMP
-            WHERE id = v_consec_id
-            RETURNING consecutivo INTO v_next_num;
-
-            v_consecutivo := LPAD(v_next_num::TEXT, 8, '0');
+            WHERE id = v_consec_id;
         ELSE
-            SELECT COALESCE(MAX(consecutivo::BIGINT), 0) + 1 INTO v_next_num 
-            FROM public."Invoices" 
-            WHERE consecutivo ~ '^[0-9]+$';
+            v_billing_code := COALESCE(
+                NULLIF(p_data->>'codigo', ''), 
+                NULLIF(p_data->>'codigoFacturacion', ''), 
+                NULLIF(p_data->>'billingCode', ''), 
+                v_fuente, 
+                'FACT'
+            );
 
-            v_consecutivo := LPAD(v_next_num::TEXT, 8, '0');
+            SELECT id, NULLIF(fuente, ''), NULLIF(serie, '') 
+            INTO v_consec_id, v_fuente, v_serie
+            FROM public."SysConsecutivo"
+            WHERE LOWER(codigo) = LOWER(v_billing_code)
+               OR (v_branch_id IS NOT NULL AND "branchId" = v_branch_id AND ("implantId" IS NULL OR "implantId" = v_implant_id))
+            ORDER BY 
+                (CASE WHEN LOWER(codigo) = LOWER(v_billing_code) THEN 1 ELSE 2 END),
+                (CASE WHEN "implantId" IS NOT NULL THEN 1 WHEN "branchId" IS NOT NULL THEN 2 ELSE 3 END),
+                id DESC
+            LIMIT 1;
+
+            IF v_consec_id IS NOT NULL THEN
+                UPDATE public."SysConsecutivo"
+                SET consecutivo = consecutivo + 1,
+                    "updatedAt" = CURRENT_TIMESTAMP
+                WHERE id = v_consec_id
+                RETURNING consecutivo INTO v_next_num;
+
+                v_consecutivo := LPAD(v_next_num::TEXT, 8, '0');
+            ELSE
+                SELECT COALESCE(MAX(consecutivo::BIGINT), 0) + 1 INTO v_next_num 
+                FROM public."Invoices" 
+                WHERE consecutivo ~ '^[0-9]+$';
+
+                v_consecutivo := LPAD(v_next_num::TEXT, 8, '0');
+            END IF;
         END IF;
     END IF;
 
@@ -10592,19 +13318,37 @@ BEGIN
         END;
 
         v_fuente_val := COALESCE(NULLIF(p_data->>'fuente', ''), 'FE');
+        v_client_id := NULLIF(p_data->>'clientId', '')::INT;
+
+        IF NULLIF(p_data->>'date', '') IS NOT NULL THEN
+            v_date := (p_data->>'date')::TIMESTAMP;
+        ELSE
+            v_date := CURRENT_TIMESTAMP;
+        END IF;
+
+        IF NULLIF(p_data->>'dueDate', '') IS NOT NULL THEN
+            v_due_date := (p_data->>'dueDate')::TIMESTAMP;
+        ELSE
+            SELECT COALESCE("creditDays", 0) INTO v_credit_days FROM public."Client" WHERE id = v_client_id;
+            IF v_credit_days IS NOT NULL AND v_credit_days > 0 THEN
+                v_due_date := v_date + (v_credit_days || ' days')::INTERVAL;
+            ELSE
+                v_due_date := v_date;
+            END IF;
+        END IF;
 
         -- Inserción de la Factura Cabecera
         INSERT INTO public."Invoices" (
-            "internalNumber", "date", "clientId", "currency", "exchangeRate", 
+            "internalNumber", "date", "dueDate", "clientId", "currency", "exchangeRate", 
             "branchId", "implantId", "sellerId", "ticketPrinterId", 
             "baseCommissionable", "commissionPercentage", "chargesAndTaxes", 
-            "totalAmount", "userId", "state", "fuente", "serie", "consecutivo"
+            "totalAmount", "userId", "state", "fuente", "serie", "consecutivo", "observations"
         ) VALUES (
-            v_internal_number, CURRENT_TIMESTAMP, NULLIF(p_data->>'clientId', '')::INT, p_data->>'currency', COALESCE(NULLIF(p_data->>'exchangeRate', '')::FLOAT, 1.0),
+            v_internal_number, v_date, v_due_date, v_client_id, p_data->>'currency', COALESCE(NULLIF(p_data->>'exchangeRate', '')::FLOAT, 1.0),
             v_branch_id, v_implant_id, NULLIF(p_data->>'sellerId', '')::INT, NULLIF(p_data->>'ticketPrinterId', '')::INT,
             0, COALESCE(NULLIF(p_data->>'commissionPercentage', '')::FLOAT, 0.0), COALESCE(ROUND(NULLIF(p_data->>'chargesAndTaxes', '')::numeric, v_decimals)::double precision, 0.0),
             COALESCE(ROUND(NULLIF(p_data->>'totalAmount', '')::numeric, v_decimals)::double precision, 0.0), p_acting_user_id, 'NUEVO',
-            v_fuente_val, v_serie_val, v_consec_val
+            v_fuente_val, v_serie_val, v_consec_val, NULLIF(p_data->>'observations', '')
         ) RETURNING id INTO v_invoice_id;
 
         FOR v_combo IN SELECT * FROM jsonb_to_recordset(p_data->'combos') AS x("comboId" INT, "id" INT)
@@ -10620,7 +13364,8 @@ BEGIN
                           "paxAdults" INT, "paxChildren" INT, "serviceType" TEXT, "destination" TEXT,
                           "reservationCode" TEXT, "sellerCommission" FLOAT, "ticketPrinterCommission" FLOAT,
                           "comboId" TEXT, "appliedTaxes" JSONB, "passengers" JSONB, "variables" JSONB, "inNationality" INT,
-                          "servicios" TEXT, "itemDescription" TEXT, "itinerary" TEXT, "class" TEXT, "airline" TEXT, "ticketTypeId" TEXT, "payments" JSONB, "itinerariesItineraryList" JSONB
+                          "servicios" TEXT, "itemDescription" TEXT, "itinerary" TEXT, "class" TEXT, "airline" TEXT, "ticketTypeId" TEXT, "payments" JSONB, "itinerariesItineraryList" JSONB,
+                          "providerDueDate" TEXT, "providerInvoice" TEXT
                       )
         LOOP
             -- 1. Lógica de Producto Al Vuelo
@@ -10671,11 +13416,12 @@ BEGIN
                 "checkInDate", "checkOutDate", "nights", "paxAdults", "paxChildren",
                 "serviceType", "destination", "reservationCode", "sellerCommission", 
                 "ticketPrinterCommission", "comboId", "mainTaxId", "inNationality",
-                "servicios", "descripcion", "itinerary", "class", "airline", "ticketTypeId"
+                "servicios", "descripcion", "itinerary", "class", "airline", "ticketTypeId",
+                "providerDueDate", "providerInvoice"
             ) VALUES (
-                v_invoice_id, v_real_product_id, NULLIF(TRIM(v_item."ticketCode"), ''), v_item.quantity, 
-                ROUND(v_item.price::numeric, v_decimals)::double precision, 
-                ROUND(v_item.cost::numeric, v_decimals)::double precision, 
+                v_invoice_id, v_real_product_id, NULLIF(TRIM(v_item."ticketCode"), ''), COALESCE(v_item.quantity, 1), 
+                COALESCE(ROUND(v_item.price::numeric, v_decimals)::double precision, 0), 
+                COALESCE(ROUND(v_item.cost::numeric, v_decimals)::double precision, 0), 
                 NULLIF(v_item."providerId", '')::INT, NULLIF(v_item."prestadoraId", '')::INT,
                 CASE WHEN v_item."checkIn" IS NOT NULL AND v_item."checkIn" <> '' THEN v_item."checkIn"::TIMESTAMP ELSE NULL END,
                 CASE WHEN v_item."checkOut" IS NOT NULL AND v_item."checkOut" <> '' THEN v_item."checkOut"::TIMESTAMP ELSE NULL END,
@@ -10684,14 +13430,29 @@ BEGIN
                 ROUND(v_item."sellerCommission"::numeric, v_decimals)::double precision,
                 ROUND(v_item."ticketPrinterCommission"::numeric, v_decimals)::double precision, 
                 NULLIF(v_item."comboId", '')::INT, NULLIF(v_item."mainTaxId", '')::INT, COALESCE(v_item."inNationality", 1),
-                v_item."servicios", COALESCE(v_item."itemDescription", v_item."description"), v_item."itinerary", v_item."class", v_item."airline", NULLIF(v_item."ticketTypeId", '')::INT
+                v_item."servicios", COALESCE(v_item."itemDescription", v_item."description"), v_item."itinerary", v_item."class", v_item."airline", NULLIF(v_item."ticketTypeId", '')::INT,
+                CASE WHEN v_item."providerDueDate" IS NOT NULL AND v_item."providerDueDate" <> '' THEN v_item."providerDueDate"::TIMESTAMP ELSE NULL END,
+                v_item."providerInvoice"
             ) RETURNING id INTO v_invoice_product_id;
 
             IF v_item.passengers IS NOT NULL THEN
-                FOR v_pax IN SELECT * FROM jsonb_to_recordset(v_item.passengers) AS x(name TEXT, document TEXT)
+                FOR v_pax IN SELECT * FROM jsonb_to_recordset(v_item.passengers) AS x("firstName" TEXT, "lastName" TEXT, name TEXT, document TEXT)
                 LOOP
-                    INSERT INTO public."InvoicesProductPasenger" ("invoiceProductId", "name", "document")
-                    VALUES (v_invoice_product_id, v_pax.name, v_pax.document);
+                    v_pax_first := NULLIF(TRIM(v_pax."firstName"), '');
+                    v_pax_last := NULLIF(TRIM(v_pax."lastName"), '');
+                    IF v_pax_first IS NULL AND v_pax_last IS NULL AND NULLIF(TRIM(v_pax.name), '') IS NOT NULL THEN
+                        IF POSITION(' ' IN TRIM(v_pax.name)) = 0 THEN
+                            v_pax_first := TRIM(v_pax.name);
+                            v_pax_last := '';
+                        ELSE
+                            v_pax_first := SPLIT_PART(TRIM(v_pax.name), ' ', 1);
+                            v_pax_last := SUBSTRING(TRIM(v_pax.name) FROM POSITION(' ' IN TRIM(v_pax.name)) + 1);
+                        END IF;
+                    END IF;
+                    v_pax_full := COALESCE(NULLIF(TRIM(COALESCE(v_pax_first, '') || ' ' || COALESCE(v_pax_last, '')), ''), v_pax.name, '');
+
+                    INSERT INTO public."InvoicesProductPasenger" ("invoiceProductId", "firstName", "lastName", "name", "document")
+                    VALUES (v_invoice_product_id, v_pax_first, v_pax_last, v_pax_full, COALESCE(v_pax.document, ''));
                 END LOOP;
             END IF;
 
@@ -10748,14 +13509,24 @@ BEGIN
 
         END LOOP;
 
-        -- Calcular y actualizar el totalAmount basado en impuestos si aplica
+        -- Calcular y actualizar el totalAmount basado en productos, impuestos y cargos
         UPDATE public."Invoices"
-        SET "totalAmount" = ROUND((COALESCE("chargesAndTaxes", 0) + (
-            SELECT COALESCE(SUM(ipt."explicitAmount"), 0)
-            FROM public."InvoicesProductTax" ipt
-            JOIN public."InvoicesProduct" ip ON ipt."invoiceProductId" = ip.id
-            WHERE ip."invoiceId" = v_invoice_id
-        ))::numeric, v_decimals)::double precision
+        SET "totalAmount" = ROUND(
+            (
+                COALESCE((
+                    SELECT SUM(COALESCE(ip."price" * ip."quantity", 0))
+                    FROM public."InvoicesProduct" ip
+                    WHERE ip."invoiceId" = v_invoice_id
+                ), 0)
+                + COALESCE("chargesAndTaxes", 0)
+                + COALESCE((
+                    SELECT SUM(ipt."explicitAmount")
+                    FROM public."InvoicesProductTax" ipt
+                    JOIN public."InvoicesProduct" ip ON ipt."invoiceProductId" = ip.id
+                    WHERE ip."invoiceId" = v_invoice_id AND NOT COALESCE(ipt."isMain", FALSE)
+                ), 0)
+            )::numeric, v_decimals
+        )::double precision
         WHERE id = v_invoice_id;
 
         p_invoice_id := v_invoice_id;
@@ -11214,7 +13985,7 @@ $$;
 -- Name: spprestadoraactualizar(integer, text, text, text, text, integer, text, boolean, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spprestadoraactualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_category text, IN p_location text, IN p_provider_id integer, IN p_type text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT 1, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spprestadoraactualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_category text, IN p_location text, IN p_provider_id integer, IN p_type text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT NULL::integer, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
     AS $$
 BEGIN
@@ -11240,7 +14011,7 @@ $$;
 -- Name: spprestadoracrear(text, text, text, text, integer, text, boolean, integer, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spprestadoracrear(IN p_code text, IN p_name text, IN p_category text, IN p_location text, IN p_provider_id integer, IN p_type text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT 1, INOUT p_prestadora_id integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spprestadoracrear(IN p_code text, IN p_name text, IN p_category text, IN p_location text, IN p_provider_id integer, IN p_type text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT NULL::integer, INOUT p_prestadora_id integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
     AS $$
 BEGIN
@@ -11328,7 +14099,7 @@ $$;
 -- Name: spproductoeliminar(integer, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spproductoeliminar(IN p_id integer, IN p_acting_user_id integer DEFAULT 1, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spproductoeliminar(IN p_id integer, IN p_acting_user_id integer DEFAULT NULL::integer, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -11367,7 +14138,7 @@ $$;
 -- Name: spproveedoractualizar(integer, text, text, text, jsonb, integer, text, text, boolean, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spproveedoractualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_contact_info text, IN p_commission_config jsonb, IN p_provider_type_id integer, IN p_airline_code text, IN p_sigla text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT 1, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spproveedoractualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_contact_info text, IN p_commission_config jsonb, IN p_provider_type_id integer, IN p_airline_code text, IN p_sigla text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT NULL::integer, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
     AS $$
 BEGIN
@@ -11394,7 +14165,7 @@ $$;
 -- Name: spproveedorcrear(text, text, text, jsonb, integer, text, text, boolean, integer, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spproveedorcrear(IN p_code text, IN p_name text, IN p_contact_info text, IN p_commission_config jsonb, IN p_provider_type_id integer, IN p_airline_code text, IN p_sigla text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT 1, INOUT p_provider_id integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spproveedorcrear(IN p_code text, IN p_name text, IN p_contact_info text, IN p_commission_config jsonb, IN p_provider_type_id integer, IN p_airline_code text, IN p_sigla text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT NULL::integer, INOUT p_provider_id integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
     AS $$
 BEGIN
@@ -11574,7 +14345,7 @@ $$;
 -- Name: spselleractualizar(integer, text, text, text, boolean, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spselleractualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_email text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT 1, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spselleractualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_email text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT NULL::integer, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
     AS $$
 BEGIN
@@ -11602,7 +14373,7 @@ $$;
 -- Name: spsellercrear(text, text, text, boolean, integer, integer, text); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spsellercrear(IN p_code text, IN p_name text, IN p_email text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT 1, INOUT p_seller_id integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
+CREATE PROCEDURE public.spsellercrear(IN p_code text, IN p_name text, IN p_email text, IN p_is_active boolean DEFAULT true, IN p_acting_user_id integer DEFAULT NULL::integer, INOUT p_seller_id integer DEFAULT 0, INOUT p_mensaje_resultado text DEFAULT ''::text)
     LANGUAGE plpgsql
     AS $$
 BEGIN
@@ -11947,48 +14718,49 @@ $$;
 
 
 --
--- Name: spvariableactualizar(integer, text, text, integer, text); Type: PROCEDURE; Schema: public; Owner: -
+-- Name: spvariableactualizar(integer, text, text, integer, text, boolean); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spvariableactualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text)
+CREATE PROCEDURE public.spvariableactualizar(IN p_id integer, IN p_code text, IN p_name text, IN p_acting_user_id integer, INOUT p_mensaje_resultado text, IN p_is_for_all_clients boolean DEFAULT false)
     LANGUAGE plpgsql
-    AS $$
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM public."MasterVariable" WHERE id = p_id) THEN
-        p_mensaje_resultado := 'ERROR: Variable con ID ' || p_id || ' no encontrada.';
-        RETURN;
-    END IF;
-
-    UPDATE public."MasterVariable"
-    SET "code" = p_code,
-        "name" = p_name
-    WHERE id = p_id;
-
-    p_mensaje_resultado := 'SUCCESS: Variable actualizada exitosamente.';
-EXCEPTION
-    WHEN OTHERS THEN
-        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
-END;
+    AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public."MasterVariable" WHERE id = p_id) THEN
+        p_mensaje_resultado := 'ERROR: Variable con ID ' || p_id || ' no encontrada.';
+        RETURN;
+    END IF;
+
+    UPDATE public."MasterVariable"
+    SET "code" = p_code,
+        "name" = p_name,
+        "isForAllClients" = COALESCE(p_is_for_all_clients, false)
+    WHERE id = p_id;
+
+    p_mensaje_resultado := 'SUCCESS: Variable actualizada exitosamente.';
+EXCEPTION
+    WHEN OTHERS THEN
+        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+END;
 $$;
 
 
 --
--- Name: spvariablecrear(text, text, integer, integer, text); Type: PROCEDURE; Schema: public; Owner: -
+-- Name: spvariablecrear(text, text, integer, integer, text, boolean); Type: PROCEDURE; Schema: public; Owner: -
 --
 
-CREATE PROCEDURE public.spvariablecrear(IN p_code text, IN p_name text, IN p_acting_user_id integer, INOUT p_variable_id integer, INOUT p_mensaje_resultado text)
+CREATE PROCEDURE public.spvariablecrear(IN p_code text, IN p_name text, IN p_acting_user_id integer, INOUT p_variable_id integer, INOUT p_mensaje_resultado text, IN p_is_for_all_clients boolean DEFAULT false)
     LANGUAGE plpgsql
-    AS $$
-BEGIN
-    INSERT INTO public."MasterVariable" ("code", "name")
-    VALUES (p_code, p_name)
-    RETURNING id INTO p_variable_id;
-
-    p_mensaje_resultado := 'SUCCESS: Variable creada con ID ' || p_variable_id;
-EXCEPTION
-    WHEN OTHERS THEN
-        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
-END;
+    AS $$
+BEGIN
+    INSERT INTO public."MasterVariable" ("code", "name", "isForAllClients")
+    VALUES (p_code, p_name, COALESCE(p_is_for_all_clients, false))
+    RETURNING id INTO p_variable_id;
+
+    p_mensaje_resultado := 'SUCCESS: Variable creada con ID ' || p_variable_id;
+EXCEPTION
+    WHEN OTHERS THEN
+        p_mensaje_resultado := 'ERROR: ' || SQLERRM;
+END;
 $$;
 
 
@@ -12015,6 +14787,37 @@ $$;
 
 
 --
+-- Name: trg_prevent_commission_history_delete(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.trg_prevent_commission_history_delete() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    RAISE EXCEPTION 'OPERACIÓN PROHIBIDA: Los documentos históricos de liquidaciones, reversiones, ajustes y pagos de comisiones nunca pueden eliminarse físicamente.';
+END;
+$$;
+
+
+--
+-- Name: trg_prevent_quotation_delete(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.trg_prevent_quotation_delete() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    -- Permitir únicamente si una variable de sesión explícita de mantenimiento está activa (para scripts controlados de reseteo)
+    IF CURRENT_SETTING('korex.allow_quotation_delete', true) = 'true' THEN
+        RETURN OLD;
+    END IF;
+
+    RAISE EXCEPTION 'OPERACIÓN PROHIBIDA: Las cotizaciones generadas y guardadas en Korex nunca pueden eliminarse físicamente de la base de datos. Utilice la función de Anulación.';
+END;
+$$;
+
+
+--
 -- Name: Airports; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -12022,7 +14825,7 @@ CREATE TABLE public."Airports" (
     id integer NOT NULL,
     code character varying(10) NOT NULL,
     name character varying(150) NOT NULL,
-    "citiesId" integer NOT NULL,
+    "citiesId" integer,
     "isActive" boolean DEFAULT true NOT NULL
 );
 
@@ -12663,7 +15466,7 @@ CREATE TABLE public."Cities" (
     id integer NOT NULL,
     code character varying(10) NOT NULL,
     name character varying(100) NOT NULL,
-    "countriesId" integer NOT NULL,
+    "countriesId" integer,
     statecode character varying(25),
     iata character varying(10),
     "isActive" boolean DEFAULT true NOT NULL
@@ -12702,7 +15505,8 @@ CREATE TABLE public."Client" (
     address text,
     "mandatoryVariables" jsonb,
     "sellerId" integer,
-    "isActive" boolean DEFAULT true NOT NULL
+    "isActive" boolean DEFAULT true NOT NULL,
+    "creditDays" integer DEFAULT 0
 );
 
 
@@ -12835,6 +15639,449 @@ CREATE SEQUENCE public."Combo_id_seq"
 --
 
 ALTER SEQUENCE public."Combo_id_seq" OWNED BY public."Combo".id;
+
+
+--
+-- Name: CommissionAuditLog; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."CommissionAuditLog" (
+    id integer NOT NULL,
+    "userId" integer NOT NULL,
+    operation character varying(80) NOT NULL,
+    "entityType" character varying(80) NOT NULL,
+    "entityId" character varying(100),
+    "previousValues" jsonb,
+    "newValues" jsonb,
+    reason text,
+    "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: CommissionAuditLog_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."CommissionAuditLog_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: CommissionAuditLog_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public."CommissionAuditLog_id_seq" OWNED BY public."CommissionAuditLog".id;
+
+
+--
+-- Name: CommissionEmailLog; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."CommissionEmailLog" (
+    id integer NOT NULL,
+    "liquidationId" integer,
+    "sellerId" integer,
+    "sellerCode" character varying(50),
+    "recipientEmail" character varying(255) NOT NULL,
+    "periodLabel" character varying(150),
+    "attachmentType" character varying(20) NOT NULL,
+    "attachmentName" character varying(255) NOT NULL,
+    status character varying(30) NOT NULL,
+    "errorMessage" text,
+    "sentBy" integer NOT NULL,
+    "sentAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: CommissionEmailLog_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."CommissionEmailLog_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: CommissionEmailLog_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public."CommissionEmailLog_id_seq" OWNED BY public."CommissionEmailLog".id;
+
+
+--
+-- Name: CommissionLiquidation; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."CommissionLiquidation" (
+    id integer NOT NULL,
+    "liquidationNumber" character varying(100) NOT NULL,
+    "sourceSystem" character varying(20) DEFAULT 'ZEUS'::character varying NOT NULL,
+    "sellerId" integer,
+    "sellerCode" character varying(50),
+    "sellerName" character varying(200) NOT NULL,
+    "periodType" character varying(30) NOT NULL,
+    "periodStart" timestamp(6) without time zone NOT NULL,
+    "periodEnd" timestamp(6) without time zone NOT NULL,
+    "periodLabel" character varying(150) NOT NULL,
+    status character varying(30) DEFAULT 'ACTIVA'::character varying NOT NULL,
+    "isZeroLiquidation" boolean DEFAULT false NOT NULL,
+    "zeroReason" text,
+    observations text,
+    "totalFare" double precision DEFAULT 0 NOT NULL,
+    "totalCommission" double precision DEFAULT 0 NOT NULL,
+    "totalPaid" double precision DEFAULT 0 NOT NULL,
+    "pendingPayment" double precision DEFAULT 0 NOT NULL,
+    "paymentStatus" character varying(30) DEFAULT 'PENDIENTE'::character varying NOT NULL,
+    "parentLiquidationId" integer,
+    "reversalId" integer,
+    "createdBy" integer NOT NULL,
+    "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "updatedAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: CommissionLiquidationAdjustment; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."CommissionLiquidationAdjustment" (
+    id integer NOT NULL,
+    "liquidationId" integer NOT NULL,
+    "liquidationDetailId" integer,
+    "previousPercent" double precision NOT NULL,
+    "newPercent" double precision NOT NULL,
+    "previousAmount" double precision NOT NULL,
+    "newAmount" double precision NOT NULL,
+    reason text NOT NULL,
+    "userId" integer NOT NULL,
+    "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: CommissionLiquidationAdjustment_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."CommissionLiquidationAdjustment_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: CommissionLiquidationAdjustment_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public."CommissionLiquidationAdjustment_id_seq" OWNED BY public."CommissionLiquidationAdjustment".id;
+
+
+--
+-- Name: CommissionLiquidationDetail; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."CommissionLiquidationDetail" (
+    id integer NOT NULL,
+    "liquidationId" integer NOT NULL,
+    "operationId" integer NOT NULL,
+    "invoiceNumber" character varying(100) NOT NULL,
+    "ticketOrService" character varying(255) NOT NULL,
+    "sellerCode" character varying(50),
+    "providerName" character varying(255),
+    "serviceCategory" character varying(30) NOT NULL,
+    "fareAmount" double precision DEFAULT 0 NOT NULL,
+    "appliedRuleId" integer,
+    "appliedPercent" double precision DEFAULT 0 NOT NULL,
+    "commissionAmount" double precision DEFAULT 0 NOT NULL,
+    "originalPercent" double precision,
+    "originalAmount" double precision,
+    "adjustmentReason" text,
+    "adjustedBy" integer,
+    "adjustedAt" timestamp(6) without time zone,
+    "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: CommissionLiquidationDetail_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."CommissionLiquidationDetail_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: CommissionLiquidationDetail_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public."CommissionLiquidationDetail_id_seq" OWNED BY public."CommissionLiquidationDetail".id;
+
+
+--
+-- Name: CommissionLiquidation_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."CommissionLiquidation_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: CommissionLiquidation_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public."CommissionLiquidation_id_seq" OWNED BY public."CommissionLiquidation".id;
+
+
+--
+-- Name: CommissionOperation; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."CommissionOperation" (
+    id integer NOT NULL,
+    "operationKey" character varying(255) NOT NULL,
+    "sourceSystem" character varying(20) NOT NULL,
+    "sourceInvoiceId" character varying(100),
+    "sourceLineId" character varying(100),
+    "invoiceNumber" character varying(100) NOT NULL,
+    "invoiceDate" timestamp(6) without time zone NOT NULL,
+    "ticketOrService" character varying(255) NOT NULL,
+    "passengerName" character varying(255),
+    "providerName" character varying(255),
+    "airlineCode" character varying(50),
+    "airlineNation" character varying(30),
+    "originCity" character varying(100),
+    "destinationCity" character varying(100),
+    "originCountry" character varying(100),
+    "routeDescription" character varying(255),
+    "fareClass" character varying(50),
+    "serviceCategory" character varying(30) NOT NULL,
+    "serviceTypeName" character varying(150),
+    "zeusConceptCode" character varying(50),
+    "korexProductId" integer,
+    "sellerId" integer,
+    "sellerCode" character varying(50),
+    "sellerName" character varying(200),
+    "classificationId" integer,
+    "fareAmount" double precision DEFAULT 0 NOT NULL,
+    "totalInvoice" double precision DEFAULT 0 NOT NULL,
+    "pendingBalance" double precision DEFAULT 0 NOT NULL,
+    "portfolioStatus" character varying(30) DEFAULT 'EN_CARTERA'::character varying NOT NULL,
+    "appliedRuleId" integer,
+    "appliedPercent" double precision DEFAULT 0 NOT NULL,
+    "commissionAmount" double precision DEFAULT 0 NOT NULL,
+    "liquidationStatus" character varying(30) DEFAULT 'PENDIENTE'::character varying NOT NULL,
+    "liquidationPeriod" character varying(100),
+    "paymentStatus" character varying(30) DEFAULT 'NO_APLICA'::character varying NOT NULL,
+    "calculatedAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "updatedAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: CommissionOperation_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."CommissionOperation_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: CommissionOperation_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public."CommissionOperation_id_seq" OWNED BY public."CommissionOperation".id;
+
+
+--
+-- Name: CommissionPayment; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."CommissionPayment" (
+    id integer NOT NULL,
+    "paymentNumber" character varying(100) NOT NULL,
+    "liquidationId" integer NOT NULL,
+    "sellerId" integer,
+    "sellerCode" character varying(50),
+    "paymentDate" timestamp(6) without time zone NOT NULL,
+    amount double precision NOT NULL,
+    "paymentMethod" character varying(100) NOT NULL,
+    reference character varying(150),
+    notes text,
+    "isAdjustment" boolean DEFAULT false NOT NULL,
+    "createdBy" integer NOT NULL,
+    "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: CommissionPayment_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."CommissionPayment_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: CommissionPayment_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public."CommissionPayment_id_seq" OWNED BY public."CommissionPayment".id;
+
+
+--
+-- Name: CommissionReversal; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."CommissionReversal" (
+    id integer NOT NULL,
+    "reversalNumber" character varying(100) NOT NULL,
+    "liquidationId" integer NOT NULL,
+    reason text NOT NULL,
+    "authorizedBy" integer NOT NULL,
+    "createdBy" integer NOT NULL,
+    "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: CommissionReversal_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."CommissionReversal_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: CommissionReversal_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public."CommissionReversal_id_seq" OWNED BY public."CommissionReversal".id;
+
+
+--
+-- Name: CommissionRule; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."CommissionRule" (
+    id integer NOT NULL,
+    name character varying(200) NOT NULL,
+    "priorityLevel" integer DEFAULT 5 NOT NULL,
+    "sellerId" integer,
+    "classificationId" integer,
+    "airlineCode" character varying(50),
+    "airlineNationality" character varying(30),
+    "zeusConceptCode" character varying(50),
+    "korexProductId" integer,
+    "serviceCategory" character varying(30),
+    "originCountry" character varying(100),
+    "originCity" character varying(100),
+    "destinationCity" character varying(100),
+    "routePattern" character varying(200),
+    "fareClass" character varying(50),
+    "commissionPercent" double precision DEFAULT 0 NOT NULL,
+    "liquidationPolicy" character varying(30) DEFAULT 'ONLY_PAID'::character varying NOT NULL,
+    "validFrom" timestamp(6) without time zone NOT NULL,
+    "validTo" timestamp(6) without time zone,
+    "isActive" boolean DEFAULT true NOT NULL,
+    "createdBy" integer NOT NULL,
+    "updatedBy" integer,
+    "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "updatedAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: CommissionRuleHistory; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."CommissionRuleHistory" (
+    id integer NOT NULL,
+    "ruleId" integer NOT NULL,
+    action character varying(30) NOT NULL,
+    "previousData" jsonb,
+    "newData" jsonb,
+    reason text,
+    "userId" integer NOT NULL,
+    "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: CommissionRuleHistory_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."CommissionRuleHistory_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: CommissionRuleHistory_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public."CommissionRuleHistory_id_seq" OWNED BY public."CommissionRuleHistory".id;
+
+
+--
+-- Name: CommissionRule_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."CommissionRule_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: CommissionRule_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public."CommissionRule_id_seq" OWNED BY public."CommissionRule".id;
 
 
 --
@@ -12979,6 +16226,43 @@ CREATE SEQUENCE public."DocumentResolution_id_seq"
 --
 
 ALTER SEQUENCE public."DocumentResolution_id_seq" OWNED BY public."DocumentResolution".id;
+
+
+--
+-- Name: DraftWork; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."DraftWork" (
+    id integer NOT NULL,
+    "userId" integer NOT NULL,
+    module character varying(50) NOT NULL,
+    "contextKey" character varying(100) NOT NULL,
+    payload jsonb NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    "baseUpdatedAt" timestamp(6) without time zone,
+    "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "updatedAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: DraftWork_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."DraftWork_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: DraftWork_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public."DraftWork_id_seq" OWNED BY public."DraftWork".id;
 
 
 --
@@ -13311,7 +16595,11 @@ CREATE TABLE public."Invoices" (
     state character varying(25) DEFAULT 'NUEVO'::character varying,
     fuente character varying(50),
     serie character varying(50),
-    consecutivo character varying(50)
+    consecutivo character varying(50),
+    "dueDate" timestamp(6) without time zone,
+    "isExcelImport" boolean DEFAULT false,
+    "zeusInvoiceNumber" character varying(100),
+    observations text
 );
 
 
@@ -13324,7 +16612,7 @@ CREATE TABLE public."InvoicesProduct" (
     "invoiceId" integer NOT NULL,
     "productId" integer NOT NULL,
     quantity integer NOT NULL,
-    price double precision NOT NULL,
+    price double precision DEFAULT 0,
     cost double precision DEFAULT 0,
     "providerId" integer,
     "prestadoraId" integer,
@@ -13347,7 +16635,9 @@ CREATE TABLE public."InvoicesProduct" (
     class character varying(100),
     "ticketTypeId" integer,
     airline character varying(100),
-    "ticketCode" text
+    "ticketCode" text,
+    "providerDueDate" timestamp(6) without time zone,
+    "providerInvoice" character varying(100)
 );
 
 
@@ -13432,6 +16722,8 @@ ALTER SEQUENCE public."InvoicesProductItinerary_id_seq" OWNED BY public."Invoice
 CREATE TABLE public."InvoicesProductPasenger" (
     id integer NOT NULL,
     "invoiceProductId" integer NOT NULL,
+    "firstName" character varying(150),
+    "lastName" character varying(150),
     name character varying(255) NOT NULL,
     document character varying(255) NOT NULL
 );
@@ -13604,6 +16896,129 @@ ALTER SEQUENCE public."Invoices_id_seq" OWNED BY public."Invoices".id;
 
 
 --
+-- Name: Korex_Installation_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."Korex_Installation_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: Korex_Installation; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."Korex_Installation" (
+    id integer DEFAULT nextval('public."Korex_Installation_id_seq"'::regclass) NOT NULL,
+    "AppVersion" character varying(50) NOT NULL,
+    "DbVersion" character varying(50) NOT NULL,
+    "Build" character varying(50),
+    "Motor" character varying(50) NOT NULL,
+    "LastValidationDate" timestamp without time zone DEFAULT now() NOT NULL,
+    "Status" character varying(50) DEFAULT 'HEALTHY'::character varying NOT NULL,
+    "Environment" character varying(50) DEFAULT 'PRODUCTION'::character varying
+);
+
+
+--
+-- Name: Korex_UpdateErrors_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."Korex_UpdateErrors_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: Korex_UpdateErrors; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."Korex_UpdateErrors" (
+    id integer DEFAULT nextval('public."Korex_UpdateErrors_id_seq"'::regclass) NOT NULL,
+    "UpdateId" integer NOT NULL,
+    "ObjectName" character varying(255),
+    "ErrorNumber" integer,
+    "ErrorMessage" text NOT NULL,
+    "StackTrace" text,
+    "Fecha" timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: Korex_UpdateHistory_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."Korex_UpdateHistory_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: Korex_UpdateHistory; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."Korex_UpdateHistory" (
+    "UpdateId" integer DEFAULT nextval('public."Korex_UpdateHistory_id_seq"'::regclass) NOT NULL,
+    "VersionAnterior" character varying(50),
+    "VersionNueva" character varying(50) NOT NULL,
+    "Build" character varying(50),
+    "Motor" character varying(50) NOT NULL,
+    "Servidor" character varying(255),
+    "BaseDatos" character varying(255),
+    "FechaInicio" timestamp without time zone DEFAULT now() NOT NULL,
+    "FechaFin" timestamp without time zone,
+    "Estado" character varying(50) NOT NULL,
+    "ExitCode" integer DEFAULT 0 NOT NULL,
+    "Usuario" character varying(150),
+    "Equipo" character varying(150),
+    "ResumenLog" text
+);
+
+
+--
+-- Name: Korex_UpdateObjects_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."Korex_UpdateObjects_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: Korex_UpdateObjects; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."Korex_UpdateObjects" (
+    id integer DEFAULT nextval('public."Korex_UpdateObjects_id_seq"'::regclass) NOT NULL,
+    "UpdateId" integer NOT NULL,
+    "ObjectType" character varying(50) NOT NULL,
+    "ObjectName" character varying(255) NOT NULL,
+    "Expected" boolean DEFAULT true NOT NULL,
+    "Executed" boolean DEFAULT false NOT NULL,
+    "Compiled" boolean DEFAULT false NOT NULL,
+    "Validated" boolean DEFAULT false NOT NULL,
+    "HashExpected" character varying(128),
+    "HashActual" character varying(128),
+    "Status" character varying(50) NOT NULL,
+    "ErrorMessage" text,
+    "ExecutionTimeMs" integer DEFAULT 0,
+    "FechaVerificacion" timestamp without time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: Master; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -13673,6 +17088,44 @@ CREATE SEQUENCE public."Menu_id_seq"
 --
 
 ALTER SEQUENCE public."Menu_id_seq" OWNED BY public."Menu".id;
+
+
+--
+-- Name: NotasCreditoNoRef; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."NotasCreditoNoRef" (
+    id integer NOT NULL,
+    fuente character varying(10),
+    serie character varying(10),
+    consecutivo character varying(50),
+    factura_fuente character varying(10),
+    factura_serie character varying(10),
+    factura_numero character varying(50),
+    fecha timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP,
+    "createdAt" timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP
+);
+
+
+--
+-- Name: NotasCreditoNoRef_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."NotasCreditoNoRef_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: NotasCreditoNoRef_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public."NotasCreditoNoRef_id_seq" OWNED BY public."NotasCreditoNoRef".id;
 
 
 --
@@ -13960,12 +17413,17 @@ CREATE TABLE public."Quotation" (
     destination character varying(255),
     "startDate" timestamp(6) without time zone,
     "endDate" timestamp(6) without time zone,
+    "passengerFirstName" character varying(150),
+    "passengerLastName" character varying(150),
     passenger character varying(255),
     "paxAdults" integer,
     "paxChildren" integer,
     "reservationCode" character varying(255),
     "copyFieldsToProducts" boolean DEFAULT true,
-    "manualDescription" text
+    "manualDescription" text,
+    observations text,
+    "zeusInvoiceNumber" character varying(50),
+    "zeusInvoiceDate" timestamp(6) without time zone
 );
 
 
@@ -14150,7 +17608,7 @@ CREATE TABLE public."QuotationProduct" (
     "quotationId" integer NOT NULL,
     "productId" integer NOT NULL,
     quantity integer NOT NULL,
-    price double precision NOT NULL,
+    price double precision DEFAULT 0,
     cost double precision DEFAULT 0,
     "providerId" integer,
     "prestadoraId" integer,
@@ -14171,7 +17629,11 @@ CREATE TABLE public."QuotationProduct" (
     description text,
     servicios text,
     descripcion text,
-    passenger character varying(255)
+    "passengerFirstName" character varying(150),
+    "passengerLastName" character varying(150),
+    passenger character varying(255),
+    "providerDueDate" timestamp(6) without time zone,
+    "providerInvoice" character varying(100)
 );
 
 
@@ -14182,6 +17644,8 @@ CREATE TABLE public."QuotationProduct" (
 CREATE TABLE public."QuotationProductPassenger" (
     id integer NOT NULL,
     "quotationProductId" integer NOT NULL,
+    "firstName" character varying(150),
+    "lastName" character varying(150),
     name text NOT NULL,
     document text NOT NULL
 );
@@ -14355,9 +17819,12 @@ CREATE TABLE public."QuotationStateHistory" (
     id integer NOT NULL,
     "quotationId" integer NOT NULL,
     state character varying(25) NOT NULL,
+    "previousState" character varying(25),
+    reason text,
     description text,
     "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    "userId" integer
+    "userId" integer,
+    metadata jsonb
 );
 
 
@@ -14650,6 +18117,42 @@ ALTER SEQUENCE public."Role_id_seq" OWNED BY public."Role".id;
 
 
 --
+-- Name: SellerClassification; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."SellerClassification" (
+    id integer NOT NULL,
+    code character varying(50) NOT NULL,
+    name character varying(150) NOT NULL,
+    description text,
+    "isActive" boolean DEFAULT true NOT NULL,
+    "createdBy" integer,
+    "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "updatedAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: SellerClassification_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."SellerClassification_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: SellerClassification_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public."SellerClassification_id_seq" OWNED BY public."SellerClassification".id;
+
+
+--
 -- Name: Seller_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -14817,6 +18320,93 @@ ALTER SEQUENCE public."TicketType_id_seq" OWNED BY public."TicketType".id;
 
 
 --
+-- Name: TraceabilityLog; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."TraceabilityLog" (
+    id integer NOT NULL,
+    "sessionId" integer NOT NULL,
+    code text NOT NULL,
+    "userId" integer,
+    "eventType" text NOT NULL,
+    "stepName" text NOT NULL,
+    "spName" text,
+    endpoint text,
+    "durationMs" double precision DEFAULT 0,
+    status text DEFAULT 'SUCCESS'::text NOT NULL,
+    "inputData" jsonb,
+    "outputData" jsonb,
+    "techMessage" text,
+    "functionalMessage" text,
+    "stackTrace" text,
+    "affectedId" text,
+    "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    origin text DEFAULT 'WEB'::text
+);
+
+
+--
+-- Name: TraceabilityLog_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."TraceabilityLog_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: TraceabilityLog_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public."TraceabilityLog_id_seq" OWNED BY public."TraceabilityLog".id;
+
+
+--
+-- Name: TraceabilitySession; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public."TraceabilitySession" (
+    id integer NOT NULL,
+    code text NOT NULL,
+    "userId" integer,
+    module text NOT NULL,
+    screen text,
+    action text NOT NULL,
+    process text,
+    status text DEFAULT 'IN_PROGRESS'::text NOT NULL,
+    "totalDurationMs" double precision DEFAULT 0,
+    "errorMessage" text,
+    "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "updatedAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    origin text DEFAULT 'WEB'::text
+);
+
+
+--
+-- Name: TraceabilitySession_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public."TraceabilitySession_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: TraceabilitySession_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public."TraceabilitySession_id_seq" OWNED BY public."TraceabilitySession".id;
+
+
+--
 -- Name: TransactionConsecutive; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -14830,7 +18420,9 @@ CREATE TABLE public."TransactionConsecutive" (
     "branchId" integer,
     "implantId" integer,
     "isActive" boolean DEFAULT true NOT NULL,
-    "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    "createdAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "updatedAt" timestamp(6) without time zone DEFAULT CURRENT_TIMESTAMP,
+    padding integer DEFAULT 4
 );
 
 
@@ -14870,6 +18462,7 @@ CREATE TABLE public."User" (
     "implantId" integer,
     "ticketPrinterId" integer,
     "canEditReports" boolean DEFAULT false,
+    "canAccessCommissions" boolean DEFAULT false,
     "isActive" boolean DEFAULT true NOT NULL
 );
 
@@ -15061,6 +18654,76 @@ ALTER TABLE ONLY public."ComboProductTax" ALTER COLUMN id SET DEFAULT nextval('p
 
 
 --
+-- Name: CommissionAuditLog id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionAuditLog" ALTER COLUMN id SET DEFAULT nextval('public."CommissionAuditLog_id_seq"'::regclass);
+
+
+--
+-- Name: CommissionEmailLog id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionEmailLog" ALTER COLUMN id SET DEFAULT nextval('public."CommissionEmailLog_id_seq"'::regclass);
+
+
+--
+-- Name: CommissionLiquidation id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionLiquidation" ALTER COLUMN id SET DEFAULT nextval('public."CommissionLiquidation_id_seq"'::regclass);
+
+
+--
+-- Name: CommissionLiquidationAdjustment id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionLiquidationAdjustment" ALTER COLUMN id SET DEFAULT nextval('public."CommissionLiquidationAdjustment_id_seq"'::regclass);
+
+
+--
+-- Name: CommissionLiquidationDetail id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionLiquidationDetail" ALTER COLUMN id SET DEFAULT nextval('public."CommissionLiquidationDetail_id_seq"'::regclass);
+
+
+--
+-- Name: CommissionOperation id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionOperation" ALTER COLUMN id SET DEFAULT nextval('public."CommissionOperation_id_seq"'::regclass);
+
+
+--
+-- Name: CommissionPayment id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionPayment" ALTER COLUMN id SET DEFAULT nextval('public."CommissionPayment_id_seq"'::regclass);
+
+
+--
+-- Name: CommissionReversal id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionReversal" ALTER COLUMN id SET DEFAULT nextval('public."CommissionReversal_id_seq"'::regclass);
+
+
+--
+-- Name: CommissionRule id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionRule" ALTER COLUMN id SET DEFAULT nextval('public."CommissionRule_id_seq"'::regclass);
+
+
+--
+-- Name: CommissionRuleHistory id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionRuleHistory" ALTER COLUMN id SET DEFAULT nextval('public."CommissionRuleHistory_id_seq"'::regclass);
+
+
+--
 -- Name: Countries id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -15086,6 +18749,13 @@ ALTER TABLE ONLY public."Currency" ALTER COLUMN id SET DEFAULT nextval('public."
 --
 
 ALTER TABLE ONLY public."DocumentResolution" ALTER COLUMN id SET DEFAULT nextval('public."DocumentResolution_id_seq"'::regclass);
+
+
+--
+-- Name: DraftWork id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."DraftWork" ALTER COLUMN id SET DEFAULT nextval('public."DraftWork_id_seq"'::regclass);
 
 
 --
@@ -15226,6 +18896,13 @@ ALTER TABLE ONLY public."MasterVariable" ALTER COLUMN id SET DEFAULT nextval('pu
 --
 
 ALTER TABLE ONLY public."Menu" ALTER COLUMN id SET DEFAULT nextval('public."Menu_id_seq"'::regclass);
+
+
+--
+-- Name: NotasCreditoNoRef id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."NotasCreditoNoRef" ALTER COLUMN id SET DEFAULT nextval('public."NotasCreditoNoRef_id_seq"'::regclass);
 
 
 --
@@ -15425,6 +19102,13 @@ ALTER TABLE ONLY public."Seller" ALTER COLUMN id SET DEFAULT nextval('public."Se
 
 
 --
+-- Name: SellerClassification id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."SellerClassification" ALTER COLUMN id SET DEFAULT nextval('public."SellerClassification_id_seq"'::regclass);
+
+
+--
 -- Name: SysConsecutivo id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -15460,6 +19144,20 @@ ALTER TABLE ONLY public."TicketType" ALTER COLUMN id SET DEFAULT nextval('public
 
 
 --
+-- Name: TraceabilityLog id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."TraceabilityLog" ALTER COLUMN id SET DEFAULT nextval('public."TraceabilityLog_id_seq"'::regclass);
+
+
+--
+-- Name: TraceabilitySession id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."TraceabilitySession" ALTER COLUMN id SET DEFAULT nextval('public."TraceabilitySession_id_seq"'::regclass);
+
+
+--
 -- Name: TransactionConsecutive id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -15477,439 +19175,439 @@ ALTER TABLE ONLY public."User" ALTER COLUMN id SET DEFAULT nextval('public."User
 -- Data for Name: Airports; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."Airports" VALUES (1, 'BOG', 'Aeropuerto Internacional El Dorado', 1, true);
-INSERT INTO public."Airports" VALUES (2, 'MDE', 'Aeropuerto Internacional Jose Maria Cordova', 2, true);
-INSERT INTO public."Airports" VALUES (3, 'MIA', 'Miami International Airport', 3, true);
-INSERT INTO public."Airports" VALUES (4, 'MAD', 'Adolfo Suarez Madrid-Barajas', 4, true);
-INSERT INTO public."Airports" VALUES (5, 'AAP', 'Andrau Airpark', 5, true);
-INSERT INTO public."Airports" VALUES (6, 'ABJ', 'Felix Houphouet Boigny Arpt', 53, true);
-INSERT INTO public."Airports" VALUES (7, 'ACC', 'Kotoka Airport', 79, true);
-INSERT INTO public."Airports" VALUES (8, 'ADD', 'Bole Airport', 98, true);
-INSERT INTO public."Airports" VALUES (9, 'ADE', 'Yemen Intl Arpt', 99, true);
-INSERT INTO public."Airports" VALUES (10, 'AEP', 'Jorge Newbery', 107, true);
-INSERT INTO public."Airports" VALUES (11, 'AGB', 'Mehlhausen', 118, true);
-INSERT INTO public."Airports" VALUES (12, 'AGP', 'Malaga Arpt', 81, true);
-INSERT INTO public."Airports" VALUES (13, 'AJU', 'Santa Maria Arpt', 144, true);
-INSERT INTO public."Airports" VALUES (14, 'AKL', 'Auckland Intl Arpt', 153, true);
-INSERT INTO public."Airports" VALUES (15, 'ALC', 'Alicante Arpt', 80, true);
-INSERT INTO public."Airports" VALUES (16, 'ALP', 'Nejrab Arpt', 159, true);
-INSERT INTO public."Airports" VALUES (17, 'AMM', 'Queen Alia Intl Arpt', 161, true);
-INSERT INTO public."Airports" VALUES (18, 'AMS', 'Schiphol Arpt', 162, true);
-INSERT INTO public."Airports" VALUES (19, 'ANC', 'Anchorage Intl Arpt', 6, true);
-INSERT INTO public."Airports" VALUES (20, 'ANF', 'Cerro Moreno Arpt', 163, true);
-INSERT INTO public."Airports" VALUES (21, 'ANK', 'Etimesgut Arpt', 97, true);
-INSERT INTO public."Airports" VALUES (22, 'ANR', 'Deurne Airport', 170, true);
-INSERT INTO public."Airports" VALUES (23, 'AOH', 'Allen County Arpt', 7, true);
-INSERT INTO public."Airports" VALUES (24, 'APA', 'Centennial Airport', 8, true);
-INSERT INTO public."Airports" VALUES (25, 'APW', 'Apia Airport', 174, true);
-INSERT INTO public."Airports" VALUES (26, 'AQP', 'Rodriguez Ballon Arpt', 175, true);
-INSERT INTO public."Airports" VALUES (27, 'ARI', 'Chacalluta Arpt', 164, true);
-INSERT INTO public."Airports" VALUES (28, 'ASM', 'Asmara Intl Arpt', 180, true);
-INSERT INTO public."Airports" VALUES (29, 'ASU', 'Salvio Pettirosse Arpt', 181, true);
-INSERT INTO public."Airports" VALUES (30, 'ATL', 'Hartsfield Intl Arpt', 9, true);
-INSERT INTO public."Airports" VALUES (31, 'AUA', 'Reina Beatrix Arpt', 184, true);
-INSERT INTO public."Airports" VALUES (32, 'AUH', 'Dhabi Intl Arpt', 185, true);
-INSERT INTO public."Airports" VALUES (33, 'AUO', 'Auburn Opelika', 10, true);
-INSERT INTO public."Airports" VALUES (34, 'AVI', 'Maximo Gomez Arpt', 192, true);
-INSERT INTO public."Airports" VALUES (35, 'AYT', 'Antalya Airport', 96, true);
-INSERT INTO public."Airports" VALUES (36, 'BAH', 'Muharraq Arpt', 194, true);
-INSERT INTO public."Airports" VALUES (37, 'BCN', 'Barcelona Arpt', 82, true);
-INSERT INTO public."Airports" VALUES (38, 'BDA', 'Bermuda International', 197, true);
-INSERT INTO public."Airports" VALUES (39, 'BDL', 'Bradley Intl Arpt', 11, true);
-INSERT INTO public."Airports" VALUES (40, 'BEL', 'Val De Cans Arpt', 143, true);
-INSERT INTO public."Airports" VALUES (41, 'BER', 'Berlin Airports', 73, true);
-INSERT INTO public."Airports" VALUES (42, 'BEY', 'Beirut Intl Arpt', 198, true);
-INSERT INTO public."Airports" VALUES (43, 'BFI', 'Seattle Boeing Field', 12, true);
-INSERT INTO public."Airports" VALUES (44, 'BFS', 'Belfast Intl Arpt', 65, true);
-INSERT INTO public."Airports" VALUES (45, 'BGF', 'Bangui Airport', 201, true);
-INSERT INTO public."Airports" VALUES (46, 'BGI', 'Grantley Adams Intl Arpt', 202, true);
-INSERT INTO public."Airports" VALUES (47, 'BGO', 'Flesland Airport', 111, true);
-INSERT INTO public."Airports" VALUES (48, 'BGW', 'Al Muthana Arpt', 203, true);
-INSERT INTO public."Airports" VALUES (49, 'BHD', 'Belfast City Arpt', 65, true);
-INSERT INTO public."Airports" VALUES (50, 'BHI', 'Commandante Airport', 106, true);
-INSERT INTO public."Airports" VALUES (51, 'BIO', 'Sondica Arpt', 83, true);
-INSERT INTO public."Airports" VALUES (52, 'BJL', 'Yundum Intl Arpt', 209, true);
-INSERT INTO public."Airports" VALUES (53, 'BJM', 'Bujumbura Intl Arpt', 210, true);
-INSERT INTO public."Airports" VALUES (54, 'BJS', 'Beijing', 206, true);
-INSERT INTO public."Airports" VALUES (55, 'BKK', 'Bangkok Intl Arpt', 211, true);
-INSERT INTO public."Airports" VALUES (56, 'BKL', 'Burke Lakefront Arpt', 13, true);
-INSERT INTO public."Airports" VALUES (57, 'BKO', 'Senou Airport', 213, true);
-INSERT INTO public."Airports" VALUES (58, 'BLA', 'Gen J A Anzoategui Arpt', 82, true);
-INSERT INTO public."Airports" VALUES (59, 'BLZ', 'Chileka Airport', 218, true);
-INSERT INTO public."Airports" VALUES (60, 'BNA', 'Nashville Metro Arpt', 14, true);
-INSERT INTO public."Airports" VALUES (61, 'BOD', 'Merignac Arpt', 123, true);
-INSERT INTO public."Airports" VALUES (62, 'BON', 'Flamingo Field', 219, true);
-INSERT INTO public."Airports" VALUES (63, 'BOS', 'Logan Intl Arpt', 15, true);
-INSERT INTO public."Airports" VALUES (64, 'BRI', 'Bari Airport', 132, true);
-INSERT INTO public."Airports" VALUES (65, 'BSB', 'Brasilia Intl Arpt', 141, true);
-INSERT INTO public."Airports" VALUES (66, 'BSR', 'Basra Intl Arpt', 204, true);
-INSERT INTO public."Airports" VALUES (67, 'BTS', 'Ivanka Arpt', 223, true);
-INSERT INTO public."Airports" VALUES (68, 'BUD', 'Ferihegy Arpt', 224, true);
-INSERT INTO public."Airports" VALUES (69, 'BUE', 'Buenos Aires Airports', 107, true);
-INSERT INTO public."Airports" VALUES (70, 'BUF', 'Greater Buffalo Intl Arpt', 16, true);
-INSERT INTO public."Airports" VALUES (71, 'BUQ', 'Bulawayo Arpt', 225, true);
-INSERT INTO public."Airports" VALUES (72, 'BWI', 'Baltimore Washington Intl Arpt', 17, true);
-INSERT INTO public."Airports" VALUES (73, 'BZC', 'Buzios Arpt', 142, true);
-INSERT INTO public."Airports" VALUES (74, 'BZV', 'Maya Maya Arpt', 227, true);
-INSERT INTO public."Airports" VALUES (75, 'CAI', 'Cairo Intl Arpt', 160, true);
-INSERT INTO public."Airports" VALUES (76, 'CAN', 'Baiyun Airport', 205, true);
-INSERT INTO public."Airports" VALUES (77, 'CAS', 'Anfa Airport', 113, true);
-INSERT INTO public."Airports" VALUES (78, 'CAY', 'Rochambeau Airport', 230, true);
-INSERT INTO public."Airports" VALUES (79, 'CBB', 'J Wilsterman Arpt', 228, true);
-INSERT INTO public."Airports" VALUES (80, 'CCS', 'Simon Bolivar Arpt', 214, true);
-INSERT INTO public."Airports" VALUES (81, 'CDG', 'Charles De Gaulle Intl Arpt', 122, true);
-INSERT INTO public."Airports" VALUES (82, 'CGB', 'Marechal Rondon Arpt', 147, true);
-INSERT INTO public."Airports" VALUES (83, 'CGF', 'Cuyahoga County Airport', 13, true);
-INSERT INTO public."Airports" VALUES (84, 'CGK', 'Soekarno Hatta Intl', 131, true);
-INSERT INTO public."Airports" VALUES (85, 'CGX', 'Meigs Field', 18, true);
-INSERT INTO public."Airports" VALUES (86, 'CHC', 'Christchurch Intl Arpt', 152, true);
-INSERT INTO public."Airports" VALUES (87, 'CHI', 'Chicago Airports', 18, true);
-INSERT INTO public."Airports" VALUES (88, 'CHS', 'Charleston Intl Arpt', 19, true);
-INSERT INTO public."Airports" VALUES (89, 'CKY', 'Conakry Airport', 234, true);
-INSERT INTO public."Airports" VALUES (90, 'CLE', 'Hopkins Intl Arpt', 13, true);
-INSERT INTO public."Airports" VALUES (91, 'CLU', 'Columbus Municipal Arpt', 10, true);
-INSERT INTO public."Airports" VALUES (92, 'CMB', 'Katunayake Arpt', 235, true);
-INSERT INTO public."Airports" VALUES (93, 'CMH', 'Port Columbus Intl Arpt', 10, true);
-INSERT INTO public."Airports" VALUES (94, 'CMN', 'Mohamed V Arpt', 113, true);
-INSERT INTO public."Airports" VALUES (95, 'CNF', 'Tancredo Neves Intl Arpt.', 145, true);
-INSERT INTO public."Airports" VALUES (96, 'CNS', 'Cairns Airport', 63, true);
-INSERT INTO public."Airports" VALUES (97, 'COO', 'Cotonou Airport', 236, true);
-INSERT INTO public."Airports" VALUES (98, 'CPT', 'Cape Town International', 158, true);
-INSERT INTO public."Airports" VALUES (99, 'CRW', 'Yeager Arpt', 19, true);
-INSERT INTO public."Airports" VALUES (100, 'CSG', 'Columbus Metro Ft Benning Arpt', 10, true);
-INSERT INTO public."Airports" VALUES (101, 'CUN', 'Cancun Aeropuerto Internacional', 77, true);
-INSERT INTO public."Airports" VALUES (102, 'CUS', 'Columbus Municipal', 10, true);
-INSERT INTO public."Airports" VALUES (103, 'CWB', 'Afonso Pena Arpt', 146, true);
-INSERT INTO public."Airports" VALUES (104, 'CXH', 'Coal Harbor Sea Plane Arpt', 246, true);
-INSERT INTO public."Airports" VALUES (105, 'CYR', 'Colonia Arpt', 247, true);
-INSERT INTO public."Airports" VALUES (106, 'CZM', 'Aeropuerto Intl De Cozumel', 78, true);
-INSERT INTO public."Airports" VALUES (107, 'DAC', 'Zia Intl Airport', 233, true);
-INSERT INTO public."Airports" VALUES (108, 'DAL', 'Love Field', 20, true);
-INSERT INTO public."Airports" VALUES (109, 'DAR', 'Es Salaam Intl', 250, true);
-INSERT INTO public."Airports" VALUES (110, 'DAY', 'Dayton International Airport', 21, true);
-INSERT INTO public."Airports" VALUES (111, 'DBN', 'Dublin Municipal Arpt', 22, true);
-INSERT INTO public."Airports" VALUES (112, 'DEL', 'Delhi Indira Gandhi Intl', 128, true);
-INSERT INTO public."Airports" VALUES (113, 'DEN', 'Denver Intl Arpt', 8, true);
-INSERT INTO public."Airports" VALUES (114, 'DET', 'Detroit City Apt', 23, true);
-INSERT INTO public."Airports" VALUES (115, 'DFW', 'Dallas Ft Worth Intl', 20, true);
-INSERT INTO public."Airports" VALUES (116, 'DHA', 'Dhahran Intl', 54, true);
-INSERT INTO public."Airports" VALUES (117, 'DKR', 'Yoff Airport', 252, true);
-INSERT INTO public."Airports" VALUES (118, 'DLA', 'Douala Arpt', 253, true);
-INSERT INTO public."Airports" VALUES (119, 'DLC', 'Dalian Airport', 207, true);
-INSERT INTO public."Airports" VALUES (120, 'DOH', 'Doha Airport', 255, true);
-INSERT INTO public."Airports" VALUES (121, 'DPS', 'Ngurah Rai Arpt', 130, true);
-INSERT INTO public."Airports" VALUES (122, 'DTW', 'Detroit Metro Arpt', 23, true);
-INSERT INTO public."Airports" VALUES (123, 'DUB', 'Dublin Arpt', 22, true);
-INSERT INTO public."Airports" VALUES (124, 'DUR', 'Durban International', 157, true);
-INSERT INTO public."Airports" VALUES (125, 'DUS', 'Dusseldorf Arpt', 120, true);
-INSERT INTO public."Airports" VALUES (126, 'DWH', 'David Wayne Hooks Arpt', 5, true);
-INSERT INTO public."Airports" VALUES (127, 'DXB', 'Dubai Intl Arpt', 186, true);
-INSERT INTO public."Airports" VALUES (128, 'EAP', 'Mulhouse/Basel Airports', 220, true);
-INSERT INTO public."Airports" VALUES (129, 'EFD', 'Ellington Field', 5, true);
-INSERT INTO public."Airports" VALUES (130, 'ERS', 'Eros Arpt', 258, true);
-INSERT INTO public."Airports" VALUES (131, 'ESB', 'Esenboga Arpt', 97, true);
-INSERT INTO public."Airports" VALUES (132, 'EWR', 'Newark Intl Arpt', 24, true);
-INSERT INTO public."Airports" VALUES (133, 'EZE', 'Ministro Pistarini', 107, true);
-INSERT INTO public."Airports" VALUES (134, 'FAO', 'Faro Airport', 231, true);
-INSERT INTO public."Airports" VALUES (135, 'FBM', 'Luano', 261, true);
-INSERT INTO public."Airports" VALUES (136, 'FBU', 'Fornebu Arpt', 112, true);
-INSERT INTO public."Airports" VALUES (137, 'FIH', 'Kinshasa Arpt', 262, true);
-INSERT INTO public."Airports" VALUES (138, 'FNA', 'Lungi Intl Arpt', 263, true);
-INSERT INTO public."Airports" VALUES (139, 'FOR', 'Pinto Martines Arpt', 150, true);
-INSERT INTO public."Airports" VALUES (140, 'FPO', 'Freeport Intl Arpt', 182, true);
-INSERT INTO public."Airports" VALUES (141, 'FRA', 'Frankfurt Intl', 121, true);
-INSERT INTO public."Airports" VALUES (142, 'FTY', 'Fulton Cty Arpt', 9, true);
-INSERT INTO public."Airports" VALUES (143, 'FUK', 'Itazuke Arpt', 177, true);
-INSERT INTO public."Airports" VALUES (144, 'GBE', 'Gaborone Arpt', 195, true);
-INSERT INTO public."Airports" VALUES (145, 'GDL', 'Miguel Hidalgo Arpt', 76, true);
-INSERT INTO public."Airports" VALUES (146, 'GED', 'Sussex County Arpt', 25, true);
-INSERT INTO public."Airports" VALUES (147, 'GEN', 'Gardermoen Arpt', 112, true);
-INSERT INTO public."Airports" VALUES (148, 'GEO', 'Timehri Airport', 25, true);
-INSERT INTO public."Airports" VALUES (149, 'GGW', 'International Glasgow', 26, true);
-INSERT INTO public."Airports" VALUES (150, 'GIB', 'North Front Arpt', 264, true);
-INSERT INTO public."Airports" VALUES (151, 'GIG', 'Rio Internacional', 151, true);
-INSERT INTO public."Airports" VALUES (152, 'GLA', 'Glasgow Arpt', 26, true);
-INSERT INTO public."Airports" VALUES (153, 'GRX', 'Granada Arpt', 84, true);
-INSERT INTO public."Airports" VALUES (154, 'GRZ', 'Thalerhof Arpt', 265, true);
-INSERT INTO public."Airports" VALUES (155, 'GTR', 'Golden Arpt', 10, true);
-INSERT INTO public."Airports" VALUES (156, 'GYE', 'Simon Bolivar Airport', 237, true);
-INSERT INTO public."Airports" VALUES (157, 'GYM', 'Gen Jose M Yanez Arpt', 75, true);
-INSERT INTO public."Airports" VALUES (158, 'GYN', 'Santa Genoveva', 149, true);
-INSERT INTO public."Airports" VALUES (159, 'HBA', 'Hobart Arpt', 64, true);
-INSERT INTO public."Airports" VALUES (160, 'HEL', 'Helsinki Arpt', 273, true);
-INSERT INTO public."Airports" VALUES (161, 'HFD', 'Brainard Arpt', 11, true);
-INSERT INTO public."Airports" VALUES (162, 'HKG', 'Hong Kong Intl', 274, true);
-INSERT INTO public."Airports" VALUES (163, 'HKT', 'Phuket Intl Airport', 212, true);
-INSERT INTO public."Airports" VALUES (164, 'HMA', 'Malmo City Hvc Arpt', 127, true);
-INSERT INTO public."Airports" VALUES (165, 'HNL', 'Honolulu Intl', 27, true);
-INSERT INTO public."Airports" VALUES (166, 'HOG', 'Frank Pias Arpt', 191, true);
-INSERT INTO public."Airports" VALUES (167, 'HOU', 'Houston Hobby Arpt', 5, true);
-INSERT INTO public."Airports" VALUES (168, 'HRE', 'Harare Arpt', 226, true);
-INSERT INTO public."Airports" VALUES (169, 'IAH', 'Houston Intl', 5, true);
-INSERT INTO public."Airports" VALUES (170, 'IBZ', 'Ibiza Airport', 85, true);
-INSERT INTO public."Airports" VALUES (171, 'IEV', 'Zhulhany Arpt', 275, true);
-INSERT INTO public."Airports" VALUES (172, 'IOS', 'Eduardo Gomes Airport', 148, true);
-INSERT INTO public."Airports" VALUES (173, 'IQQ', 'Cavancha Chucumata Arpt', 165, true);
-INSERT INTO public."Airports" VALUES (174, 'ISB', 'Islamabad Intl', 272, true);
-INSERT INTO public."Airports" VALUES (175, 'ITM', 'Itami Arpt', 176, true);
-INSERT INTO public."Airports" VALUES (176, 'IWS', 'West Houston', 5, true);
-INSERT INTO public."Airports" VALUES (177, 'JAJ', 'Perimeter Hlpt', 9, true);
-INSERT INTO public."Airports" VALUES (178, 'JAO', 'Beaver Ruin Helpt', 9, true);
-INSERT INTO public."Airports" VALUES (179, 'JBP', 'Commerce Business Plaza Heliport', 28, true);
-INSERT INTO public."Airports" VALUES (180, 'JCC', 'China Basin Hlpt', 29, true);
-INSERT INTO public."Airports" VALUES (181, 'JDP', 'Issy Les Moulineaux Arpt', 122, true);
-INSERT INTO public."Airports" VALUES (182, 'JED', 'Jeddah Intl', 56, true);
-INSERT INTO public."Airports" VALUES (183, 'JFK', 'John F Kennedy Intl', 30, true);
-INSERT INTO public."Airports" VALUES (184, 'JKT', 'Kemayoran Arpt', 131, true);
-INSERT INTO public."Airports" VALUES (185, 'JPA', 'Castro Pinto Arpt', 138, true);
-INSERT INTO public."Airports" VALUES (186, 'JRE', 'East 60th St Hlpt', 30, true);
-INSERT INTO public."Airports" VALUES (187, 'JRS', 'Atarot Airport', 260, true);
-INSERT INTO public."Airports" VALUES (188, 'JTO', 'Thousand Oaks Hlpt', 28, true);
-INSERT INTO public."Airports" VALUES (189, 'KAN', 'Aminu Kano Intl Arpt', 57, true);
-INSERT INTO public."Airports" VALUES (190, 'KBP', 'Borispol Arpt', 275, true);
-INSERT INTO public."Airports" VALUES (191, 'KGL', 'Kayibanda Arpt', 276, true);
-INSERT INTO public."Airports" VALUES (192, 'KHH', 'Kaohsiung Intl', 269, true);
-INSERT INTO public."Airports" VALUES (193, 'KHI', 'Karachi Arpt', 271, true);
-INSERT INTO public."Airports" VALUES (194, 'KIN', 'Norman Manly Arpt', 277, true);
-INSERT INTO public."Airports" VALUES (195, 'KIX', 'Kansai International Arpt', 176, true);
-INSERT INTO public."Airports" VALUES (196, 'KLU', 'Klagenfurt Arpt', 266, true);
-INSERT INTO public."Airports" VALUES (197, 'KRS', 'Kjevik Airport', 109, true);
-INSERT INTO public."Airports" VALUES (198, 'KRT', 'Civil Arpt', 279, true);
-INSERT INTO public."Airports" VALUES (199, 'KTP', 'Tinson Arpt', 277, true);
-INSERT INTO public."Airports" VALUES (200, 'KUL', 'Subang Kuala Lumpur Intl', 171, true);
-INSERT INTO public."Airports" VALUES (201, 'KWI', 'Kuwait Intl', 280, true);
-INSERT INTO public."Airports" VALUES (202, 'LAD', 'Four De Fevereiro Arpt', 281, true);
-INSERT INTO public."Airports" VALUES (203, 'LAP', 'Aeropuerto Gen Marquez De Leon', 68, true);
-INSERT INTO public."Airports" VALUES (204, 'LAS', 'McCarran Intl', 31, true);
-INSERT INTO public."Airports" VALUES (205, 'LAX', 'Los Angeles Intl', 28, true);
-INSERT INTO public."Airports" VALUES (206, 'LBA', 'Leeds Bradford Arpt', 67, true);
-INSERT INTO public."Airports" VALUES (207, 'LBG', 'Le Bourget Arpt', 122, true);
-INSERT INTO public."Airports" VALUES (208, 'LBH', 'Palm Beach Arpt', 59, true);
-INSERT INTO public."Airports" VALUES (209, 'LBV', 'Libreville Arpt', 282, true);
-INSERT INTO public."Airports" VALUES (210, 'LCA', 'Larnaca Intl', 256, true);
-INSERT INTO public."Airports" VALUES (211, 'LEH', 'Octeville Arpt', 125, true);
-INSERT INTO public."Airports" VALUES (212, 'LEJ', 'Schkeuditz Arpt', 117, true);
-INSERT INTO public."Airports" VALUES (213, 'LFW', 'Lome Airport', 283, true);
-INSERT INTO public."Airports" VALUES (214, 'LGA', 'La Guardia', 30, true);
-INSERT INTO public."Airports" VALUES (215, 'LGB', 'Long Beach Municipal', 32, true);
-INSERT INTO public."Airports" VALUES (216, 'LIL', 'Lesquin Arpt', 126, true);
-INSERT INTO public."Airports" VALUES (217, 'LIM', 'Nlima Intl Jorge Chavez', 7, true);
-INSERT INTO public."Airports" VALUES (218, 'LIN', 'Linate Arpt', 133, true);
-INSERT INTO public."Airports" VALUES (219, 'LJU', 'Brnik Airport', 285, true);
-INSERT INTO public."Airports" VALUES (220, 'LKE', 'Lake Union Seaplane Base', 12, true);
-INSERT INTO public."Airports" VALUES (221, 'LLW', 'Lilongwe Intl Arpt', 217, true);
-INSERT INTO public."Airports" VALUES (222, 'LNZ', 'Hoersching Arpt', 267, true);
-INSERT INTO public."Airports" VALUES (223, 'LOS', 'Murtala Muhammed Arpt', 58, true);
-INSERT INTO public."Airports" VALUES (224, 'LPB', 'El Alto Arpt', 68, true);
-INSERT INTO public."Airports" VALUES (225, 'LSC', 'La Florida', 169, true);
-INSERT INTO public."Airports" VALUES (226, 'LUN', 'Lusaka Airport', 286, true);
-INSERT INTO public."Airports" VALUES (227, 'LUQ', 'San Luis Cty Arpt', 108, true);
-INSERT INTO public."Airports" VALUES (228, 'LVS', 'Las Vegas Arpt', 31, true);
-INSERT INTO public."Airports" VALUES (229, 'LYS', 'Satolas Airport', 124, true);
-INSERT INTO public."Airports" VALUES (230, 'MAA', 'Meenambarkkam Arpt', 129, true);
-INSERT INTO public."Airports" VALUES (232, 'MAH', 'Aerop De Menorca', 95, true);
-INSERT INTO public."Airports" VALUES (233, 'MAR', 'La Chinita Arpt', 216, true);
-INSERT INTO public."Airports" VALUES (234, 'MBJ', 'Sangster Arpt', 278, true);
-INSERT INTO public."Airports" VALUES (235, 'MCO', 'Orlando Intl Arpt', 33, true);
-INSERT INTO public."Airports" VALUES (236, 'MCT', 'Seeb Intl', 288, true);
-INSERT INTO public."Airports" VALUES (237, 'MCZ', 'Palmeres Airport', 139, true);
-INSERT INTO public."Airports" VALUES (238, 'MDW', 'Midway', 18, true);
-INSERT INTO public."Airports" VALUES (239, 'MEB', 'Essendon Arpt', 60, true);
-INSERT INTO public."Airports" VALUES (241, 'MEL', 'Tullamarine Arpt', 60, true);
-INSERT INTO public."Airports" VALUES (242, 'MEM', 'Memphis Intl', 34, true);
-INSERT INTO public."Airports" VALUES (243, 'MGA', 'Augusto C Sandino', 289, true);
-INSERT INTO public."Airports" VALUES (245, 'MID', 'Merida Intl', 69, true);
-INSERT INTO public."Airports" VALUES (246, 'MIL', 'Milan Airports', 133, true);
-INSERT INTO public."Airports" VALUES (247, 'MJV', 'San Javier Airport', 93, true);
-INSERT INTO public."Airports" VALUES (248, 'MKE', 'General Mitchell Fld', 36, true);
-INSERT INTO public."Airports" VALUES (249, 'MLA', 'Luqa Airport', 268, true);
-INSERT INTO public."Airports" VALUES (250, 'MLB', 'Melbourne Regional', 60, true);
-INSERT INTO public."Airports" VALUES (251, 'MLH', 'Euroairport French', 220, true);
-INSERT INTO public."Airports" VALUES (252, 'MLW', 'Sprigg Payne Arpt', 290, true);
-INSERT INTO public."Airports" VALUES (253, 'MMA', 'Malmo Airports', 127, true);
-INSERT INTO public."Airports" VALUES (254, 'MME', 'Teesside Arpt', 66, true);
-INSERT INTO public."Airports" VALUES (255, 'MMX', 'Sturup Arpt', 127, true);
-INSERT INTO public."Airports" VALUES (256, 'MNL', 'Ninoy Aquino Intl', 193, true);
-INSERT INTO public."Airports" VALUES (257, 'MPM', 'Maputo Intl', 173, true);
-INSERT INTO public."Airports" VALUES (258, 'MRD', 'Alberto Carnevalli Arpt', 69, true);
-INSERT INTO public."Airports" VALUES (259, 'MSP', 'Minneapolis St Paul Intl', 37, true);
-INSERT INTO public."Airports" VALUES (260, 'MSY', 'Moisant Intl', 38, true);
-INSERT INTO public."Airports" VALUES (261, 'MTC', 'Selfridge Air Natl Guard', 23, true);
-INSERT INTO public."Airports" VALUES (262, 'MTY', 'Escobedo Arpt', 71, true);
-INSERT INTO public."Airports" VALUES (263, 'MUC', 'Franz Josef Strauss Arpt', 118, true);
-INSERT INTO public."Airports" VALUES (264, 'MVD', 'Carrasco Arpt', 249, true);
-INSERT INTO public."Airports" VALUES (265, 'MXP', 'Malpensa Arpt', 133, true);
-INSERT INTO public."Airports" VALUES (266, 'MYF', 'Montogomery Fld', 39, true);
-INSERT INTO public."Airports" VALUES (267, 'MZO', 'Sierra Maestra Arpt', 190, true);
-INSERT INTO public."Airports" VALUES (268, 'MZT', 'Buelina Arpt', 70, true);
-INSERT INTO public."Airports" VALUES (269, 'NAN', 'Nadi Intl', 199, true);
-INSERT INTO public."Airports" VALUES (270, 'NAS', 'Nassau Intl', 183, true);
-INSERT INTO public."Airports" VALUES (271, 'NAT', 'Augusto Severo Intl Arpt', 140, true);
-INSERT INTO public."Airports" VALUES (272, 'NBO', 'Jomo Kenyatta Intl', 287, true);
-INSERT INTO public."Airports" VALUES (273, 'NEW', 'New Lakefront Arpt', 38, true);
-INSERT INTO public."Airports" VALUES (274, 'NGO', 'Komaki Arpt', 178, true);
-INSERT INTO public."Airports" VALUES (275, 'NIM', 'Niamey Airport', 292, true);
-INSERT INTO public."Airports" VALUES (276, 'NKC', 'Nouakchott Arpt', 291, true);
-INSERT INTO public."Airports" VALUES (277, 'NQA', 'Memphis Naval Air Station', 34, true);
-INSERT INTO public."Airports" VALUES (278, 'NSI', 'Nsimalen Arpt', 254, true);
-INSERT INTO public."Airports" VALUES (279, 'NYC', 'New York City Area Airports', 30, true);
-INSERT INTO public."Airports" VALUES (280, 'OFK', 'Karl Stefan Fld', 40, true);
-INSERT INTO public."Airports" VALUES (281, 'OKA', 'Naha Field', 179, true);
-INSERT INTO public."Airports" VALUES (282, 'OLU', 'Columbus Arpt', 10, true);
-INSERT INTO public."Airports" VALUES (283, 'OPF', 'Opa Locka Arpt', 3, true);
-INSERT INTO public."Airports" VALUES (284, 'ORD', 'OHare Intl Arpt', 18, true);
-INSERT INTO public."Airports" VALUES (285, 'ORL', 'Herndon Arpt', 33, true);
-INSERT INTO public."Airports" VALUES (286, 'ORY', 'Orly Arpt', 122, true);
-INSERT INTO public."Airports" VALUES (287, 'OSA', 'Osaka', 176, true);
-INSERT INTO public."Airports" VALUES (288, 'OSL', 'Oslo Airports', 112, true);
-INSERT INTO public."Airports" VALUES (289, 'OSU', 'Ohio State Univ Arpt', 10, true);
-INSERT INTO public."Airports" VALUES (290, 'PAP', 'Mais Gate Arpt', 229, true);
-INSERT INTO public."Airports" VALUES (291, 'PAR', 'Paris Airports', 122, true);
-INSERT INTO public."Airports" VALUES (292, 'PBM', 'Zanderij Intl Arpt', 293, true);
-INSERT INTO public."Airports" VALUES (293, 'PDK', 'Dekalb Peachtree', 9, true);
-INSERT INTO public."Airports" VALUES (294, 'PDP', 'Cap Curbelo Arpt', 248, true);
-INSERT INTO public."Airports" VALUES (295, 'PDX', 'Portland Intl Arpt', 41, true);
-INSERT INTO public."Airports" VALUES (296, 'PEK', 'Beijing Capital Arpt', 206, true);
-INSERT INTO public."Airports" VALUES (297, 'PEN', 'Penang Intl Arpt', 172, true);
-INSERT INTO public."Airports" VALUES (298, 'PER', 'Perth Arpt', 62, true);
-INSERT INTO public."Airports" VALUES (299, 'PFO', 'Paphos Intl Airport', 257, true);
-INSERT INTO public."Airports" VALUES (300, 'PHT', 'Henry County Arpt', 122, true);
-INSERT INTO public."Airports" VALUES (301, 'PHX', 'Sky Harbor Intl Arpt', 42, true);
-INSERT INTO public."Airports" VALUES (302, 'PID', 'Paradise Island Arpt', 183, true);
-INSERT INTO public."Airports" VALUES (303, 'PIK', 'Prestwick Arpt', 26, true);
-INSERT INTO public."Airports" VALUES (304, 'PLZ', 'Port Elizabeth Airport', 156, true);
-INSERT INTO public."Airports" VALUES (305, 'PMC', 'Tepual Airport', 166, true);
-INSERT INTO public."Airports" VALUES (306, 'PMO', 'Punta Raisi Arpt', 134, true);
-INSERT INTO public."Airports" VALUES (307, 'PMV', 'Delcaribe Gen S Marino Arpt', 215, true);
-INSERT INTO public."Airports" VALUES (308, 'PNA', 'Pamplona Noain Arpt', 92, true);
-INSERT INTO public."Airports" VALUES (309, 'POA', 'Porto Alegre Airport', 135, true);
-INSERT INTO public."Airports" VALUES (310, 'PPT', 'Intl Tahiti Faaa', 188, true);
-INSERT INTO public."Airports" VALUES (311, 'PRX', 'Paris Cox Field Arpt', 122, true);
-INSERT INTO public."Airports" VALUES (312, 'PRY', 'Wonderboom Arpt', 155, true);
-INSERT INTO public."Airports" VALUES (313, 'PSK', 'New River Valley Arpt', 22, true);
-INSERT INTO public."Airports" VALUES (314, 'PTJ', 'Portland Arpt', 41, true);
-INSERT INTO public."Airports" VALUES (315, 'PUQ', 'Presidente Ibanez Arpt', 167, true);
-INSERT INTO public."Airports" VALUES (316, 'PVR', 'Ordaz Arpt', 72, true);
-INSERT INTO public."Airports" VALUES (317, 'PWK', 'Pal Waukee Arpt', 18, true);
-INSERT INTO public."Airports" VALUES (318, 'PWM', 'Portland Intl Jetport', 41, true);
-INSERT INTO public."Airports" VALUES (319, 'QBA', 'San Francisco Bay Area Airpts', 29, true);
-INSERT INTO public."Airports" VALUES (320, 'QDF', 'Dallas Area Airports', 20, true);
-INSERT INTO public."Airports" VALUES (321, 'QGV', 'Neu Isenburg Arpt', 121, true);
-INSERT INTO public."Airports" VALUES (322, 'QHO', 'Houston Airports', 5, true);
-INSERT INTO public."Airports" VALUES (323, 'QKN', 'Kingston Airports', 277, true);
-INSERT INTO public."Airports" VALUES (324, 'QLA', 'Los Angeles Area Airports', 28, true);
-INSERT INTO public."Airports" VALUES (325, 'QMI', 'Miami Area Airports', 3, true);
-INSERT INTO public."Airports" VALUES (326, 'QRV', 'Arras Arpt', 126, true);
-INSERT INTO public."Airports" VALUES (327, 'QSE', 'Seattle Area Airports', 12, true);
-INSERT INTO public."Airports" VALUES (328, 'RAC', 'Horlick Arpt', 36, true);
-INSERT INTO public."Airports" VALUES (329, 'RAK', 'Menara Airport', 114, true);
-INSERT INTO public."Airports" VALUES (330, 'RBA', 'Sale Airport', 115, true);
-INSERT INTO public."Airports" VALUES (331, 'RDU', 'Raleigh Durham Intl Arpt', 43, true);
-INSERT INTO public."Airports" VALUES (332, 'REC', 'Recife Airport', 136, true);
-INSERT INTO public."Airports" VALUES (333, 'RIC', 'Byrd Intl', 44, true);
-INSERT INTO public."Airports" VALUES (334, 'RIO', 'Rio De Janeiro Airports', 151, true);
-INSERT INTO public."Airports" VALUES (335, 'RMA', 'Roma Arpt', 61, true);
-INSERT INTO public."Airports" VALUES (336, 'ROB', 'Roberts Intl', 290, true);
-INSERT INTO public."Airports" VALUES (337, 'ROC', 'Monroe Cty Arpt New York', 45, true);
-INSERT INTO public."Airports" VALUES (338, 'RSE', 'Au Rose Bay Arpt', 59, true);
-INSERT INTO public."Airports" VALUES (339, 'RST', 'Rochester Municipal', 45, true);
-INSERT INTO public."Airports" VALUES (340, 'RUH', 'King Khaled Intl', 55, true);
-INSERT INTO public."Airports" VALUES (341, 'SAL', 'El Salvador Intl Arpt', 296, true);
-INSERT INTO public."Airports" VALUES (342, 'SAN', 'Lindbergh Intl Arpt', 39, true);
-INSERT INTO public."Airports" VALUES (343, 'SAP', 'La Mesa Airport', 294, true);
-INSERT INTO public."Airports" VALUES (344, 'SAT', 'San Antonio Intl', 46, true);
-INSERT INTO public."Airports" VALUES (345, 'SAV', 'Travis Field', 47, true);
-INSERT INTO public."Airports" VALUES (346, 'SDA', 'Saddam Intl', 203, true);
-INSERT INTO public."Airports" VALUES (347, 'SDM', 'Brown Fld Municipal', 39, true);
-INSERT INTO public."Airports" VALUES (348, 'SDQ', 'Las Americas Arpt', 222, true);
-INSERT INTO public."Airports" VALUES (349, 'SDR', 'Santander Airport', 91, true);
-INSERT INTO public."Airports" VALUES (350, 'SDU', 'Santos Dumont Arpt', 151, true);
-INSERT INTO public."Airports" VALUES (351, 'SDV', 'Dov Airport', 259, true);
-INSERT INTO public."Airports" VALUES (352, 'SEA', 'Seattle Tacoma Intl Arpt', 12, true);
-INSERT INTO public."Airports" VALUES (353, 'SEZ', 'Seychelles Intl Arpt', 297, true);
-INSERT INTO public."Airports" VALUES (354, 'SFO', 'San Francisco Intl Arpt', 29, true);
-INSERT INTO public."Airports" VALUES (355, 'SHA', 'Shanghai Intl Hongqiao', 208, true);
-INSERT INTO public."Airports" VALUES (356, 'SHJ', 'Sharjah Airport', 187, true);
-INSERT INTO public."Airports" VALUES (357, 'SJJ', 'Butmir Arpt', 298, true);
-INSERT INTO public."Airports" VALUES (358, 'SLC', 'Salt Lake City Intl Arpt', 48, true);
-INSERT INTO public."Airports" VALUES (359, 'SMO', 'Santa Monica Municipal Arpt', 28, true);
-INSERT INTO public."Airports" VALUES (360, 'SNN', 'Shannon Arpt', 232, true);
-INSERT INTO public."Airports" VALUES (361, 'SOF', 'Sofia Intl', 299, true);
-INSERT INTO public."Airports" VALUES (362, 'SSA', 'Dois De Julho Arpt', 137, true);
-INSERT INTO public."Airports" VALUES (363, 'STD', 'Mayor Humberto Vivas Guerrero Arpt', 222, true);
-INSERT INTO public."Airports" VALUES (364, 'STR', 'Eghterdingen Arpt', 116, true);
-INSERT INTO public."Airports" VALUES (365, 'SUV', 'Nausori Airport', 200, true);
-INSERT INTO public."Airports" VALUES (366, 'SVG', 'Sola Airport', 110, true);
-INSERT INTO public."Airports" VALUES (367, 'SVQ', 'San Pablo Arpt', 86, true);
-INSERT INTO public."Airports" VALUES (368, 'SVZ', 'San Antonio Arpt', 46, true);
-INSERT INTO public."Airports" VALUES (369, 'SXF', 'Schoenefeld Arpt', 73, true);
-INSERT INTO public."Airports" VALUES (370, 'SYD', 'Sydney Kingsford Smith Arpt', 59, true);
-INSERT INTO public."Airports" VALUES (371, 'TAM', 'General F Javier Mina', 74, true);
-INSERT INTO public."Airports" VALUES (372, 'TGU', 'Toncontin Arpt', 295, true);
-INSERT INTO public."Airports" VALUES (373, 'THF', 'Tempelhof Arpt', 73, true);
-INSERT INTO public."Airports" VALUES (374, 'THR', 'Mehrabad Arpt', 300, true);
-INSERT INTO public."Airports" VALUES (375, 'TIA', 'Rinas Arpt', 301, true);
-INSERT INTO public."Airports" VALUES (376, 'TLV', 'Ben Gurion Intl Arpt', 259, true);
-INSERT INTO public."Airports" VALUES (377, 'TMB', 'Tamiami Airport', 3, true);
-INSERT INTO public."Airports" VALUES (378, 'TPA', 'Tampa Intl', 49, true);
-INSERT INTO public."Airports" VALUES (379, 'TPE', 'Chiang Kai Shek Arpt', 270, true);
-INSERT INTO public."Airports" VALUES (380, 'TPF', 'Peter O Knight Arpt', 49, true);
-INSERT INTO public."Airports" VALUES (381, 'TSR', 'Timisoara Arpt', 196, true);
-INSERT INTO public."Airports" VALUES (382, 'TSS', 'East 34th St Hlpt', 30, true);
-INSERT INTO public."Airports" VALUES (383, 'TUS', 'Tucson Intl Arpt', 50, true);
-INSERT INTO public."Airports" VALUES (384, 'TXL', 'Tegel Airport', 73, true);
-INSERT INTO public."Airports" VALUES (385, 'UBS', 'Lowndes Cty Arpt', 10, true);
-INSERT INTO public."Airports" VALUES (386, 'UIO', 'Mariscal Arpt', 238, true);
-INSERT INTO public."Airports" VALUES (387, 'UIZ', 'Berz Macomb Arpt', 23, true);
-INSERT INTO public."Airports" VALUES (388, 'VCT', 'Victoria Regional Arpt', 51, true);
-INSERT INTO public."Airports" VALUES (389, 'VER', 'Las Bajadas General Heriberto Jara', 73, true);
-INSERT INTO public."Airports" VALUES (390, 'VGO', 'Vigo Airport', 87, true);
-INSERT INTO public."Airports" VALUES (391, 'VGT', 'Las Vegas North Air Terminal', 31, true);
-INSERT INTO public."Airports" VALUES (392, 'VIT', 'Vitoria Arpt', 88, true);
-INSERT INTO public."Airports" VALUES (393, 'VIX', 'Eurico Sales Arpt', 88, true);
-INSERT INTO public."Airports" VALUES (394, 'VLC', 'Valencia Arpt', 89, true);
-INSERT INTO public."Airports" VALUES (395, 'VNY', 'Los Angeles Van Nuys Arpt', 28, true);
-INSERT INTO public."Airports" VALUES (396, 'VPZ', 'Porter County', 52, true);
-INSERT INTO public."Airports" VALUES (397, 'VRA', 'Juan Gualberto Gomez Arpt', 189, true);
-INSERT INTO public."Airports" VALUES (398, 'WDH', 'Windhoek Intl Arpt', 258, true);
-INSERT INTO public."Airports" VALUES (399, 'WIL', 'Wilson Airport', 287, true);
-INSERT INTO public."Airports" VALUES (400, 'WLG', 'Wellington Intl', 154, true);
-INSERT INTO public."Airports" VALUES (401, 'WZY', 'Seaplane Base Arpt', 183, true);
-INSERT INTO public."Airports" VALUES (402, 'YAO', 'Yaounde Airport', 254, true);
-INSERT INTO public."Airports" VALUES (403, 'YBZ', 'Downtown Hlpt Toronto', 239, true);
-INSERT INTO public."Airports" VALUES (404, 'YEA', 'Edmonton Airports', 240, true);
-INSERT INTO public."Airports" VALUES (405, 'YED', 'Namao Field', 240, true);
-INSERT INTO public."Airports" VALUES (406, 'YEG', 'Edmonton Intl Arpt', 240, true);
-INSERT INTO public."Airports" VALUES (407, 'YGK', 'Norman Rodgers Arpt', 277, true);
-INSERT INTO public."Airports" VALUES (408, 'YHU', 'St Hubert Arpt', 241, true);
-INSERT INTO public."Airports" VALUES (409, 'YIP', 'Willow Run Arpt', 23, true);
-INSERT INTO public."Airports" VALUES (410, 'YKZ', 'Buttonville Arpt', 239, true);
-INSERT INTO public."Airports" VALUES (411, 'YMQ', 'Montreal Airports', 241, true);
-INSERT INTO public."Airports" VALUES (412, 'YMX', 'Mirabel Intl Arpt', 241, true);
-INSERT INTO public."Airports" VALUES (413, 'YMY', 'Victoria Stol', 241, true);
-INSERT INTO public."Airports" VALUES (414, 'YOW', 'Ottawa Intl Arpt', 242, true);
-INSERT INTO public."Airports" VALUES (415, 'YQF', 'Red Deer Arpt', 243, true);
-INSERT INTO public."Airports" VALUES (416, 'YQG', 'Windsor Intl Arpt', 244, true);
-INSERT INTO public."Airports" VALUES (417, 'YQY', 'Sydney Airport', 59, true);
-INSERT INTO public."Airports" VALUES (418, 'YTO', 'Toronto Area Airports', 239, true);
-INSERT INTO public."Airports" VALUES (419, 'YTZ', 'Toronto City Centre Airport', 239, true);
-INSERT INTO public."Airports" VALUES (420, 'YUL', 'Dorval Intl', 241, true);
-INSERT INTO public."Airports" VALUES (421, 'YVR', 'Vancouver Intl Arpt', 246, true);
-INSERT INTO public."Airports" VALUES (422, 'YWG', 'Winnipeg Intl Arpt', 245, true);
-INSERT INTO public."Airports" VALUES (423, 'YWH', 'Inner Harbor Sea Plane Arpt', 51, true);
-INSERT INTO public."Airports" VALUES (424, 'YXD', 'Edmonton Municipal Arpt', 240, true);
-INSERT INTO public."Airports" VALUES (425, 'YYC', 'Calgary Intl Arpt', 243, true);
-INSERT INTO public."Airports" VALUES (426, 'YYJ', 'Victoria Intl Arpt', 51, true);
-INSERT INTO public."Airports" VALUES (427, 'YYZ', 'Lester B Pearson Intl', 239, true);
-INSERT INTO public."Airports" VALUES (428, 'ZAG', 'Zagreb Arpt', 251, true);
-INSERT INTO public."Airports" VALUES (429, 'ZAZ', 'Zaragoza Airport', 90, true);
-INSERT INTO public."Airports" VALUES (430, 'ZCO', 'Manquehue Arpt', 168, true);
-INSERT INTO public."Airports" VALUES (431, 'ZLO', 'Aeropuerto Intl', 190, true);
-INSERT INTO public."Airports" VALUES (432, 'ZRH', 'Zurich Airport', 221, true);
-INSERT INTO public."Airports" VALUES (433, 'CTG', 'Aeropuerto Internacional Rafael Nunez', 103, true);
-INSERT INTO public."Airports" VALUES (435, 'CLO', 'Alfonso Bonilla Arag¢n', 104, true);
-INSERT INTO public."Airports" VALUES (436, 'DIM', 'Aeropuerto Olaya Herrera', 2, true);
-INSERT INTO public."Airports" VALUES (437, 'BAQ', 'AEROPUERTO ERNESTO CORTIZO', 100, true);
+INSERT INTO public."Airports" VALUES (2, 'BOG', 'Aeropuerto Internacional El Dorado', 2, true);
+INSERT INTO public."Airports" VALUES (3, 'MDE', 'Aeropuerto Internacional Jose Maria Cordova', 3, true);
+INSERT INTO public."Airports" VALUES (4, 'MIA', 'Miami International Airport', 4, true);
+INSERT INTO public."Airports" VALUES (5, 'MAD', 'Adolfo Suarez Madrid-Barajas', 5, true);
+INSERT INTO public."Airports" VALUES (6, 'AAP', 'Andrau Airpark', 6, true);
+INSERT INTO public."Airports" VALUES (7, 'ABJ', 'Felix Houphouet Boigny Arpt', 54, true);
+INSERT INTO public."Airports" VALUES (8, 'ACC', 'Kotoka Airport', 80, true);
+INSERT INTO public."Airports" VALUES (9, 'ADD', 'Bole Airport', 99, true);
+INSERT INTO public."Airports" VALUES (10, 'ADE', 'Yemen Intl Arpt', 100, true);
+INSERT INTO public."Airports" VALUES (11, 'AEP', 'Jorge Newbery', 108, true);
+INSERT INTO public."Airports" VALUES (12, 'AGB', 'Mehlhausen', 119, true);
+INSERT INTO public."Airports" VALUES (13, 'AGP', 'Malaga Arpt', 82, true);
+INSERT INTO public."Airports" VALUES (14, 'AJU', 'Santa Maria Arpt', 145, true);
+INSERT INTO public."Airports" VALUES (15, 'AKL', 'Auckland Intl Arpt', 154, true);
+INSERT INTO public."Airports" VALUES (16, 'ALC', 'Alicante Arpt', 81, true);
+INSERT INTO public."Airports" VALUES (17, 'ALP', 'Nejrab Arpt', 160, true);
+INSERT INTO public."Airports" VALUES (18, 'AMM', 'Queen Alia Intl Arpt', 162, true);
+INSERT INTO public."Airports" VALUES (19, 'AMS', 'Schiphol Arpt', 163, true);
+INSERT INTO public."Airports" VALUES (20, 'ANC', 'Anchorage Intl Arpt', 7, true);
+INSERT INTO public."Airports" VALUES (21, 'ANF', 'Cerro Moreno Arpt', 164, true);
+INSERT INTO public."Airports" VALUES (22, 'ANK', 'Etimesgut Arpt', 98, true);
+INSERT INTO public."Airports" VALUES (23, 'ANR', 'Deurne Airport', 171, true);
+INSERT INTO public."Airports" VALUES (24, 'AOH', 'Allen County Arpt', 8, true);
+INSERT INTO public."Airports" VALUES (25, 'APA', 'Centennial Airport', 9, true);
+INSERT INTO public."Airports" VALUES (26, 'APW', 'Apia Airport', 175, true);
+INSERT INTO public."Airports" VALUES (27, 'AQP', 'Rodriguez Ballon Arpt', 176, true);
+INSERT INTO public."Airports" VALUES (28, 'ARI', 'Chacalluta Arpt', 165, true);
+INSERT INTO public."Airports" VALUES (29, 'ASM', 'Asmara Intl Arpt', 181, true);
+INSERT INTO public."Airports" VALUES (30, 'ASU', 'Salvio Pettirosse Arpt', 182, true);
+INSERT INTO public."Airports" VALUES (31, 'ATL', 'Hartsfield Intl Arpt', 10, true);
+INSERT INTO public."Airports" VALUES (32, 'AUA', 'Reina Beatrix Arpt', 185, true);
+INSERT INTO public."Airports" VALUES (33, 'AUH', 'Dhabi Intl Arpt', 186, true);
+INSERT INTO public."Airports" VALUES (34, 'AUO', 'Auburn Opelika', 11, true);
+INSERT INTO public."Airports" VALUES (35, 'AVI', 'Maximo Gomez Arpt', 193, true);
+INSERT INTO public."Airports" VALUES (36, 'AYT', 'Antalya Airport', 97, true);
+INSERT INTO public."Airports" VALUES (37, 'BAH', 'Muharraq Arpt', 195, true);
+INSERT INTO public."Airports" VALUES (38, 'BCN', 'Barcelona Arpt', 83, true);
+INSERT INTO public."Airports" VALUES (39, 'BDA', 'Bermuda International', 198, true);
+INSERT INTO public."Airports" VALUES (40, 'BDL', 'Bradley Intl Arpt', 12, true);
+INSERT INTO public."Airports" VALUES (41, 'BEL', 'Val De Cans Arpt', 144, true);
+INSERT INTO public."Airports" VALUES (42, 'BER', 'Berlin Airports', 74, true);
+INSERT INTO public."Airports" VALUES (43, 'BEY', 'Beirut Intl Arpt', 199, true);
+INSERT INTO public."Airports" VALUES (44, 'BFI', 'Seattle Boeing Field', 13, true);
+INSERT INTO public."Airports" VALUES (45, 'BFS', 'Belfast Intl Arpt', 66, true);
+INSERT INTO public."Airports" VALUES (46, 'BGF', 'Bangui Airport', 202, true);
+INSERT INTO public."Airports" VALUES (47, 'BGI', 'Grantley Adams Intl Arpt', 203, true);
+INSERT INTO public."Airports" VALUES (48, 'BGO', 'Flesland Airport', 112, true);
+INSERT INTO public."Airports" VALUES (49, 'BGW', 'Al Muthana Arpt', 204, true);
+INSERT INTO public."Airports" VALUES (50, 'BHD', 'Belfast City Arpt', 66, true);
+INSERT INTO public."Airports" VALUES (51, 'BHI', 'Commandante Airport', 107, true);
+INSERT INTO public."Airports" VALUES (52, 'BIO', 'Sondica Arpt', 84, true);
+INSERT INTO public."Airports" VALUES (53, 'BJL', 'Yundum Intl Arpt', 210, true);
+INSERT INTO public."Airports" VALUES (54, 'BJM', 'Bujumbura Intl Arpt', 211, true);
+INSERT INTO public."Airports" VALUES (55, 'BJS', 'Beijing', 207, true);
+INSERT INTO public."Airports" VALUES (56, 'BKK', 'Bangkok Intl Arpt', 212, true);
+INSERT INTO public."Airports" VALUES (57, 'BKL', 'Burke Lakefront Arpt', 14, true);
+INSERT INTO public."Airports" VALUES (58, 'BKO', 'Senou Airport', 214, true);
+INSERT INTO public."Airports" VALUES (59, 'BLA', 'Gen J A Anzoategui Arpt', 83, true);
+INSERT INTO public."Airports" VALUES (60, 'BLZ', 'Chileka Airport', 219, true);
+INSERT INTO public."Airports" VALUES (61, 'BNA', 'Nashville Metro Arpt', 15, true);
+INSERT INTO public."Airports" VALUES (62, 'BOD', 'Merignac Arpt', 124, true);
+INSERT INTO public."Airports" VALUES (63, 'BON', 'Flamingo Field', 220, true);
+INSERT INTO public."Airports" VALUES (64, 'BOS', 'Logan Intl Arpt', 16, true);
+INSERT INTO public."Airports" VALUES (65, 'BRI', 'Bari Airport', 133, true);
+INSERT INTO public."Airports" VALUES (66, 'BSB', 'Brasilia Intl Arpt', 142, true);
+INSERT INTO public."Airports" VALUES (67, 'BSR', 'Basra Intl Arpt', 205, true);
+INSERT INTO public."Airports" VALUES (68, 'BTS', 'Ivanka Arpt', 224, true);
+INSERT INTO public."Airports" VALUES (69, 'BUD', 'Ferihegy Arpt', 225, true);
+INSERT INTO public."Airports" VALUES (70, 'BUE', 'Buenos Aires Airports', 108, true);
+INSERT INTO public."Airports" VALUES (71, 'BUF', 'Greater Buffalo Intl Arpt', 17, true);
+INSERT INTO public."Airports" VALUES (72, 'BUQ', 'Bulawayo Arpt', 226, true);
+INSERT INTO public."Airports" VALUES (73, 'BWI', 'Baltimore Washington Intl Arpt', 18, true);
+INSERT INTO public."Airports" VALUES (74, 'BZC', 'Buzios Arpt', 143, true);
+INSERT INTO public."Airports" VALUES (75, 'BZV', 'Maya Maya Arpt', 228, true);
+INSERT INTO public."Airports" VALUES (76, 'CAI', 'Cairo Intl Arpt', 161, true);
+INSERT INTO public."Airports" VALUES (77, 'CAN', 'Baiyun Airport', 206, true);
+INSERT INTO public."Airports" VALUES (78, 'CAS', 'Anfa Airport', 114, true);
+INSERT INTO public."Airports" VALUES (79, 'CAY', 'Rochambeau Airport', 231, true);
+INSERT INTO public."Airports" VALUES (80, 'CBB', 'J Wilsterman Arpt', 229, true);
+INSERT INTO public."Airports" VALUES (81, 'CCS', 'Simon Bolivar Arpt', 215, true);
+INSERT INTO public."Airports" VALUES (82, 'CDG', 'Charles De Gaulle Intl Arpt', 123, true);
+INSERT INTO public."Airports" VALUES (83, 'CGB', 'Marechal Rondon Arpt', 148, true);
+INSERT INTO public."Airports" VALUES (84, 'CGF', 'Cuyahoga County Airport', 14, true);
+INSERT INTO public."Airports" VALUES (85, 'CGK', 'Soekarno Hatta Intl', 132, true);
+INSERT INTO public."Airports" VALUES (86, 'CGX', 'Meigs Field', 19, true);
+INSERT INTO public."Airports" VALUES (87, 'CHC', 'Christchurch Intl Arpt', 153, true);
+INSERT INTO public."Airports" VALUES (88, 'CHI', 'Chicago Airports', 19, true);
+INSERT INTO public."Airports" VALUES (89, 'CHS', 'Charleston Intl Arpt', 20, true);
+INSERT INTO public."Airports" VALUES (90, 'CKY', 'Conakry Airport', 235, true);
+INSERT INTO public."Airports" VALUES (91, 'CLE', 'Hopkins Intl Arpt', 14, true);
+INSERT INTO public."Airports" VALUES (92, 'CLU', 'Columbus Municipal Arpt', 11, true);
+INSERT INTO public."Airports" VALUES (93, 'CMB', 'Katunayake Arpt', 236, true);
+INSERT INTO public."Airports" VALUES (94, 'CMH', 'Port Columbus Intl Arpt', 11, true);
+INSERT INTO public."Airports" VALUES (95, 'CMN', 'Mohamed V Arpt', 114, true);
+INSERT INTO public."Airports" VALUES (96, 'CNF', 'Tancredo Neves Intl Arpt.', 146, true);
+INSERT INTO public."Airports" VALUES (97, 'CNS', 'Cairns Airport', 64, true);
+INSERT INTO public."Airports" VALUES (98, 'COO', 'Cotonou Airport', 237, true);
+INSERT INTO public."Airports" VALUES (99, 'CPT', 'Cape Town International', 159, true);
+INSERT INTO public."Airports" VALUES (100, 'CRW', 'Yeager Arpt', 20, true);
+INSERT INTO public."Airports" VALUES (101, 'CSG', 'Columbus Metro Ft Benning Arpt', 11, true);
+INSERT INTO public."Airports" VALUES (102, 'CUN', 'Cancun Aeropuerto Internacional', 78, true);
+INSERT INTO public."Airports" VALUES (103, 'CUS', 'Columbus Municipal', 11, true);
+INSERT INTO public."Airports" VALUES (104, 'CWB', 'Afonso Pena Arpt', 147, true);
+INSERT INTO public."Airports" VALUES (105, 'CXH', 'Coal Harbor Sea Plane Arpt', 247, true);
+INSERT INTO public."Airports" VALUES (106, 'CYR', 'Colonia Arpt', 248, true);
+INSERT INTO public."Airports" VALUES (107, 'CZM', 'Aeropuerto Intl De Cozumel', 79, true);
+INSERT INTO public."Airports" VALUES (108, 'DAC', 'Zia Intl Airport', 234, true);
+INSERT INTO public."Airports" VALUES (109, 'DAL', 'Love Field', 21, true);
+INSERT INTO public."Airports" VALUES (110, 'DAR', 'Es Salaam Intl', 251, true);
+INSERT INTO public."Airports" VALUES (111, 'DAY', 'Dayton International Airport', 22, true);
+INSERT INTO public."Airports" VALUES (112, 'DBN', 'Dublin Municipal Arpt', 23, true);
+INSERT INTO public."Airports" VALUES (113, 'DEL', 'Delhi Indira Gandhi Intl', 129, true);
+INSERT INTO public."Airports" VALUES (114, 'DEN', 'Denver Intl Arpt', 9, true);
+INSERT INTO public."Airports" VALUES (115, 'DET', 'Detroit City Apt', 24, true);
+INSERT INTO public."Airports" VALUES (116, 'DFW', 'Dallas Ft Worth Intl', 21, true);
+INSERT INTO public."Airports" VALUES (117, 'DHA', 'Dhahran Intl', 55, true);
+INSERT INTO public."Airports" VALUES (118, 'DKR', 'Yoff Airport', 253, true);
+INSERT INTO public."Airports" VALUES (119, 'DLA', 'Douala Arpt', 254, true);
+INSERT INTO public."Airports" VALUES (120, 'DLC', 'Dalian Airport', 208, true);
+INSERT INTO public."Airports" VALUES (121, 'DOH', 'Doha Airport', 256, true);
+INSERT INTO public."Airports" VALUES (122, 'DPS', 'Ngurah Rai Arpt', 131, true);
+INSERT INTO public."Airports" VALUES (123, 'DTW', 'Detroit Metro Arpt', 24, true);
+INSERT INTO public."Airports" VALUES (124, 'DUB', 'Dublin Arpt', 23, true);
+INSERT INTO public."Airports" VALUES (125, 'DUR', 'Durban International', 158, true);
+INSERT INTO public."Airports" VALUES (126, 'DUS', 'Dusseldorf Arpt', 121, true);
+INSERT INTO public."Airports" VALUES (127, 'DWH', 'David Wayne Hooks Arpt', 6, true);
+INSERT INTO public."Airports" VALUES (128, 'DXB', 'Dubai Intl Arpt', 187, true);
+INSERT INTO public."Airports" VALUES (129, 'EAP', 'Mulhouse/Basel Airports', 221, true);
+INSERT INTO public."Airports" VALUES (130, 'EFD', 'Ellington Field', 6, true);
+INSERT INTO public."Airports" VALUES (131, 'ERS', 'Eros Arpt', 259, true);
+INSERT INTO public."Airports" VALUES (132, 'ESB', 'Esenboga Arpt', 98, true);
+INSERT INTO public."Airports" VALUES (133, 'EWR', 'Newark Intl Arpt', 25, true);
+INSERT INTO public."Airports" VALUES (134, 'EZE', 'Ministro Pistarini', 108, true);
+INSERT INTO public."Airports" VALUES (135, 'FAO', 'Faro Airport', 232, true);
+INSERT INTO public."Airports" VALUES (136, 'FBM', 'Luano', 262, true);
+INSERT INTO public."Airports" VALUES (137, 'FBU', 'Fornebu Arpt', 113, true);
+INSERT INTO public."Airports" VALUES (138, 'FIH', 'Kinshasa Arpt', 263, true);
+INSERT INTO public."Airports" VALUES (139, 'FNA', 'Lungi Intl Arpt', 264, true);
+INSERT INTO public."Airports" VALUES (140, 'FOR', 'Pinto Martines Arpt', 151, true);
+INSERT INTO public."Airports" VALUES (141, 'FPO', 'Freeport Intl Arpt', 183, true);
+INSERT INTO public."Airports" VALUES (142, 'FRA', 'Frankfurt Intl', 122, true);
+INSERT INTO public."Airports" VALUES (143, 'FTY', 'Fulton Cty Arpt', 10, true);
+INSERT INTO public."Airports" VALUES (144, 'FUK', 'Itazuke Arpt', 178, true);
+INSERT INTO public."Airports" VALUES (145, 'GBE', 'Gaborone Arpt', 196, true);
+INSERT INTO public."Airports" VALUES (146, 'GDL', 'Miguel Hidalgo Arpt', 77, true);
+INSERT INTO public."Airports" VALUES (147, 'GED', 'Sussex County Arpt', 26, true);
+INSERT INTO public."Airports" VALUES (148, 'GEN', 'Gardermoen Arpt', 113, true);
+INSERT INTO public."Airports" VALUES (149, 'GEO', 'Timehri Airport', 26, true);
+INSERT INTO public."Airports" VALUES (150, 'GGW', 'International Glasgow', 27, true);
+INSERT INTO public."Airports" VALUES (151, 'GIB', 'North Front Arpt', 265, true);
+INSERT INTO public."Airports" VALUES (152, 'GIG', 'Rio Internacional', 152, true);
+INSERT INTO public."Airports" VALUES (153, 'GLA', 'Glasgow Arpt', 27, true);
+INSERT INTO public."Airports" VALUES (154, 'GRX', 'Granada Arpt', 85, true);
+INSERT INTO public."Airports" VALUES (155, 'GRZ', 'Thalerhof Arpt', 266, true);
+INSERT INTO public."Airports" VALUES (156, 'GTR', 'Golden Arpt', 11, true);
+INSERT INTO public."Airports" VALUES (157, 'GYE', 'Simon Bolivar Airport', 238, true);
+INSERT INTO public."Airports" VALUES (158, 'GYM', 'Gen Jose M Yanez Arpt', 76, true);
+INSERT INTO public."Airports" VALUES (159, 'GYN', 'Santa Genoveva', 150, true);
+INSERT INTO public."Airports" VALUES (160, 'HBA', 'Hobart Arpt', 65, true);
+INSERT INTO public."Airports" VALUES (161, 'HEL', 'Helsinki Arpt', 274, true);
+INSERT INTO public."Airports" VALUES (162, 'HFD', 'Brainard Arpt', 12, true);
+INSERT INTO public."Airports" VALUES (163, 'HKG', 'Hong Kong Intl', 275, true);
+INSERT INTO public."Airports" VALUES (164, 'HKT', 'Phuket Intl Airport', 213, true);
+INSERT INTO public."Airports" VALUES (165, 'HMA', 'Malmo City Hvc Arpt', 128, true);
+INSERT INTO public."Airports" VALUES (166, 'HNL', 'Honolulu Intl', 28, true);
+INSERT INTO public."Airports" VALUES (167, 'HOG', 'Frank Pias Arpt', 192, true);
+INSERT INTO public."Airports" VALUES (168, 'HOU', 'Houston Hobby Arpt', 6, true);
+INSERT INTO public."Airports" VALUES (169, 'HRE', 'Harare Arpt', 227, true);
+INSERT INTO public."Airports" VALUES (170, 'IAH', 'Houston Intl', 6, true);
+INSERT INTO public."Airports" VALUES (171, 'IBZ', 'Ibiza Airport', 86, true);
+INSERT INTO public."Airports" VALUES (172, 'IEV', 'Zhulhany Arpt', 276, true);
+INSERT INTO public."Airports" VALUES (173, 'IOS', 'Eduardo Gomes Airport', 149, true);
+INSERT INTO public."Airports" VALUES (174, 'IQQ', 'Cavancha Chucumata Arpt', 166, true);
+INSERT INTO public."Airports" VALUES (175, 'ISB', 'Islamabad Intl', 273, true);
+INSERT INTO public."Airports" VALUES (176, 'ITM', 'Itami Arpt', 177, true);
+INSERT INTO public."Airports" VALUES (177, 'IWS', 'West Houston', 6, true);
+INSERT INTO public."Airports" VALUES (178, 'JAJ', 'Perimeter Hlpt', 10, true);
+INSERT INTO public."Airports" VALUES (179, 'JAO', 'Beaver Ruin Helpt', 10, true);
+INSERT INTO public."Airports" VALUES (180, 'JBP', 'Commerce Business Plaza Heliport', 29, true);
+INSERT INTO public."Airports" VALUES (181, 'JCC', 'China Basin Hlpt', 30, true);
+INSERT INTO public."Airports" VALUES (182, 'JDP', 'Issy Les Moulineaux Arpt', 123, true);
+INSERT INTO public."Airports" VALUES (183, 'JED', 'Jeddah Intl', 57, true);
+INSERT INTO public."Airports" VALUES (184, 'JFK', 'John F Kennedy Intl', 31, true);
+INSERT INTO public."Airports" VALUES (185, 'JKT', 'Kemayoran Arpt', 132, true);
+INSERT INTO public."Airports" VALUES (186, 'JPA', 'Castro Pinto Arpt', 139, true);
+INSERT INTO public."Airports" VALUES (187, 'JRE', 'East 60th St Hlpt', 31, true);
+INSERT INTO public."Airports" VALUES (188, 'JRS', 'Atarot Airport', 261, true);
+INSERT INTO public."Airports" VALUES (189, 'JTO', 'Thousand Oaks Hlpt', 29, true);
+INSERT INTO public."Airports" VALUES (190, 'KAN', 'Aminu Kano Intl Arpt', 58, true);
+INSERT INTO public."Airports" VALUES (191, 'KBP', 'Borispol Arpt', 276, true);
+INSERT INTO public."Airports" VALUES (192, 'KGL', 'Kayibanda Arpt', 277, true);
+INSERT INTO public."Airports" VALUES (193, 'KHH', 'Kaohsiung Intl', 270, true);
+INSERT INTO public."Airports" VALUES (194, 'KHI', 'Karachi Arpt', 272, true);
+INSERT INTO public."Airports" VALUES (195, 'KIN', 'Norman Manly Arpt', 278, true);
+INSERT INTO public."Airports" VALUES (196, 'KIX', 'Kansai International Arpt', 177, true);
+INSERT INTO public."Airports" VALUES (197, 'KLU', 'Klagenfurt Arpt', 267, true);
+INSERT INTO public."Airports" VALUES (198, 'KRS', 'Kjevik Airport', 110, true);
+INSERT INTO public."Airports" VALUES (199, 'KRT', 'Civil Arpt', 280, true);
+INSERT INTO public."Airports" VALUES (200, 'KTP', 'Tinson Arpt', 278, true);
+INSERT INTO public."Airports" VALUES (201, 'KUL', 'Subang Kuala Lumpur Intl', 172, true);
+INSERT INTO public."Airports" VALUES (202, 'KWI', 'Kuwait Intl', 281, true);
+INSERT INTO public."Airports" VALUES (203, 'LAD', 'Four De Fevereiro Arpt', 282, true);
+INSERT INTO public."Airports" VALUES (204, 'LAP', 'Aeropuerto Gen Marquez De Leon', 69, true);
+INSERT INTO public."Airports" VALUES (205, 'LAS', 'McCarran Intl', 32, true);
+INSERT INTO public."Airports" VALUES (206, 'LAX', 'Los Angeles Intl', 29, true);
+INSERT INTO public."Airports" VALUES (207, 'LBA', 'Leeds Bradford Arpt', 68, true);
+INSERT INTO public."Airports" VALUES (208, 'LBG', 'Le Bourget Arpt', 123, true);
+INSERT INTO public."Airports" VALUES (209, 'LBH', 'Palm Beach Arpt', 60, true);
+INSERT INTO public."Airports" VALUES (210, 'LBV', 'Libreville Arpt', 283, true);
+INSERT INTO public."Airports" VALUES (211, 'LCA', 'Larnaca Intl', 257, true);
+INSERT INTO public."Airports" VALUES (212, 'LEH', 'Octeville Arpt', 126, true);
+INSERT INTO public."Airports" VALUES (213, 'LEJ', 'Schkeuditz Arpt', 118, true);
+INSERT INTO public."Airports" VALUES (214, 'LFW', 'Lome Airport', 284, true);
+INSERT INTO public."Airports" VALUES (215, 'LGA', 'La Guardia', 31, true);
+INSERT INTO public."Airports" VALUES (216, 'LGB', 'Long Beach Municipal', 33, true);
+INSERT INTO public."Airports" VALUES (217, 'LIL', 'Lesquin Arpt', 127, true);
+INSERT INTO public."Airports" VALUES (218, 'LIM', 'Nlima Intl Jorge Chavez', 8, true);
+INSERT INTO public."Airports" VALUES (219, 'LIN', 'Linate Arpt', 134, true);
+INSERT INTO public."Airports" VALUES (220, 'LJU', 'Brnik Airport', 286, true);
+INSERT INTO public."Airports" VALUES (221, 'LKE', 'Lake Union Seaplane Base', 13, true);
+INSERT INTO public."Airports" VALUES (222, 'LLW', 'Lilongwe Intl Arpt', 218, true);
+INSERT INTO public."Airports" VALUES (223, 'LNZ', 'Hoersching Arpt', 268, true);
+INSERT INTO public."Airports" VALUES (224, 'LOS', 'Murtala Muhammed Arpt', 59, true);
+INSERT INTO public."Airports" VALUES (225, 'LPB', 'El Alto Arpt', 69, true);
+INSERT INTO public."Airports" VALUES (226, 'LSC', 'La Florida', 170, true);
+INSERT INTO public."Airports" VALUES (227, 'LUN', 'Lusaka Airport', 287, true);
+INSERT INTO public."Airports" VALUES (228, 'LUQ', 'San Luis Cty Arpt', 109, true);
+INSERT INTO public."Airports" VALUES (229, 'LVS', 'Las Vegas Arpt', 32, true);
+INSERT INTO public."Airports" VALUES (230, 'LYS', 'Satolas Airport', 125, true);
+INSERT INTO public."Airports" VALUES (231, 'MAA', 'Meenambarkkam Arpt', 130, true);
+INSERT INTO public."Airports" VALUES (233, 'MAH', 'Aerop De Menorca', 96, true);
+INSERT INTO public."Airports" VALUES (234, 'MAR', 'La Chinita Arpt', 217, true);
+INSERT INTO public."Airports" VALUES (235, 'MBJ', 'Sangster Arpt', 279, true);
+INSERT INTO public."Airports" VALUES (236, 'MCO', 'Orlando Intl Arpt', 34, true);
+INSERT INTO public."Airports" VALUES (237, 'MCT', 'Seeb Intl', 289, true);
+INSERT INTO public."Airports" VALUES (238, 'MCZ', 'Palmeres Airport', 140, true);
+INSERT INTO public."Airports" VALUES (239, 'MDW', 'Midway', 19, true);
+INSERT INTO public."Airports" VALUES (240, 'MEB', 'Essendon Arpt', 61, true);
+INSERT INTO public."Airports" VALUES (242, 'MEL', 'Tullamarine Arpt', 61, true);
+INSERT INTO public."Airports" VALUES (243, 'MEM', 'Memphis Intl', 35, true);
+INSERT INTO public."Airports" VALUES (244, 'MGA', 'Augusto C Sandino', 290, true);
+INSERT INTO public."Airports" VALUES (246, 'MID', 'Merida Intl', 70, true);
+INSERT INTO public."Airports" VALUES (247, 'MIL', 'Milan Airports', 134, true);
+INSERT INTO public."Airports" VALUES (248, 'MJV', 'San Javier Airport', 94, true);
+INSERT INTO public."Airports" VALUES (249, 'MKE', 'General Mitchell Fld', 37, true);
+INSERT INTO public."Airports" VALUES (250, 'MLA', 'Luqa Airport', 269, true);
+INSERT INTO public."Airports" VALUES (251, 'MLB', 'Melbourne Regional', 61, true);
+INSERT INTO public."Airports" VALUES (252, 'MLH', 'Euroairport French', 221, true);
+INSERT INTO public."Airports" VALUES (253, 'MLW', 'Sprigg Payne Arpt', 291, true);
+INSERT INTO public."Airports" VALUES (254, 'MMA', 'Malmo Airports', 128, true);
+INSERT INTO public."Airports" VALUES (255, 'MME', 'Teesside Arpt', 67, true);
+INSERT INTO public."Airports" VALUES (256, 'MMX', 'Sturup Arpt', 128, true);
+INSERT INTO public."Airports" VALUES (257, 'MNL', 'Ninoy Aquino Intl', 194, true);
+INSERT INTO public."Airports" VALUES (258, 'MPM', 'Maputo Intl', 174, true);
+INSERT INTO public."Airports" VALUES (259, 'MRD', 'Alberto Carnevalli Arpt', 70, true);
+INSERT INTO public."Airports" VALUES (260, 'MSP', 'Minneapolis St Paul Intl', 38, true);
+INSERT INTO public."Airports" VALUES (261, 'MSY', 'Moisant Intl', 39, true);
+INSERT INTO public."Airports" VALUES (262, 'MTC', 'Selfridge Air Natl Guard', 24, true);
+INSERT INTO public."Airports" VALUES (263, 'MTY', 'Escobedo Arpt', 72, true);
+INSERT INTO public."Airports" VALUES (264, 'MUC', 'Franz Josef Strauss Arpt', 119, true);
+INSERT INTO public."Airports" VALUES (265, 'MVD', 'Carrasco Arpt', 250, true);
+INSERT INTO public."Airports" VALUES (266, 'MXP', 'Malpensa Arpt', 134, true);
+INSERT INTO public."Airports" VALUES (267, 'MYF', 'Montogomery Fld', 40, true);
+INSERT INTO public."Airports" VALUES (268, 'MZO', 'Sierra Maestra Arpt', 191, true);
+INSERT INTO public."Airports" VALUES (269, 'MZT', 'Buelina Arpt', 71, true);
+INSERT INTO public."Airports" VALUES (270, 'NAN', 'Nadi Intl', 200, true);
+INSERT INTO public."Airports" VALUES (271, 'NAS', 'Nassau Intl', 184, true);
+INSERT INTO public."Airports" VALUES (272, 'NAT', 'Augusto Severo Intl Arpt', 141, true);
+INSERT INTO public."Airports" VALUES (273, 'NBO', 'Jomo Kenyatta Intl', 288, true);
+INSERT INTO public."Airports" VALUES (274, 'NEW', 'New Lakefront Arpt', 39, true);
+INSERT INTO public."Airports" VALUES (275, 'NGO', 'Komaki Arpt', 179, true);
+INSERT INTO public."Airports" VALUES (276, 'NIM', 'Niamey Airport', 293, true);
+INSERT INTO public."Airports" VALUES (277, 'NKC', 'Nouakchott Arpt', 292, true);
+INSERT INTO public."Airports" VALUES (278, 'NQA', 'Memphis Naval Air Station', 35, true);
+INSERT INTO public."Airports" VALUES (279, 'NSI', 'Nsimalen Arpt', 255, true);
+INSERT INTO public."Airports" VALUES (280, 'NYC', 'New York City Area Airports', 31, true);
+INSERT INTO public."Airports" VALUES (281, 'OFK', 'Karl Stefan Fld', 41, true);
+INSERT INTO public."Airports" VALUES (282, 'OKA', 'Naha Field', 180, true);
+INSERT INTO public."Airports" VALUES (283, 'OLU', 'Columbus Arpt', 11, true);
+INSERT INTO public."Airports" VALUES (284, 'OPF', 'Opa Locka Arpt', 4, true);
+INSERT INTO public."Airports" VALUES (285, 'ORD', 'OHare Intl Arpt', 19, true);
+INSERT INTO public."Airports" VALUES (286, 'ORL', 'Herndon Arpt', 34, true);
+INSERT INTO public."Airports" VALUES (287, 'ORY', 'Orly Arpt', 123, true);
+INSERT INTO public."Airports" VALUES (288, 'OSA', 'Osaka', 177, true);
+INSERT INTO public."Airports" VALUES (289, 'OSL', 'Oslo Airports', 113, true);
+INSERT INTO public."Airports" VALUES (290, 'OSU', 'Ohio State Univ Arpt', 11, true);
+INSERT INTO public."Airports" VALUES (291, 'PAP', 'Mais Gate Arpt', 230, true);
+INSERT INTO public."Airports" VALUES (292, 'PAR', 'Paris Airports', 123, true);
+INSERT INTO public."Airports" VALUES (293, 'PBM', 'Zanderij Intl Arpt', 294, true);
+INSERT INTO public."Airports" VALUES (294, 'PDK', 'Dekalb Peachtree', 10, true);
+INSERT INTO public."Airports" VALUES (295, 'PDP', 'Cap Curbelo Arpt', 249, true);
+INSERT INTO public."Airports" VALUES (296, 'PDX', 'Portland Intl Arpt', 42, true);
+INSERT INTO public."Airports" VALUES (297, 'PEK', 'Beijing Capital Arpt', 207, true);
+INSERT INTO public."Airports" VALUES (298, 'PEN', 'Penang Intl Arpt', 173, true);
+INSERT INTO public."Airports" VALUES (299, 'PER', 'Perth Arpt', 63, true);
+INSERT INTO public."Airports" VALUES (300, 'PFO', 'Paphos Intl Airport', 258, true);
+INSERT INTO public."Airports" VALUES (301, 'PHT', 'Henry County Arpt', 123, true);
+INSERT INTO public."Airports" VALUES (302, 'PHX', 'Sky Harbor Intl Arpt', 43, true);
+INSERT INTO public."Airports" VALUES (303, 'PID', 'Paradise Island Arpt', 184, true);
+INSERT INTO public."Airports" VALUES (304, 'PIK', 'Prestwick Arpt', 27, true);
+INSERT INTO public."Airports" VALUES (305, 'PLZ', 'Port Elizabeth Airport', 157, true);
+INSERT INTO public."Airports" VALUES (306, 'PMC', 'Tepual Airport', 167, true);
+INSERT INTO public."Airports" VALUES (307, 'PMO', 'Punta Raisi Arpt', 135, true);
+INSERT INTO public."Airports" VALUES (308, 'PMV', 'Delcaribe Gen S Marino Arpt', 216, true);
+INSERT INTO public."Airports" VALUES (309, 'PNA', 'Pamplona Noain Arpt', 93, true);
+INSERT INTO public."Airports" VALUES (310, 'POA', 'Porto Alegre Airport', 136, true);
+INSERT INTO public."Airports" VALUES (311, 'PPT', 'Intl Tahiti Faaa', 189, true);
+INSERT INTO public."Airports" VALUES (312, 'PRX', 'Paris Cox Field Arpt', 123, true);
+INSERT INTO public."Airports" VALUES (313, 'PRY', 'Wonderboom Arpt', 156, true);
+INSERT INTO public."Airports" VALUES (314, 'PSK', 'New River Valley Arpt', 23, true);
+INSERT INTO public."Airports" VALUES (315, 'PTJ', 'Portland Arpt', 42, true);
+INSERT INTO public."Airports" VALUES (316, 'PUQ', 'Presidente Ibanez Arpt', 168, true);
+INSERT INTO public."Airports" VALUES (317, 'PVR', 'Ordaz Arpt', 73, true);
+INSERT INTO public."Airports" VALUES (318, 'PWK', 'Pal Waukee Arpt', 19, true);
+INSERT INTO public."Airports" VALUES (319, 'PWM', 'Portland Intl Jetport', 42, true);
+INSERT INTO public."Airports" VALUES (320, 'QBA', 'San Francisco Bay Area Airpts', 30, true);
+INSERT INTO public."Airports" VALUES (321, 'QDF', 'Dallas Area Airports', 21, true);
+INSERT INTO public."Airports" VALUES (322, 'QGV', 'Neu Isenburg Arpt', 122, true);
+INSERT INTO public."Airports" VALUES (323, 'QHO', 'Houston Airports', 6, true);
+INSERT INTO public."Airports" VALUES (324, 'QKN', 'Kingston Airports', 278, true);
+INSERT INTO public."Airports" VALUES (325, 'QLA', 'Los Angeles Area Airports', 29, true);
+INSERT INTO public."Airports" VALUES (326, 'QMI', 'Miami Area Airports', 4, true);
+INSERT INTO public."Airports" VALUES (327, 'QRV', 'Arras Arpt', 127, true);
+INSERT INTO public."Airports" VALUES (328, 'QSE', 'Seattle Area Airports', 13, true);
+INSERT INTO public."Airports" VALUES (329, 'RAC', 'Horlick Arpt', 37, true);
+INSERT INTO public."Airports" VALUES (330, 'RAK', 'Menara Airport', 115, true);
+INSERT INTO public."Airports" VALUES (331, 'RBA', 'Sale Airport', 116, true);
+INSERT INTO public."Airports" VALUES (332, 'RDU', 'Raleigh Durham Intl Arpt', 44, true);
+INSERT INTO public."Airports" VALUES (333, 'REC', 'Recife Airport', 137, true);
+INSERT INTO public."Airports" VALUES (334, 'RIC', 'Byrd Intl', 45, true);
+INSERT INTO public."Airports" VALUES (335, 'RIO', 'Rio De Janeiro Airports', 152, true);
+INSERT INTO public."Airports" VALUES (336, 'RMA', 'Roma Arpt', 62, true);
+INSERT INTO public."Airports" VALUES (337, 'ROB', 'Roberts Intl', 291, true);
+INSERT INTO public."Airports" VALUES (338, 'ROC', 'Monroe Cty Arpt New York', 46, true);
+INSERT INTO public."Airports" VALUES (339, 'RSE', 'Au Rose Bay Arpt', 60, true);
+INSERT INTO public."Airports" VALUES (340, 'RST', 'Rochester Municipal', 46, true);
+INSERT INTO public."Airports" VALUES (341, 'RUH', 'King Khaled Intl', 56, true);
+INSERT INTO public."Airports" VALUES (342, 'SAL', 'El Salvador Intl Arpt', 297, true);
+INSERT INTO public."Airports" VALUES (343, 'SAN', 'Lindbergh Intl Arpt', 40, true);
+INSERT INTO public."Airports" VALUES (344, 'SAP', 'La Mesa Airport', 295, true);
+INSERT INTO public."Airports" VALUES (345, 'SAT', 'San Antonio Intl', 47, true);
+INSERT INTO public."Airports" VALUES (346, 'SAV', 'Travis Field', 48, true);
+INSERT INTO public."Airports" VALUES (347, 'SDA', 'Saddam Intl', 204, true);
+INSERT INTO public."Airports" VALUES (348, 'SDM', 'Brown Fld Municipal', 40, true);
+INSERT INTO public."Airports" VALUES (349, 'SDQ', 'Las Americas Arpt', 223, true);
+INSERT INTO public."Airports" VALUES (350, 'SDR', 'Santander Airport', 92, true);
+INSERT INTO public."Airports" VALUES (351, 'SDU', 'Santos Dumont Arpt', 152, true);
+INSERT INTO public."Airports" VALUES (352, 'SDV', 'Dov Airport', 260, true);
+INSERT INTO public."Airports" VALUES (353, 'SEA', 'Seattle Tacoma Intl Arpt', 13, true);
+INSERT INTO public."Airports" VALUES (354, 'SEZ', 'Seychelles Intl Arpt', 298, true);
+INSERT INTO public."Airports" VALUES (355, 'SFO', 'San Francisco Intl Arpt', 30, true);
+INSERT INTO public."Airports" VALUES (356, 'SHA', 'Shanghai Intl Hongqiao', 209, true);
+INSERT INTO public."Airports" VALUES (357, 'SHJ', 'Sharjah Airport', 188, true);
+INSERT INTO public."Airports" VALUES (358, 'SJJ', 'Butmir Arpt', 299, true);
+INSERT INTO public."Airports" VALUES (359, 'SLC', 'Salt Lake City Intl Arpt', 49, true);
+INSERT INTO public."Airports" VALUES (360, 'SMO', 'Santa Monica Municipal Arpt', 29, true);
+INSERT INTO public."Airports" VALUES (361, 'SNN', 'Shannon Arpt', 233, true);
+INSERT INTO public."Airports" VALUES (362, 'SOF', 'Sofia Intl', 300, true);
+INSERT INTO public."Airports" VALUES (363, 'SSA', 'Dois De Julho Arpt', 138, true);
+INSERT INTO public."Airports" VALUES (364, 'STD', 'Mayor Humberto Vivas Guerrero Arpt', 223, true);
+INSERT INTO public."Airports" VALUES (365, 'STR', 'Eghterdingen Arpt', 117, true);
+INSERT INTO public."Airports" VALUES (366, 'SUV', 'Nausori Airport', 201, true);
+INSERT INTO public."Airports" VALUES (367, 'SVG', 'Sola Airport', 111, true);
+INSERT INTO public."Airports" VALUES (368, 'SVQ', 'San Pablo Arpt', 87, true);
+INSERT INTO public."Airports" VALUES (369, 'SVZ', 'San Antonio Arpt', 47, true);
+INSERT INTO public."Airports" VALUES (370, 'SXF', 'Schoenefeld Arpt', 74, true);
+INSERT INTO public."Airports" VALUES (371, 'SYD', 'Sydney Kingsford Smith Arpt', 60, true);
+INSERT INTO public."Airports" VALUES (372, 'TAM', 'General F Javier Mina', 75, true);
+INSERT INTO public."Airports" VALUES (373, 'TGU', 'Toncontin Arpt', 296, true);
+INSERT INTO public."Airports" VALUES (374, 'THF', 'Tempelhof Arpt', 74, true);
+INSERT INTO public."Airports" VALUES (375, 'THR', 'Mehrabad Arpt', 301, true);
+INSERT INTO public."Airports" VALUES (376, 'TIA', 'Rinas Arpt', 302, true);
+INSERT INTO public."Airports" VALUES (377, 'TLV', 'Ben Gurion Intl Arpt', 260, true);
+INSERT INTO public."Airports" VALUES (378, 'TMB', 'Tamiami Airport', 4, true);
+INSERT INTO public."Airports" VALUES (379, 'TPA', 'Tampa Intl', 50, true);
+INSERT INTO public."Airports" VALUES (380, 'TPE', 'Chiang Kai Shek Arpt', 271, true);
+INSERT INTO public."Airports" VALUES (381, 'TPF', 'Peter O Knight Arpt', 50, true);
+INSERT INTO public."Airports" VALUES (382, 'TSR', 'Timisoara Arpt', 197, true);
+INSERT INTO public."Airports" VALUES (383, 'TSS', 'East 34th St Hlpt', 31, true);
+INSERT INTO public."Airports" VALUES (384, 'TUS', 'Tucson Intl Arpt', 51, true);
+INSERT INTO public."Airports" VALUES (385, 'TXL', 'Tegel Airport', 74, true);
+INSERT INTO public."Airports" VALUES (386, 'UBS', 'Lowndes Cty Arpt', 11, true);
+INSERT INTO public."Airports" VALUES (387, 'UIO', 'Mariscal Arpt', 239, true);
+INSERT INTO public."Airports" VALUES (388, 'UIZ', 'Berz Macomb Arpt', 24, true);
+INSERT INTO public."Airports" VALUES (389, 'VCT', 'Victoria Regional Arpt', 52, true);
+INSERT INTO public."Airports" VALUES (390, 'VER', 'Las Bajadas General Heriberto Jara', 74, true);
+INSERT INTO public."Airports" VALUES (391, 'VGO', 'Vigo Airport', 88, true);
+INSERT INTO public."Airports" VALUES (392, 'VGT', 'Las Vegas North Air Terminal', 32, true);
+INSERT INTO public."Airports" VALUES (393, 'VIT', 'Vitoria Arpt', 89, true);
+INSERT INTO public."Airports" VALUES (394, 'VIX', 'Eurico Sales Arpt', 89, true);
+INSERT INTO public."Airports" VALUES (395, 'VLC', 'Valencia Arpt', 90, true);
+INSERT INTO public."Airports" VALUES (396, 'VNY', 'Los Angeles Van Nuys Arpt', 29, true);
+INSERT INTO public."Airports" VALUES (397, 'VPZ', 'Porter County', 53, true);
+INSERT INTO public."Airports" VALUES (398, 'VRA', 'Juan Gualberto Gomez Arpt', 190, true);
+INSERT INTO public."Airports" VALUES (399, 'WDH', 'Windhoek Intl Arpt', 259, true);
+INSERT INTO public."Airports" VALUES (400, 'WIL', 'Wilson Airport', 288, true);
+INSERT INTO public."Airports" VALUES (401, 'WLG', 'Wellington Intl', 155, true);
+INSERT INTO public."Airports" VALUES (402, 'WZY', 'Seaplane Base Arpt', 184, true);
+INSERT INTO public."Airports" VALUES (403, 'YAO', 'Yaounde Airport', 255, true);
+INSERT INTO public."Airports" VALUES (404, 'YBZ', 'Downtown Hlpt Toronto', 240, true);
+INSERT INTO public."Airports" VALUES (405, 'YEA', 'Edmonton Airports', 241, true);
+INSERT INTO public."Airports" VALUES (406, 'YED', 'Namao Field', 241, true);
+INSERT INTO public."Airports" VALUES (407, 'YEG', 'Edmonton Intl Arpt', 241, true);
+INSERT INTO public."Airports" VALUES (408, 'YGK', 'Norman Rodgers Arpt', 278, true);
+INSERT INTO public."Airports" VALUES (409, 'YHU', 'St Hubert Arpt', 242, true);
+INSERT INTO public."Airports" VALUES (410, 'YIP', 'Willow Run Arpt', 24, true);
+INSERT INTO public."Airports" VALUES (411, 'YKZ', 'Buttonville Arpt', 240, true);
+INSERT INTO public."Airports" VALUES (412, 'YMQ', 'Montreal Airports', 242, true);
+INSERT INTO public."Airports" VALUES (413, 'YMX', 'Mirabel Intl Arpt', 242, true);
+INSERT INTO public."Airports" VALUES (414, 'YMY', 'Victoria Stol', 242, true);
+INSERT INTO public."Airports" VALUES (415, 'YOW', 'Ottawa Intl Arpt', 243, true);
+INSERT INTO public."Airports" VALUES (416, 'YQF', 'Red Deer Arpt', 244, true);
+INSERT INTO public."Airports" VALUES (417, 'YQG', 'Windsor Intl Arpt', 245, true);
+INSERT INTO public."Airports" VALUES (418, 'YQY', 'Sydney Airport', 60, true);
+INSERT INTO public."Airports" VALUES (419, 'YTO', 'Toronto Area Airports', 240, true);
+INSERT INTO public."Airports" VALUES (420, 'YTZ', 'Toronto City Centre Airport', 240, true);
+INSERT INTO public."Airports" VALUES (421, 'YUL', 'Dorval Intl', 242, true);
+INSERT INTO public."Airports" VALUES (422, 'YVR', 'Vancouver Intl Arpt', 247, true);
+INSERT INTO public."Airports" VALUES (423, 'YWG', 'Winnipeg Intl Arpt', 246, true);
+INSERT INTO public."Airports" VALUES (424, 'YWH', 'Inner Harbor Sea Plane Arpt', 52, true);
+INSERT INTO public."Airports" VALUES (425, 'YXD', 'Edmonton Municipal Arpt', 241, true);
+INSERT INTO public."Airports" VALUES (426, 'YYC', 'Calgary Intl Arpt', 244, true);
+INSERT INTO public."Airports" VALUES (427, 'YYJ', 'Victoria Intl Arpt', 52, true);
+INSERT INTO public."Airports" VALUES (428, 'YYZ', 'Lester B Pearson Intl', 240, true);
+INSERT INTO public."Airports" VALUES (429, 'ZAG', 'Zagreb Arpt', 252, true);
+INSERT INTO public."Airports" VALUES (430, 'ZAZ', 'Zaragoza Airport', 91, true);
+INSERT INTO public."Airports" VALUES (431, 'ZCO', 'Manquehue Arpt', 169, true);
+INSERT INTO public."Airports" VALUES (432, 'ZLO', 'Aeropuerto Intl', 191, true);
+INSERT INTO public."Airports" VALUES (433, 'ZRH', 'Zurich Airport', 222, true);
+INSERT INTO public."Airports" VALUES (434, 'CTG', 'Aeropuerto Internacional Rafael Nunez', 104, true);
+INSERT INTO public."Airports" VALUES (436, 'CLO', 'Alfonso Bonilla Arag¢n', 105, true);
+INSERT INTO public."Airports" VALUES (437, 'DIM', 'Aeropuerto Olaya Herrera', 3, true);
+INSERT INTO public."Airports" VALUES (438, 'BAQ', 'AEROPUERTO ERNESTO CORTIZO', 101, true);
 
 
 --
@@ -15988,409 +19686,409 @@ INSERT INTO public."Airports" VALUES (437, 'BAQ', 'AEROPUERTO ERNESTO CORTIZO', 
 -- Data for Name: Branch; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."Branch" VALUES (1, 'BOG', 'BOG', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, true);
+INSERT INTO public."Branch" VALUES (2, 'BOG', 'BOG', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, true);
 
 
 --
 -- Data for Name: BranchGDSInvoiceAuto; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."BranchGDSInvoiceAuto" VALUES (1, 1, 1, false);
-INSERT INTO public."BranchGDSInvoiceAuto" VALUES (2, 1, 2, false);
-INSERT INTO public."BranchGDSInvoiceAuto" VALUES (3, 1, 3, false);
-INSERT INTO public."BranchGDSInvoiceAuto" VALUES (4, 1, 4, false);
-INSERT INTO public."BranchGDSInvoiceAuto" VALUES (5, 1, 5, false);
-INSERT INTO public."BranchGDSInvoiceAuto" VALUES (6, 1, 6, false);
-INSERT INTO public."BranchGDSInvoiceAuto" VALUES (7, 1, 7, false);
-INSERT INTO public."BranchGDSInvoiceAuto" VALUES (8, 1, 8, false);
-INSERT INTO public."BranchGDSInvoiceAuto" VALUES (9, 1, 9, false);
+INSERT INTO public."BranchGDSInvoiceAuto" VALUES (2, 2, 2, false);
+INSERT INTO public."BranchGDSInvoiceAuto" VALUES (3, 2, 3, false);
+INSERT INTO public."BranchGDSInvoiceAuto" VALUES (4, 2, 4, false);
+INSERT INTO public."BranchGDSInvoiceAuto" VALUES (5, 2, 5, false);
+INSERT INTO public."BranchGDSInvoiceAuto" VALUES (6, 2, 6, false);
+INSERT INTO public."BranchGDSInvoiceAuto" VALUES (7, 2, 7, false);
+INSERT INTO public."BranchGDSInvoiceAuto" VALUES (8, 2, 8, false);
+INSERT INTO public."BranchGDSInvoiceAuto" VALUES (9, 2, 9, false);
+INSERT INTO public."BranchGDSInvoiceAuto" VALUES (10, 2, 10, false);
 
 
 --
 -- Data for Name: CellCustomization; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."CellCustomization" VALUES (1, 'idCotizacion', 'ID Cotización', 'B2', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (2, 'asesor', 'Asesor', 'B4', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (3, 'fecha', 'Fecha', 'G4', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (4, 'clienteNombre', 'Cliente Nombre', 'B7', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (5, 'clienteIdentificacion', 'Cliente ID', 'G7', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (6, 'clienteDireccion', 'Dirección', 'B8', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (7, 'clienteTelefono', 'Teléfono', 'G8', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (8, 'centroCosto', 'C. Costo', 'B9', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (9, 'solicita', 'Solicita', 'G9', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (10, 'tCambio', 'T. Cambio', 'I11', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (11, 'descripcionPlan', 'Desc Plan', 'B12', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (12, 'fechasViaje', 'Fechas Viaje', 'G12', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (13, 'hotelesServicios', 'Servicios', 'A13', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (14, 'pasajeros', 'Pasajeros', 'B14', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (15, 'totalAdultos', 'Total Adultos', 'C15', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (16, 'totalNinos', 'Total Niños', 'G15', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (17, 'logo', 'Celda Logo', 'A1', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (18, 'proveedor1Nombre', 'Prov 1: Nombre', 'B18', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (19, 'proveedor1NIT', 'Prov 1: NIT', 'E18', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (20, 'proveedor1Contacto', 'Prov 1: Contacto', 'H18', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (21, 'prov1TarifaNeta', 'Prov 1: Neta', 'B23', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (22, 'prov1TarifaNetaPago', 'Prov 1: Neta Pago', 'D23', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (23, 'prov1Impuestos', 'Prov 1: Impuestos', 'B24', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (24, 'prov1ImpuestosPago', 'Prov 1: Impuestos Pago', 'D24', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (25, 'prov1Adicionales', 'Prov 1: Adicionales', 'B25', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (26, 'prov1AdicionalesPago', 'Prov 1: Adicionales Pago', 'D25', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (27, 'prov1Comision', 'Prov 1: Comisión', 'B26', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (28, 'prov1Descuento', 'Prov 1: Descuento', 'B27', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (29, 'prov1Sobrecomision', 'Prov 1: Sobrecomisión', 'B28', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (30, 'prov1Fee', 'Prov 1: Fee', 'B29', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (31, 'prov1Total', 'Prov 1: Total', 'B30', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (32, 'prov1TotalPago', 'Prov 1: Total Pago', 'D30', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (33, 'proveedor2Nombre', 'Prov 2: Nombre', 'B19', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (34, 'proveedor2NIT', 'Prov 2: NIT', 'E19', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (35, 'proveedor2Contacto', 'Prov 2: Contacto', 'H29', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (36, 'prov2TarifaNeta', 'Prov 2: Neta', 'G23', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (37, 'prov2TarifaNetaPago', 'Prov 2: Neta Pago', 'I23', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (38, 'prov2Impuestos', 'Prov 2: Impuestos', 'G24', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (39, 'prov2ImpuestosPago', 'Prov 2: Impuestos Pago', 'I24', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (40, 'prov2Adicionales', 'Prov 2: Adicionales', 'G25', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (41, 'prov2AdicionalesPago', 'Prov 2: Adicionales Pago', 'I25', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (42, 'prov2Comision', 'Prov 2: Comisión', 'G26', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (43, 'prov2Descuento', 'Prov 2: Descuento', 'G27', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (44, 'prov2Sobrecomision', 'Prov 2: Sobrecomisión', 'G28', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (45, 'prov2Fee', 'Prov 2: Fee', 'G29', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (46, 'prov2Total', 'Prov 2: Total', 'G30', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (47, 'prov2TotalPago', 'Prov 2: Total Pago', 'I30', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (48, 'tarifaNeta', 'Total: Tarifa Neta', '', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (49, 'tarifaNetaPago', 'Total: Neta Pago', '', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (50, 'impuestos', 'Total: Impuestos', '', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (51, 'impuestosPago', 'Total: Impuestos Pago', '', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (52, 'adicionalesServ', 'Total: Adicionales', '', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (53, 'adicionalesServPago', 'Total: Adicionales Pago', '', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (54, 'comision', 'Total: Comisión', '', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (55, 'descuento', 'Total: Descuento', '', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (56, 'sobrecomision', 'Total: Sobrecomisión', '', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (57, 'fee', 'Total: Fee', '', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (58, 'total', 'Total: Total', '', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (59, 'totalPago', 'Total: Total Pago', '', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (60, 'baseComisionable', 'Base Comisión', 'B35', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (61, 'comisionAsesor', 'Comisión Asesor', 'B36', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (62, 'baseComisionTop', 'Comisión Top', 'B37', 1, NULL);
-INSERT INTO public."CellCustomization" VALUES (63, 'observaciones', 'Observaciones', 'B42', 1, NULL);
+INSERT INTO public."CellCustomization" VALUES (2, 'idCotizacion', 'ID Cotización', 'B2', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (3, 'asesor', 'Asesor', 'B4', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (4, 'fecha', 'Fecha', 'G4', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (5, 'clienteNombre', 'Cliente Nombre', 'B7', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (6, 'clienteIdentificacion', 'Cliente ID', 'G7', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (7, 'clienteDireccion', 'Dirección', 'B8', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (8, 'clienteTelefono', 'Teléfono', 'G8', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (9, 'centroCosto', 'C. Costo', 'B9', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (10, 'solicita', 'Solicita', 'G9', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (11, 'tCambio', 'T. Cambio', 'I11', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (12, 'descripcionPlan', 'Desc Plan', 'B12', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (13, 'fechasViaje', 'Fechas Viaje', 'G12', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (14, 'hotelesServicios', 'Servicios', 'A13', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (15, 'pasajeros', 'Pasajeros', 'B14', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (16, 'totalAdultos', 'Total Adultos', 'C15', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (17, 'totalNinos', 'Total Niños', 'G15', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (18, 'logo', 'Celda Logo', 'A1', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (19, 'proveedor1Nombre', 'Prov 1: Nombre', 'B18', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (20, 'proveedor1NIT', 'Prov 1: NIT', 'E18', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (21, 'proveedor1Contacto', 'Prov 1: Contacto', 'H18', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (22, 'prov1TarifaNeta', 'Prov 1: Neta', 'B23', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (23, 'prov1TarifaNetaPago', 'Prov 1: Neta Pago', 'D23', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (24, 'prov1Impuestos', 'Prov 1: Impuestos', 'B24', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (25, 'prov1ImpuestosPago', 'Prov 1: Impuestos Pago', 'D24', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (26, 'prov1Adicionales', 'Prov 1: Adicionales', 'B25', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (27, 'prov1AdicionalesPago', 'Prov 1: Adicionales Pago', 'D25', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (28, 'prov1Comision', 'Prov 1: Comisión', 'B26', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (29, 'prov1Descuento', 'Prov 1: Descuento', 'B27', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (30, 'prov1Sobrecomision', 'Prov 1: Sobrecomisión', 'B28', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (31, 'prov1Fee', 'Prov 1: Fee', 'B29', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (32, 'prov1Total', 'Prov 1: Total', 'B30', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (33, 'prov1TotalPago', 'Prov 1: Total Pago', 'D30', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (34, 'proveedor2Nombre', 'Prov 2: Nombre', 'B19', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (35, 'proveedor2NIT', 'Prov 2: NIT', 'E19', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (36, 'proveedor2Contacto', 'Prov 2: Contacto', 'H29', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (37, 'prov2TarifaNeta', 'Prov 2: Neta', 'G23', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (38, 'prov2TarifaNetaPago', 'Prov 2: Neta Pago', 'I23', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (39, 'prov2Impuestos', 'Prov 2: Impuestos', 'G24', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (40, 'prov2ImpuestosPago', 'Prov 2: Impuestos Pago', 'I24', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (41, 'prov2Adicionales', 'Prov 2: Adicionales', 'G25', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (42, 'prov2AdicionalesPago', 'Prov 2: Adicionales Pago', 'I25', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (43, 'prov2Comision', 'Prov 2: Comisión', 'G26', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (44, 'prov2Descuento', 'Prov 2: Descuento', 'G27', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (45, 'prov2Sobrecomision', 'Prov 2: Sobrecomisión', 'G28', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (46, 'prov2Fee', 'Prov 2: Fee', 'G29', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (47, 'prov2Total', 'Prov 2: Total', 'G30', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (48, 'prov2TotalPago', 'Prov 2: Total Pago', 'I30', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (49, 'tarifaNeta', 'Total: Tarifa Neta', '', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (50, 'tarifaNetaPago', 'Total: Neta Pago', '', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (51, 'impuestos', 'Total: Impuestos', '', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (52, 'impuestosPago', 'Total: Impuestos Pago', '', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (53, 'adicionalesServ', 'Total: Adicionales', '', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (54, 'adicionalesServPago', 'Total: Adicionales Pago', '', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (55, 'comision', 'Total: Comisión', '', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (56, 'descuento', 'Total: Descuento', '', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (57, 'sobrecomision', 'Total: Sobrecomisión', '', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (58, 'fee', 'Total: Fee', '', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (59, 'total', 'Total: Total', '', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (60, 'totalPago', 'Total: Total Pago', '', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (61, 'baseComisionable', 'Base Comisión', 'B35', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (62, 'comisionAsesor', 'Comisión Asesor', 'B36', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (63, 'baseComisionTop', 'Comisión Top', 'B37', 2, NULL);
+INSERT INTO public."CellCustomization" VALUES (64, 'observaciones', 'Observaciones', 'B42', 2, NULL);
 
 
 --
 -- Data for Name: ChargeAndTax; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."ChargeAndTax" VALUES (1, 'TAR', 'CHARGE', 'FIXED', 0, true, 'TAR', 0, '[]', NULL, true);
-INSERT INTO public."ChargeAndTax" VALUES (2, 'IVA', 'TAX', 'PERCENTAGE', 19, true, 'IVA', 0, '[]', NULL, true);
-INSERT INTO public."ChargeAndTax" VALUES (3, 'OTROS', 'CHARGE', 'FIXED', 0, true, 'OTROS', 0, '[]', NULL, true);
+INSERT INTO public."ChargeAndTax" VALUES (2, 'TAR', 'CHARGE', 'FIXED', 0, true, 'TAR', 0, '[]', NULL, true);
+INSERT INTO public."ChargeAndTax" VALUES (3, 'IVA', 'TAX', 'PERCENTAGE', 19, true, 'IVA', 0, '[]', NULL, true);
+INSERT INTO public."ChargeAndTax" VALUES (4, 'OTROS', 'CHARGE', 'FIXED', 0, true, 'OTROS', 0, '[]', NULL, true);
 
 
 --
 -- Data for Name: Cities; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."Cities" VALUES (1, 'BOG', 'Bogotá', 1, 'CUN', 'BOG', true);
-INSERT INTO public."Cities" VALUES (2, 'MDE', 'Medellín', 1, 'ANT', 'MDE', true);
-INSERT INTO public."Cities" VALUES (3, 'MIA', 'Miami', 2, 'FL', 'MIA', true);
-INSERT INTO public."Cities" VALUES (4, 'MAD', 'Madrid', 3, 'MAD', 'MAD', true);
-INSERT INTO public."Cities" VALUES (5, 'HOU', 'Houston', 2, '', 'HOU', true);
-INSERT INTO public."Cities" VALUES (6, 'ANC', 'Anchorage', 2, '', 'ANC', true);
-INSERT INTO public."Cities" VALUES (7, 'LIM', 'Lima', 2, '', 'LIM', true);
-INSERT INTO public."Cities" VALUES (8, 'DEN', 'Denver', 2, '', 'DEN', true);
-INSERT INTO public."Cities" VALUES (9, 'ATL', 'Atlanta', 2, '', 'ATL', true);
-INSERT INTO public."Cities" VALUES (10, 'CMH', 'Columbus', 2, '', 'CMH', true);
-INSERT INTO public."Cities" VALUES (11, 'BOL', 'Hartford', 2, '', 'BOL', true);
-INSERT INTO public."Cities" VALUES (12, 'SEA', 'Seattle', 2, '', 'SEA', true);
-INSERT INTO public."Cities" VALUES (13, 'CLE', 'Cleveland', 2, '', 'CLE', true);
-INSERT INTO public."Cities" VALUES (14, 'BNA', 'Nashville', 2, '', 'BNA', true);
-INSERT INTO public."Cities" VALUES (15, 'BOS', 'Boston', 2, '', 'BOS', true);
-INSERT INTO public."Cities" VALUES (16, 'BUF', 'Buffalo', 2, '', 'BUF', true);
-INSERT INTO public."Cities" VALUES (17, 'BWI', 'Baltimore', 2, '', 'BWI', true);
-INSERT INTO public."Cities" VALUES (18, 'CHI', 'Chicago', 2, '', 'CHI', true);
-INSERT INTO public."Cities" VALUES (19, 'CHS', 'Charleston', 2, '', 'CHS', true);
-INSERT INTO public."Cities" VALUES (20, 'DFW', 'Dallas', 2, '', 'DFW', true);
-INSERT INTO public."Cities" VALUES (21, 'DAY', 'Dayton', 2, '', 'DAY', true);
-INSERT INTO public."Cities" VALUES (22, 'DUB', 'Dublin', 2, '', 'DUB', true);
-INSERT INTO public."Cities" VALUES (23, 'DTT', 'Detroit', 2, '', 'DTT', true);
-INSERT INTO public."Cities" VALUES (24, 'EWR', 'Newark', 2, '', 'EWR', true);
-INSERT INTO public."Cities" VALUES (25, 'GEO', 'Georgetown', 2, '', 'GEO', true);
-INSERT INTO public."Cities" VALUES (26, 'GLA', 'Glasgow', 2, '', 'GLA', true);
-INSERT INTO public."Cities" VALUES (27, 'HNL', 'Honolulu', 2, '', 'HNL', true);
-INSERT INTO public."Cities" VALUES (28, 'LAX', 'Los Angeles', 2, '', 'LAX', true);
-INSERT INTO public."Cities" VALUES (29, 'SFO', 'San Francisco', 2, '', 'SFO', true);
-INSERT INTO public."Cities" VALUES (30, 'NYC', 'New York', 2, '', 'NYC', true);
-INSERT INTO public."Cities" VALUES (31, 'LAS', 'Las Vegas', 2, '', 'LAS', true);
-INSERT INTO public."Cities" VALUES (32, 'LGB', 'Long Beach', 2, '', 'LGB', true);
-INSERT INTO public."Cities" VALUES (33, 'ORL', 'Orlando', 2, '', 'ORL', true);
-INSERT INTO public."Cities" VALUES (34, 'MEM', 'Memphis', 2, '', 'MEM', true);
-INSERT INTO public."Cities" VALUES (36, 'MKE', 'Milwaukee', 2, '', 'MKE', true);
-INSERT INTO public."Cities" VALUES (37, 'MSP', 'Minneapolis', 2, '', 'MSP', true);
-INSERT INTO public."Cities" VALUES (38, 'MSY', 'New Orleans', 2, '', 'MSY', true);
-INSERT INTO public."Cities" VALUES (39, 'SAN', 'San Diego', 2, '', 'SAN', true);
-INSERT INTO public."Cities" VALUES (40, 'NOR', 'Norfolk', 2, '', 'NOR', true);
-INSERT INTO public."Cities" VALUES (41, 'PDX', 'Portland', 2, '', 'PDX', true);
-INSERT INTO public."Cities" VALUES (42, 'PHX', 'Phoenix', 2, '', 'PHX', true);
-INSERT INTO public."Cities" VALUES (43, 'RDU', 'Raleigh', 2, '', 'RDU', true);
-INSERT INTO public."Cities" VALUES (44, 'RIC', 'Richmond', 2, '', 'RIC', true);
-INSERT INTO public."Cities" VALUES (45, 'ROC', 'Rochester', 2, '', 'ROC', true);
-INSERT INTO public."Cities" VALUES (46, 'SAI', 'San Antonio', 2, '', 'SAI', true);
-INSERT INTO public."Cities" VALUES (47, 'SAV', 'Savannah', 2, '', 'SAV', true);
-INSERT INTO public."Cities" VALUES (48, 'SLC', 'Salt Lake City', 2, '', 'SLC', true);
-INSERT INTO public."Cities" VALUES (49, 'TPA', 'Tampa', 2, '', 'TPA', true);
-INSERT INTO public."Cities" VALUES (50, 'TUS', 'Tucson', 2, '', 'TUS', true);
-INSERT INTO public."Cities" VALUES (51, 'YYJ', 'Victoria', 2, '', 'YYJ', true);
-INSERT INTO public."Cities" VALUES (52, 'VAP', 'Valparaiso', 2, '', 'VAP', true);
-INSERT INTO public."Cities" VALUES (53, 'ABJ', 'Abidjan', 7, '', 'ABJ', true);
-INSERT INTO public."Cities" VALUES (54, 'DHA', 'Dhahran', 8, '', 'DHA', true);
-INSERT INTO public."Cities" VALUES (55, 'RUH', 'Riyadh', 8, '', 'RUH', true);
-INSERT INTO public."Cities" VALUES (56, 'JED', 'Jeddah', 8, '', 'JED', true);
-INSERT INTO public."Cities" VALUES (57, 'KAN', 'Kano', 9, '', 'KAN', true);
-INSERT INTO public."Cities" VALUES (58, 'LOS', 'Lagos', 9, '', 'LOS', true);
-INSERT INTO public."Cities" VALUES (59, 'SYD', 'Sydney', 10, '', 'SYD', true);
-INSERT INTO public."Cities" VALUES (60, 'MEL', 'Melbourne', 10, '', 'MEL', true);
-INSERT INTO public."Cities" VALUES (61, 'ROM', 'Roma', 10, '', 'ROM', true);
-INSERT INTO public."Cities" VALUES (62, 'PER', 'Perth', 10, '', 'PER', true);
-INSERT INTO public."Cities" VALUES (63, 'CNS', 'Cairns', 10, '', 'CNS', true);
-INSERT INTO public."Cities" VALUES (64, 'HBA', 'Hobart', 10, '', 'HBA', true);
-INSERT INTO public."Cities" VALUES (65, 'BHD', 'Belfast', 11, '', 'BHD', true);
-INSERT INTO public."Cities" VALUES (66, 'MME', 'Teesside', 11, '', 'MME', true);
-INSERT INTO public."Cities" VALUES (67, 'LBA', 'Leeds', 11, '', 'LBA', true);
-INSERT INTO public."Cities" VALUES (68, 'LPB', 'La Paz', 12, '', 'LPB', true);
-INSERT INTO public."Cities" VALUES (69, 'MID', 'Merida', 12, '', 'MID', true);
-INSERT INTO public."Cities" VALUES (70, 'MZT', 'Mazatlan', 12, '', 'MZT', true);
-INSERT INTO public."Cities" VALUES (71, 'MTY', 'Monterrey', 12, '', 'MTY', true);
-INSERT INTO public."Cities" VALUES (72, 'PVR', 'Puerto Vallarta', 12, '', 'PVR', true);
-INSERT INTO public."Cities" VALUES (73, 'VER', 'Veracruz', 12, '', 'VER', true);
-INSERT INTO public."Cities" VALUES (74, 'TAM', 'Tampico', 12, '', 'TAM', true);
-INSERT INTO public."Cities" VALUES (75, 'GYM', 'Guaymas', 12, '', 'GYM', true);
-INSERT INTO public."Cities" VALUES (76, 'GDL', 'Guadalajara', 12, '', 'GDL', true);
-INSERT INTO public."Cities" VALUES (77, 'CUN', 'Cancun', 12, '', 'CUN', true);
-INSERT INTO public."Cities" VALUES (78, 'CZM', 'Cozumel', 12, '', 'CZM', true);
-INSERT INTO public."Cities" VALUES (79, 'ACC', 'Accra', 13, '', 'ACC', true);
-INSERT INTO public."Cities" VALUES (80, 'ALC', 'Alicante', 3, '', 'ALC', true);
-INSERT INTO public."Cities" VALUES (81, 'AGP', 'Malaga', 3, '', 'AGP', true);
-INSERT INTO public."Cities" VALUES (82, 'BCN', 'Barcelona', 3, '', 'BCN', true);
-INSERT INTO public."Cities" VALUES (83, 'BIO', 'Bilbao', 3, '', 'BIO', true);
-INSERT INTO public."Cities" VALUES (84, 'GND', 'Granada', 3, '', 'GND', true);
-INSERT INTO public."Cities" VALUES (85, 'IBZ', 'Ibiza', 3, '', 'IBZ', true);
-INSERT INTO public."Cities" VALUES (86, 'SVQ', 'Sevilla', 3, '', 'SVQ', true);
-INSERT INTO public."Cities" VALUES (87, 'VGO', 'Vigo', 3, '', 'VGO', true);
-INSERT INTO public."Cities" VALUES (88, 'VIX', 'Vitoria', 3, '', 'VIX', true);
-INSERT INTO public."Cities" VALUES (89, 'VLC', 'Valencia', 3, '', 'VLC', true);
-INSERT INTO public."Cities" VALUES (90, 'ZAZ', 'Zaragoza', 3, '', 'ZAZ', true);
-INSERT INTO public."Cities" VALUES (91, 'SDR', 'Santander', 3, '', 'SDR', true);
-INSERT INTO public."Cities" VALUES (92, 'PNA', 'Pamplona', 3, '', 'PNA', true);
-INSERT INTO public."Cities" VALUES (93, 'MJV', 'Murcia', 3, '', 'MJV', true);
-INSERT INTO public."Cities" VALUES (95, 'MAH', 'Menorca', 3, '', 'MAH', true);
-INSERT INTO public."Cities" VALUES (96, 'AYT', 'Antalya', 15, '', 'AYT', true);
-INSERT INTO public."Cities" VALUES (97, 'ANK', 'Ankara', 15, '', 'ANK', true);
-INSERT INTO public."Cities" VALUES (98, 'ADD', 'Addis Ababa', 16, '', 'ADD', true);
-INSERT INTO public."Cities" VALUES (99, 'ADE', 'Aden', 17, '', 'ADE', true);
-INSERT INTO public."Cities" VALUES (100, 'BAQ', 'Barranquilla', 1, 'ATL', 'BAQ', true);
-INSERT INTO public."Cities" VALUES (103, 'CTG', 'Cartagena', 1, 'BOL', 'CTG', true);
-INSERT INTO public."Cities" VALUES (104, 'CLO', 'Cali', 1, 'VAL', 'CLO', true);
-INSERT INTO public."Cities" VALUES (105, '000001', 'chigorodo', 1, '', '000001', true);
-INSERT INTO public."Cities" VALUES (106, 'BHI', 'Bahia Blanca', 19, '', 'BHI', true);
-INSERT INTO public."Cities" VALUES (107, 'BUE', 'Buenos Aires', 19, '', 'BUE', true);
-INSERT INTO public."Cities" VALUES (108, 'SLZ', 'San Luis', 19, '', 'SLZ', true);
-INSERT INTO public."Cities" VALUES (109, 'KRS', 'Kristiansand', 21, '', 'KRS', true);
-INSERT INTO public."Cities" VALUES (110, 'SVG', 'Stavanger', 21, '', 'SVG', true);
-INSERT INTO public."Cities" VALUES (111, 'BGO', 'Bergen', 21, '', 'BGO', true);
-INSERT INTO public."Cities" VALUES (112, 'OSL', 'Oslo', 21, '', 'OSL', true);
-INSERT INTO public."Cities" VALUES (113, 'CAS', 'Casablanca', 23, '', 'CAS', true);
-INSERT INTO public."Cities" VALUES (114, 'RAK', 'Marrakech', 23, '', 'RAK', true);
-INSERT INTO public."Cities" VALUES (115, 'RBA', 'Rabat', 23, '', 'RBA', true);
-INSERT INTO public."Cities" VALUES (116, 'STR', 'Stuttgart', 24, '', 'STR', true);
-INSERT INTO public."Cities" VALUES (117, 'LEJ', 'Leipzig', 24, '', 'LEJ', true);
-INSERT INTO public."Cities" VALUES (118, 'MUC', 'Munich', 24, '', 'MUC', true);
-INSERT INTO public."Cities" VALUES (120, 'DUS', 'Dusseldorf', 24, '', 'DUS', true);
-INSERT INTO public."Cities" VALUES (121, 'FRA', 'Frankfurt', 24, '', 'FRA', true);
-INSERT INTO public."Cities" VALUES (122, 'PAR', 'Paris', 25, '', 'PAR', true);
-INSERT INTO public."Cities" VALUES (123, 'BOD', 'Bordeaux', 25, '', 'BOD', true);
-INSERT INTO public."Cities" VALUES (124, 'LYS', 'Lyon', 25, '', 'LYS', true);
-INSERT INTO public."Cities" VALUES (125, 'LHV', 'Le Havre', 25, '', 'LHV', true);
-INSERT INTO public."Cities" VALUES (126, 'LIL', 'Lille', 25, '', 'LIL', true);
-INSERT INTO public."Cities" VALUES (127, 'MMA', 'Malmo', 26, '', 'MMA', true);
-INSERT INTO public."Cities" VALUES (128, 'DEL', 'Delhi', 27, '', 'DEL', true);
-INSERT INTO public."Cities" VALUES (129, 'MAA', 'Madras', 27, '', 'MAA', true);
-INSERT INTO public."Cities" VALUES (130, 'DPS', 'Denpasar', 28, '', 'DPS', true);
-INSERT INTO public."Cities" VALUES (131, 'JKT', 'Jakarta', 28, '', 'JKT', true);
-INSERT INTO public."Cities" VALUES (132, 'BRI', 'Bari', 29, '', 'BRI', true);
-INSERT INTO public."Cities" VALUES (133, 'MIL', 'Milan', 29, '', 'MIL', true);
-INSERT INTO public."Cities" VALUES (134, 'PMO', 'Palermo', 29, '', 'PMO', true);
-INSERT INTO public."Cities" VALUES (135, 'POA', 'Porto Alegre', 31, '', 'POA', true);
-INSERT INTO public."Cities" VALUES (136, 'REC', 'Recife', 31, '', 'REC', true);
-INSERT INTO public."Cities" VALUES (137, 'SSA', 'Salvador', 31, '', 'SSA', true);
-INSERT INTO public."Cities" VALUES (138, 'JPA', 'Joao Pessoa', 31, '', 'JPA', true);
-INSERT INTO public."Cities" VALUES (139, 'MCZ', 'Maceio', 31, '', 'MCZ', true);
-INSERT INTO public."Cities" VALUES (140, 'NAT', 'Natal', 31, '', 'NAT', true);
-INSERT INTO public."Cities" VALUES (141, 'BSB', 'Brasilia', 31, '', 'BSB', true);
-INSERT INTO public."Cities" VALUES (142, 'BZC', 'Buzios', 31, '', 'BZC', true);
-INSERT INTO public."Cities" VALUES (143, 'BEL', 'Belem', 31, '', 'BEL', true);
-INSERT INTO public."Cities" VALUES (144, 'AJU', 'Aracaju', 31, '', 'AJU', true);
-INSERT INTO public."Cities" VALUES (145, 'BHZ', 'Belo Horizonte', 31, '', 'BHZ', true);
-INSERT INTO public."Cities" VALUES (146, 'CWB', 'Curitiba', 31, '', 'CWB', true);
-INSERT INTO public."Cities" VALUES (147, 'CGB', 'Cuiaba', 31, '', 'CGB', true);
-INSERT INTO public."Cities" VALUES (148, 'IOS', 'Ilheus', 31, '', 'IOS', true);
-INSERT INTO public."Cities" VALUES (149, 'GYN', 'Goiania', 31, '', 'GYN', true);
-INSERT INTO public."Cities" VALUES (150, 'FOR', 'Fortaleza', 31, '', 'FOR', true);
-INSERT INTO public."Cities" VALUES (151, 'RIO', 'Rio De Janeiro', 31, '', 'RIO', true);
-INSERT INTO public."Cities" VALUES (152, 'CHC', 'Christchurch', 32, '', 'CHC', true);
-INSERT INTO public."Cities" VALUES (153, 'AKL', 'Auckland', 32, '', 'AKL', true);
-INSERT INTO public."Cities" VALUES (154, 'WLG', 'Wellington', 32, '', 'WLG', true);
-INSERT INTO public."Cities" VALUES (155, 'PRY', 'Pretoria', 34, '', 'PRY', true);
-INSERT INTO public."Cities" VALUES (156, 'PEZ', 'Port Elizabeth', 34, '', 'PEZ', true);
-INSERT INTO public."Cities" VALUES (157, 'DUR', 'Durban', 34, '', 'DUR', true);
-INSERT INTO public."Cities" VALUES (158, 'CTW', 'Cape Town', 34, '', 'CTW', true);
-INSERT INTO public."Cities" VALUES (159, 'ALP', 'Aleppo', 35, '', 'ALP', true);
-INSERT INTO public."Cities" VALUES (160, 'CAI', 'Cairo', 37, '', 'CAI', true);
-INSERT INTO public."Cities" VALUES (161, 'AMM', 'Amman', 38, '', 'AMM', true);
-INSERT INTO public."Cities" VALUES (162, 'AMS', 'Amsterdam', 39, '', 'AMS', true);
-INSERT INTO public."Cities" VALUES (163, 'ANF', 'Antofagasta', 40, '', 'ANF', true);
-INSERT INTO public."Cities" VALUES (164, 'ARI', 'Arica', 40, '', 'ARI', true);
-INSERT INTO public."Cities" VALUES (165, 'IQQ', 'Iquique', 40, '', 'IQQ', true);
-INSERT INTO public."Cities" VALUES (166, 'PMC', 'Puerto Montt', 40, '', 'PMC', true);
-INSERT INTO public."Cities" VALUES (167, 'PUQ', 'Punta Arenas', 40, '', 'PUQ', true);
-INSERT INTO public."Cities" VALUES (168, 'ZCO', 'Temuco', 40, '', 'ZCO', true);
-INSERT INTO public."Cities" VALUES (169, 'LSC', 'La Serena', 40, '', 'LSC', true);
-INSERT INTO public."Cities" VALUES (170, 'ANR', 'Antwerp', 41, '', 'ANR', true);
-INSERT INTO public."Cities" VALUES (171, 'KUL', 'Kuala Lumpur', 43, '', 'KUL', true);
-INSERT INTO public."Cities" VALUES (172, 'PEN', 'Penang', 43, '', 'PEN', true);
-INSERT INTO public."Cities" VALUES (173, 'MPM', 'Maputo', 44, '', 'MPM', true);
-INSERT INTO public."Cities" VALUES (174, 'APW', 'Apia', 45, '', 'APW', true);
-INSERT INTO public."Cities" VALUES (175, 'AQP', 'Arequipa', 46, '', 'AQP', true);
-INSERT INTO public."Cities" VALUES (176, 'OSA', 'Osaka', 47, '', 'OSA', true);
-INSERT INTO public."Cities" VALUES (177, 'FUK', 'Fukuoka', 47, '', 'FUK', true);
-INSERT INTO public."Cities" VALUES (178, 'NGO', 'Nagoya', 47, '', 'NGO', true);
-INSERT INTO public."Cities" VALUES (179, 'OKA', 'Okinawa', 47, '', 'OKA', true);
-INSERT INTO public."Cities" VALUES (180, 'ASM', 'Asmara', 48, '', 'ASM', true);
-INSERT INTO public."Cities" VALUES (181, 'ASU', 'Asuncion', 49, '', 'ASU', true);
-INSERT INTO public."Cities" VALUES (182, 'FPO', 'Freeport', 50, '', 'FPO', true);
-INSERT INTO public."Cities" VALUES (183, 'NAS', 'Nassau', 50, '', 'NAS', true);
-INSERT INTO public."Cities" VALUES (184, 'AUA', 'Aruba', 52, '', 'AUA', true);
-INSERT INTO public."Cities" VALUES (185, 'AUH', 'Abu Dhabi', 53, '', 'AUH', true);
-INSERT INTO public."Cities" VALUES (186, 'DXB', 'Dubai', 53, '', 'DXB', true);
-INSERT INTO public."Cities" VALUES (187, 'SHJ', 'Sharjah', 53, '', 'SHJ', true);
-INSERT INTO public."Cities" VALUES (188, 'PPT', 'Papeete', 54, '', 'PPT', true);
-INSERT INTO public."Cities" VALUES (189, 'VRA', 'Varadero', 55, '', 'VRA', true);
-INSERT INTO public."Cities" VALUES (190, 'ZLO', 'Manzanillo', 55, '', 'ZLO', true);
-INSERT INTO public."Cities" VALUES (191, 'HOG', 'Holguin', 55, '', 'HOG', true);
-INSERT INTO public."Cities" VALUES (192, 'AVI', 'Ciego De Avila', 55, '', 'AVI', true);
-INSERT INTO public."Cities" VALUES (193, 'MNL', 'Manila', 57, '', 'MNL', true);
-INSERT INTO public."Cities" VALUES (194, 'BAH', 'Bahrain', 58, '', 'BAH', true);
-INSERT INTO public."Cities" VALUES (195, 'GBE', 'Gaborone', 60, '', 'GBE', true);
-INSERT INTO public."Cities" VALUES (196, 'TSR', 'Timisoara', 61, '', 'TSR', true);
-INSERT INTO public."Cities" VALUES (197, 'BDA', 'Bermuda', 62, '', 'BDA', true);
-INSERT INTO public."Cities" VALUES (198, 'BEY', 'Beirut', 64, '', 'BEY', true);
-INSERT INTO public."Cities" VALUES (199, 'NAN', 'Nadi', 65, '', 'NAN', true);
-INSERT INTO public."Cities" VALUES (200, 'SUV', 'Suva', 65, '', 'SUV', true);
-INSERT INTO public."Cities" VALUES (201, 'BGF', 'Bangui', 66, '', 'BGF', true);
-INSERT INTO public."Cities" VALUES (202, 'BGI', 'Barbados', 67, '', 'BGI', true);
-INSERT INTO public."Cities" VALUES (203, 'BGW', 'Baghdad', 68, '', 'BGW', true);
-INSERT INTO public."Cities" VALUES (204, 'BSR', 'Basra', 68, '', 'BSR', true);
-INSERT INTO public."Cities" VALUES (205, 'CAN', 'Guangzhou', 69, '', 'CAN', true);
-INSERT INTO public."Cities" VALUES (206, 'BJS', 'Beijing', 69, '', 'BJS', true);
-INSERT INTO public."Cities" VALUES (207, 'DLC', 'Dalian', 69, '', 'DLC', true);
-INSERT INTO public."Cities" VALUES (208, 'SHA', 'Shanghai', 69, '', 'SHA', true);
-INSERT INTO public."Cities" VALUES (209, 'BJL', 'Banjul', 71, '', 'BJL', true);
-INSERT INTO public."Cities" VALUES (210, 'BJM', 'Bujumbura', 72, '', 'BJM', true);
-INSERT INTO public."Cities" VALUES (211, 'BKK', 'Bangkok', 73, '', 'BKK', true);
-INSERT INTO public."Cities" VALUES (212, 'HKT', 'Phuket', 73, '', 'HKT', true);
-INSERT INTO public."Cities" VALUES (213, 'BKO', 'Bamako', 74, '', 'BKO', true);
-INSERT INTO public."Cities" VALUES (214, 'CCS', 'Caracas', 75, '', 'CCS', true);
-INSERT INTO public."Cities" VALUES (215, 'PMV', 'Porlamar', 75, '', 'PMV', true);
-INSERT INTO public."Cities" VALUES (216, 'MAR', 'Maracaibo', 75, '', 'MAR', true);
-INSERT INTO public."Cities" VALUES (217, 'LLW', 'Lilongwe', 76, '', 'LLW', true);
-INSERT INTO public."Cities" VALUES (218, 'BLZ', 'Blantyre', 76, '', 'BLZ', true);
-INSERT INTO public."Cities" VALUES (219, 'BON', 'Bonaire', 77, '', 'BON', true);
-INSERT INTO public."Cities" VALUES (220, 'MLH', 'Mulhouse', 78, '', 'MLH', true);
-INSERT INTO public."Cities" VALUES (221, 'ZRH', 'Zurich', 78, '', 'ZRH', true);
-INSERT INTO public."Cities" VALUES (222, 'SDQ', 'Santo Domingo', 80, '', 'SDQ', true);
-INSERT INTO public."Cities" VALUES (223, 'BTS', 'Bratislava', 81, '', 'BTS', true);
-INSERT INTO public."Cities" VALUES (224, 'BUD', 'Budapest', 82, '', 'BUD', true);
-INSERT INTO public."Cities" VALUES (225, 'BUQ', 'Bulawayo', 83, '', 'BUQ', true);
-INSERT INTO public."Cities" VALUES (226, 'HRE', 'Harare', 83, '', 'HRE', true);
-INSERT INTO public."Cities" VALUES (227, 'BZV', 'Brazzaville', 87, '', 'BZV', true);
-INSERT INTO public."Cities" VALUES (228, 'CBB', 'Cochabamba', 88, '', 'CBB', true);
-INSERT INTO public."Cities" VALUES (229, 'PAP', 'Port Au Prince', 89, '', 'PAP', true);
-INSERT INTO public."Cities" VALUES (230, 'CAY', 'Cayenne', 90, '', 'CAY', true);
-INSERT INTO public."Cities" VALUES (231, 'FAO', 'Faro', 91, '', 'FAO', true);
-INSERT INTO public."Cities" VALUES (232, 'SNN', 'Shannon', 93, '', 'SNN', true);
-INSERT INTO public."Cities" VALUES (233, 'DAC', 'Dhaka', 94, '', 'DAC', true);
-INSERT INTO public."Cities" VALUES (234, 'CKY', 'Conakry', 97, '', 'CKY', true);
-INSERT INTO public."Cities" VALUES (235, 'CMB', 'Colombo', 98, '', 'CMB', true);
-INSERT INTO public."Cities" VALUES (236, 'COO', 'Cotonou', 99, '', 'COO', true);
-INSERT INTO public."Cities" VALUES (237, 'GYE', 'Guayaquil', 100, '', 'GYE', true);
-INSERT INTO public."Cities" VALUES (238, 'UIO', 'Quito', 100, '', 'UIO', true);
-INSERT INTO public."Cities" VALUES (239, 'YTO', 'Toronto', 101, '', 'YTO', true);
-INSERT INTO public."Cities" VALUES (240, 'YEG', 'Edmonton', 101, '', 'YEG', true);
-INSERT INTO public."Cities" VALUES (241, 'YUL', 'Montreal', 101, '', 'YUL', true);
-INSERT INTO public."Cities" VALUES (242, 'YOW', 'Ottawa', 101, '', 'YOW', true);
-INSERT INTO public."Cities" VALUES (243, 'YYC', 'Calgary', 101, '', 'YYC', true);
-INSERT INTO public."Cities" VALUES (244, 'YQG', 'Windsor', 101, '', 'YQG', true);
-INSERT INTO public."Cities" VALUES (245, 'YWG', 'Winnipeg', 101, '', 'YWG', true);
-INSERT INTO public."Cities" VALUES (246, 'VAN', 'Vancouver', 101, '', 'VAN', true);
-INSERT INTO public."Cities" VALUES (247, 'CYR', 'Colonia', 103, '', 'CYR', true);
-INSERT INTO public."Cities" VALUES (248, 'PDP', 'Punta Del Este', 103, '', 'PDP', true);
-INSERT INTO public."Cities" VALUES (249, 'MVD', 'Montevideo', 103, '', 'MVD', true);
-INSERT INTO public."Cities" VALUES (250, 'DAR', 'Dar Es Salaam', 104, '', 'DAR', true);
-INSERT INTO public."Cities" VALUES (251, 'ZAG', 'Zagreb', 105, '', 'ZAG', true);
-INSERT INTO public."Cities" VALUES (252, 'DKR', 'Dakar', 108, '', 'DKR', true);
-INSERT INTO public."Cities" VALUES (253, 'DLA', 'Douala', 109, '', 'DLA', true);
-INSERT INTO public."Cities" VALUES (254, 'YAO', 'Yaounde', 109, '', 'YAO', true);
-INSERT INTO public."Cities" VALUES (255, 'DOH', 'Doha', 111, '', 'DOH', true);
-INSERT INTO public."Cities" VALUES (256, 'LCA', 'Larnaca', 113, '', 'LCA', true);
-INSERT INTO public."Cities" VALUES (257, 'PFO', 'Paphos', 113, '', 'PFO', true);
-INSERT INTO public."Cities" VALUES (258, 'WDH', 'Windhoek', 115, '', 'WDH', true);
-INSERT INTO public."Cities" VALUES (259, 'TLV', 'Tel Aviv', 116, '', 'TLV', true);
-INSERT INTO public."Cities" VALUES (260, 'JRS', 'Jerusalem', 116, '', 'JRS', true);
-INSERT INTO public."Cities" VALUES (261, 'FBM', 'Lubumbashi', 117, '', 'FBM', true);
-INSERT INTO public."Cities" VALUES (262, 'FIH', 'Kinshasa', 117, '', 'FIH', true);
-INSERT INTO public."Cities" VALUES (263, 'FNA', 'Freetown', 119, '', 'FNA', true);
-INSERT INTO public."Cities" VALUES (264, 'GIB', 'Gibraltar', 124, '', 'GIB', true);
-INSERT INTO public."Cities" VALUES (265, 'GRZ', 'Graz', 127, '', 'GRZ', true);
-INSERT INTO public."Cities" VALUES (266, 'KLU', 'Klagenfurt', 127, '', 'KLU', true);
-INSERT INTO public."Cities" VALUES (267, 'LNZ', 'Linz', 127, '', 'LNZ', true);
-INSERT INTO public."Cities" VALUES (268, 'MLA', 'Malta', 129, '', 'MLA', true);
-INSERT INTO public."Cities" VALUES (269, 'KHH', 'Kaohsiung', 131, '', 'KHH', true);
-INSERT INTO public."Cities" VALUES (270, 'TPE', 'Taipei', 131, '', 'TPE', true);
-INSERT INTO public."Cities" VALUES (271, 'KHI', 'Karachi', 132, '', 'KHI', true);
-INSERT INTO public."Cities" VALUES (272, 'ISB', 'Islamabad', 132, '', 'ISB', true);
-INSERT INTO public."Cities" VALUES (273, 'HEL', 'Helsinki', 133, '', 'HEL', true);
-INSERT INTO public."Cities" VALUES (274, 'HKG', 'Hong Kong', 135, '', 'HKG', true);
-INSERT INTO public."Cities" VALUES (275, 'IEV', 'Kiev', 136, '', 'IEV', true);
-INSERT INTO public."Cities" VALUES (276, 'KGL', 'Kigali', 139, '', 'KGL', true);
-INSERT INTO public."Cities" VALUES (277, 'KIN', 'Kingston', 140, '', 'KIN', true);
-INSERT INTO public."Cities" VALUES (278, 'MBJ', 'Montego Bay', 140, '', 'MBJ', true);
-INSERT INTO public."Cities" VALUES (279, 'KRT', 'Khartoum', 141, '', 'KRT', true);
-INSERT INTO public."Cities" VALUES (280, 'KWI', 'Kuwait', 144, '', 'KWI', true);
-INSERT INTO public."Cities" VALUES (281, 'LAD', 'Luanda', 145, '', 'LAD', true);
-INSERT INTO public."Cities" VALUES (282, 'LBV', 'Libreville', 146, '', 'LBV', true);
-INSERT INTO public."Cities" VALUES (283, 'LFW', 'Lome', 147, '', 'LFW', true);
-INSERT INTO public."Cities" VALUES (284, 'CTF', 'CARTAGO', 148, '', 'CTF', true);
-INSERT INTO public."Cities" VALUES (285, 'LJU', 'Ljubljana', 149, '', 'LJU', true);
-INSERT INTO public."Cities" VALUES (286, 'LUN', 'Lusaka', 150, '', 'LUN', true);
-INSERT INTO public."Cities" VALUES (287, 'NBO', 'Nairobi', 152, '', 'NBO', true);
-INSERT INTO public."Cities" VALUES (288, 'MCT', 'Muscat', 154, '', 'MCT', true);
-INSERT INTO public."Cities" VALUES (289, 'MGA', 'Managua', 156, '', 'MGA', true);
-INSERT INTO public."Cities" VALUES (290, 'MLW', 'Monrovia', 158, '', 'MLW', true);
-INSERT INTO public."Cities" VALUES (291, 'NKC', 'Nouakchott', 164, '', 'NKC', true);
-INSERT INTO public."Cities" VALUES (292, 'NIM', 'Niamey', 167, '', 'NIM', true);
-INSERT INTO public."Cities" VALUES (293, 'PBM', 'Paramaribo', 170, '', 'PBM', true);
-INSERT INTO public."Cities" VALUES (294, 'SAP', 'San Pedro Sula', 178, '', 'SAP', true);
-INSERT INTO public."Cities" VALUES (295, 'TGU', 'Tegucigalpa', 178, '', 'TGU', true);
-INSERT INTO public."Cities" VALUES (296, 'SAL', 'San Salvador', 180, '', 'SAL', true);
-INSERT INTO public."Cities" VALUES (297, 'SEZ', 'Mahe Island', 181, '', 'SEZ', true);
-INSERT INTO public."Cities" VALUES (298, 'SJJ', 'Sarajevo', 183, '', 'SJJ', true);
-INSERT INTO public."Cities" VALUES (299, 'SOF', 'Sofia', 185, '', 'SOF', true);
-INSERT INTO public."Cities" VALUES (300, 'THR', 'Teheran', 189, '', 'THR', true);
-INSERT INTO public."Cities" VALUES (301, 'TIA', 'Tirana', 190, '', 'TIA', true);
+INSERT INTO public."Cities" VALUES (2, 'BOG', 'Bogotá', 2, 'CUN', 'BOG', true);
+INSERT INTO public."Cities" VALUES (3, 'MDE', 'Medellín', 2, 'ANT', 'MDE', true);
+INSERT INTO public."Cities" VALUES (4, 'MIA', 'Miami', 3, 'FL', 'MIA', true);
+INSERT INTO public."Cities" VALUES (5, 'MAD', 'Madrid', 4, 'MAD', 'MAD', true);
+INSERT INTO public."Cities" VALUES (6, 'HOU', 'Houston', 3, '', 'HOU', true);
+INSERT INTO public."Cities" VALUES (7, 'ANC', 'Anchorage', 3, '', 'ANC', true);
+INSERT INTO public."Cities" VALUES (8, 'LIM', 'Lima', 3, '', 'LIM', true);
+INSERT INTO public."Cities" VALUES (9, 'DEN', 'Denver', 3, '', 'DEN', true);
+INSERT INTO public."Cities" VALUES (10, 'ATL', 'Atlanta', 3, '', 'ATL', true);
+INSERT INTO public."Cities" VALUES (11, 'CMH', 'Columbus', 3, '', 'CMH', true);
+INSERT INTO public."Cities" VALUES (12, 'BOL', 'Hartford', 3, '', 'BOL', true);
+INSERT INTO public."Cities" VALUES (13, 'SEA', 'Seattle', 3, '', 'SEA', true);
+INSERT INTO public."Cities" VALUES (14, 'CLE', 'Cleveland', 3, '', 'CLE', true);
+INSERT INTO public."Cities" VALUES (15, 'BNA', 'Nashville', 3, '', 'BNA', true);
+INSERT INTO public."Cities" VALUES (16, 'BOS', 'Boston', 3, '', 'BOS', true);
+INSERT INTO public."Cities" VALUES (17, 'BUF', 'Buffalo', 3, '', 'BUF', true);
+INSERT INTO public."Cities" VALUES (18, 'BWI', 'Baltimore', 3, '', 'BWI', true);
+INSERT INTO public."Cities" VALUES (19, 'CHI', 'Chicago', 3, '', 'CHI', true);
+INSERT INTO public."Cities" VALUES (20, 'CHS', 'Charleston', 3, '', 'CHS', true);
+INSERT INTO public."Cities" VALUES (21, 'DFW', 'Dallas', 3, '', 'DFW', true);
+INSERT INTO public."Cities" VALUES (22, 'DAY', 'Dayton', 3, '', 'DAY', true);
+INSERT INTO public."Cities" VALUES (23, 'DUB', 'Dublin', 3, '', 'DUB', true);
+INSERT INTO public."Cities" VALUES (24, 'DTT', 'Detroit', 3, '', 'DTT', true);
+INSERT INTO public."Cities" VALUES (25, 'EWR', 'Newark', 3, '', 'EWR', true);
+INSERT INTO public."Cities" VALUES (26, 'GEO', 'Georgetown', 3, '', 'GEO', true);
+INSERT INTO public."Cities" VALUES (27, 'GLA', 'Glasgow', 3, '', 'GLA', true);
+INSERT INTO public."Cities" VALUES (28, 'HNL', 'Honolulu', 3, '', 'HNL', true);
+INSERT INTO public."Cities" VALUES (29, 'LAX', 'Los Angeles', 3, '', 'LAX', true);
+INSERT INTO public."Cities" VALUES (30, 'SFO', 'San Francisco', 3, '', 'SFO', true);
+INSERT INTO public."Cities" VALUES (31, 'NYC', 'New York', 3, '', 'NYC', true);
+INSERT INTO public."Cities" VALUES (32, 'LAS', 'Las Vegas', 3, '', 'LAS', true);
+INSERT INTO public."Cities" VALUES (33, 'LGB', 'Long Beach', 3, '', 'LGB', true);
+INSERT INTO public."Cities" VALUES (34, 'ORL', 'Orlando', 3, '', 'ORL', true);
+INSERT INTO public."Cities" VALUES (35, 'MEM', 'Memphis', 3, '', 'MEM', true);
+INSERT INTO public."Cities" VALUES (37, 'MKE', 'Milwaukee', 3, '', 'MKE', true);
+INSERT INTO public."Cities" VALUES (38, 'MSP', 'Minneapolis', 3, '', 'MSP', true);
+INSERT INTO public."Cities" VALUES (39, 'MSY', 'New Orleans', 3, '', 'MSY', true);
+INSERT INTO public."Cities" VALUES (40, 'SAN', 'San Diego', 3, '', 'SAN', true);
+INSERT INTO public."Cities" VALUES (41, 'NOR', 'Norfolk', 3, '', 'NOR', true);
+INSERT INTO public."Cities" VALUES (42, 'PDX', 'Portland', 3, '', 'PDX', true);
+INSERT INTO public."Cities" VALUES (43, 'PHX', 'Phoenix', 3, '', 'PHX', true);
+INSERT INTO public."Cities" VALUES (44, 'RDU', 'Raleigh', 3, '', 'RDU', true);
+INSERT INTO public."Cities" VALUES (45, 'RIC', 'Richmond', 3, '', 'RIC', true);
+INSERT INTO public."Cities" VALUES (46, 'ROC', 'Rochester', 3, '', 'ROC', true);
+INSERT INTO public."Cities" VALUES (47, 'SAI', 'San Antonio', 3, '', 'SAI', true);
+INSERT INTO public."Cities" VALUES (48, 'SAV', 'Savannah', 3, '', 'SAV', true);
+INSERT INTO public."Cities" VALUES (49, 'SLC', 'Salt Lake City', 3, '', 'SLC', true);
+INSERT INTO public."Cities" VALUES (50, 'TPA', 'Tampa', 3, '', 'TPA', true);
+INSERT INTO public."Cities" VALUES (51, 'TUS', 'Tucson', 3, '', 'TUS', true);
+INSERT INTO public."Cities" VALUES (52, 'YYJ', 'Victoria', 3, '', 'YYJ', true);
+INSERT INTO public."Cities" VALUES (53, 'VAP', 'Valparaiso', 3, '', 'VAP', true);
+INSERT INTO public."Cities" VALUES (54, 'ABJ', 'Abidjan', 8, '', 'ABJ', true);
+INSERT INTO public."Cities" VALUES (55, 'DHA', 'Dhahran', 9, '', 'DHA', true);
+INSERT INTO public."Cities" VALUES (56, 'RUH', 'Riyadh', 9, '', 'RUH', true);
+INSERT INTO public."Cities" VALUES (57, 'JED', 'Jeddah', 9, '', 'JED', true);
+INSERT INTO public."Cities" VALUES (58, 'KAN', 'Kano', 10, '', 'KAN', true);
+INSERT INTO public."Cities" VALUES (59, 'LOS', 'Lagos', 10, '', 'LOS', true);
+INSERT INTO public."Cities" VALUES (60, 'SYD', 'Sydney', 11, '', 'SYD', true);
+INSERT INTO public."Cities" VALUES (61, 'MEL', 'Melbourne', 11, '', 'MEL', true);
+INSERT INTO public."Cities" VALUES (62, 'ROM', 'Roma', 11, '', 'ROM', true);
+INSERT INTO public."Cities" VALUES (63, 'PER', 'Perth', 11, '', 'PER', true);
+INSERT INTO public."Cities" VALUES (64, 'CNS', 'Cairns', 11, '', 'CNS', true);
+INSERT INTO public."Cities" VALUES (65, 'HBA', 'Hobart', 11, '', 'HBA', true);
+INSERT INTO public."Cities" VALUES (66, 'BHD', 'Belfast', 12, '', 'BHD', true);
+INSERT INTO public."Cities" VALUES (67, 'MME', 'Teesside', 12, '', 'MME', true);
+INSERT INTO public."Cities" VALUES (68, 'LBA', 'Leeds', 12, '', 'LBA', true);
+INSERT INTO public."Cities" VALUES (69, 'LPB', 'La Paz', 13, '', 'LPB', true);
+INSERT INTO public."Cities" VALUES (70, 'MID', 'Merida', 13, '', 'MID', true);
+INSERT INTO public."Cities" VALUES (71, 'MZT', 'Mazatlan', 13, '', 'MZT', true);
+INSERT INTO public."Cities" VALUES (72, 'MTY', 'Monterrey', 13, '', 'MTY', true);
+INSERT INTO public."Cities" VALUES (73, 'PVR', 'Puerto Vallarta', 13, '', 'PVR', true);
+INSERT INTO public."Cities" VALUES (74, 'VER', 'Veracruz', 13, '', 'VER', true);
+INSERT INTO public."Cities" VALUES (75, 'TAM', 'Tampico', 13, '', 'TAM', true);
+INSERT INTO public."Cities" VALUES (76, 'GYM', 'Guaymas', 13, '', 'GYM', true);
+INSERT INTO public."Cities" VALUES (77, 'GDL', 'Guadalajara', 13, '', 'GDL', true);
+INSERT INTO public."Cities" VALUES (78, 'CUN', 'Cancun', 13, '', 'CUN', true);
+INSERT INTO public."Cities" VALUES (79, 'CZM', 'Cozumel', 13, '', 'CZM', true);
+INSERT INTO public."Cities" VALUES (80, 'ACC', 'Accra', 14, '', 'ACC', true);
+INSERT INTO public."Cities" VALUES (81, 'ALC', 'Alicante', 4, '', 'ALC', true);
+INSERT INTO public."Cities" VALUES (82, 'AGP', 'Malaga', 4, '', 'AGP', true);
+INSERT INTO public."Cities" VALUES (83, 'BCN', 'Barcelona', 4, '', 'BCN', true);
+INSERT INTO public."Cities" VALUES (84, 'BIO', 'Bilbao', 4, '', 'BIO', true);
+INSERT INTO public."Cities" VALUES (85, 'GND', 'Granada', 4, '', 'GND', true);
+INSERT INTO public."Cities" VALUES (86, 'IBZ', 'Ibiza', 4, '', 'IBZ', true);
+INSERT INTO public."Cities" VALUES (87, 'SVQ', 'Sevilla', 4, '', 'SVQ', true);
+INSERT INTO public."Cities" VALUES (88, 'VGO', 'Vigo', 4, '', 'VGO', true);
+INSERT INTO public."Cities" VALUES (89, 'VIX', 'Vitoria', 4, '', 'VIX', true);
+INSERT INTO public."Cities" VALUES (90, 'VLC', 'Valencia', 4, '', 'VLC', true);
+INSERT INTO public."Cities" VALUES (91, 'ZAZ', 'Zaragoza', 4, '', 'ZAZ', true);
+INSERT INTO public."Cities" VALUES (92, 'SDR', 'Santander', 4, '', 'SDR', true);
+INSERT INTO public."Cities" VALUES (93, 'PNA', 'Pamplona', 4, '', 'PNA', true);
+INSERT INTO public."Cities" VALUES (94, 'MJV', 'Murcia', 4, '', 'MJV', true);
+INSERT INTO public."Cities" VALUES (96, 'MAH', 'Menorca', 4, '', 'MAH', true);
+INSERT INTO public."Cities" VALUES (97, 'AYT', 'Antalya', 16, '', 'AYT', true);
+INSERT INTO public."Cities" VALUES (98, 'ANK', 'Ankara', 16, '', 'ANK', true);
+INSERT INTO public."Cities" VALUES (99, 'ADD', 'Addis Ababa', 17, '', 'ADD', true);
+INSERT INTO public."Cities" VALUES (100, 'ADE', 'Aden', 18, '', 'ADE', true);
+INSERT INTO public."Cities" VALUES (101, 'BAQ', 'Barranquilla', 2, 'ATL', 'BAQ', true);
+INSERT INTO public."Cities" VALUES (104, 'CTG', 'Cartagena', 2, 'BOL', 'CTG', true);
+INSERT INTO public."Cities" VALUES (105, 'CLO', 'Cali', 2, 'VAL', 'CLO', true);
+INSERT INTO public."Cities" VALUES (106, '000001', 'chigorodo', 2, '', '000001', true);
+INSERT INTO public."Cities" VALUES (107, 'BHI', 'Bahia Blanca', 20, '', 'BHI', true);
+INSERT INTO public."Cities" VALUES (108, 'BUE', 'Buenos Aires', 20, '', 'BUE', true);
+INSERT INTO public."Cities" VALUES (109, 'SLZ', 'San Luis', 20, '', 'SLZ', true);
+INSERT INTO public."Cities" VALUES (110, 'KRS', 'Kristiansand', 22, '', 'KRS', true);
+INSERT INTO public."Cities" VALUES (111, 'SVG', 'Stavanger', 22, '', 'SVG', true);
+INSERT INTO public."Cities" VALUES (112, 'BGO', 'Bergen', 22, '', 'BGO', true);
+INSERT INTO public."Cities" VALUES (113, 'OSL', 'Oslo', 22, '', 'OSL', true);
+INSERT INTO public."Cities" VALUES (114, 'CAS', 'Casablanca', 24, '', 'CAS', true);
+INSERT INTO public."Cities" VALUES (115, 'RAK', 'Marrakech', 24, '', 'RAK', true);
+INSERT INTO public."Cities" VALUES (116, 'RBA', 'Rabat', 24, '', 'RBA', true);
+INSERT INTO public."Cities" VALUES (117, 'STR', 'Stuttgart', 25, '', 'STR', true);
+INSERT INTO public."Cities" VALUES (118, 'LEJ', 'Leipzig', 25, '', 'LEJ', true);
+INSERT INTO public."Cities" VALUES (119, 'MUC', 'Munich', 25, '', 'MUC', true);
+INSERT INTO public."Cities" VALUES (121, 'DUS', 'Dusseldorf', 25, '', 'DUS', true);
+INSERT INTO public."Cities" VALUES (122, 'FRA', 'Frankfurt', 25, '', 'FRA', true);
+INSERT INTO public."Cities" VALUES (123, 'PAR', 'Paris', 26, '', 'PAR', true);
+INSERT INTO public."Cities" VALUES (124, 'BOD', 'Bordeaux', 26, '', 'BOD', true);
+INSERT INTO public."Cities" VALUES (125, 'LYS', 'Lyon', 26, '', 'LYS', true);
+INSERT INTO public."Cities" VALUES (126, 'LHV', 'Le Havre', 26, '', 'LHV', true);
+INSERT INTO public."Cities" VALUES (127, 'LIL', 'Lille', 26, '', 'LIL', true);
+INSERT INTO public."Cities" VALUES (128, 'MMA', 'Malmo', 27, '', 'MMA', true);
+INSERT INTO public."Cities" VALUES (129, 'DEL', 'Delhi', 28, '', 'DEL', true);
+INSERT INTO public."Cities" VALUES (130, 'MAA', 'Madras', 28, '', 'MAA', true);
+INSERT INTO public."Cities" VALUES (131, 'DPS', 'Denpasar', 29, '', 'DPS', true);
+INSERT INTO public."Cities" VALUES (132, 'JKT', 'Jakarta', 29, '', 'JKT', true);
+INSERT INTO public."Cities" VALUES (133, 'BRI', 'Bari', 30, '', 'BRI', true);
+INSERT INTO public."Cities" VALUES (134, 'MIL', 'Milan', 30, '', 'MIL', true);
+INSERT INTO public."Cities" VALUES (135, 'PMO', 'Palermo', 30, '', 'PMO', true);
+INSERT INTO public."Cities" VALUES (136, 'POA', 'Porto Alegre', 32, '', 'POA', true);
+INSERT INTO public."Cities" VALUES (137, 'REC', 'Recife', 32, '', 'REC', true);
+INSERT INTO public."Cities" VALUES (138, 'SSA', 'Salvador', 32, '', 'SSA', true);
+INSERT INTO public."Cities" VALUES (139, 'JPA', 'Joao Pessoa', 32, '', 'JPA', true);
+INSERT INTO public."Cities" VALUES (140, 'MCZ', 'Maceio', 32, '', 'MCZ', true);
+INSERT INTO public."Cities" VALUES (141, 'NAT', 'Natal', 32, '', 'NAT', true);
+INSERT INTO public."Cities" VALUES (142, 'BSB', 'Brasilia', 32, '', 'BSB', true);
+INSERT INTO public."Cities" VALUES (143, 'BZC', 'Buzios', 32, '', 'BZC', true);
+INSERT INTO public."Cities" VALUES (144, 'BEL', 'Belem', 32, '', 'BEL', true);
+INSERT INTO public."Cities" VALUES (145, 'AJU', 'Aracaju', 32, '', 'AJU', true);
+INSERT INTO public."Cities" VALUES (146, 'BHZ', 'Belo Horizonte', 32, '', 'BHZ', true);
+INSERT INTO public."Cities" VALUES (147, 'CWB', 'Curitiba', 32, '', 'CWB', true);
+INSERT INTO public."Cities" VALUES (148, 'CGB', 'Cuiaba', 32, '', 'CGB', true);
+INSERT INTO public."Cities" VALUES (149, 'IOS', 'Ilheus', 32, '', 'IOS', true);
+INSERT INTO public."Cities" VALUES (150, 'GYN', 'Goiania', 32, '', 'GYN', true);
+INSERT INTO public."Cities" VALUES (151, 'FOR', 'Fortaleza', 32, '', 'FOR', true);
+INSERT INTO public."Cities" VALUES (152, 'RIO', 'Rio De Janeiro', 32, '', 'RIO', true);
+INSERT INTO public."Cities" VALUES (153, 'CHC', 'Christchurch', 33, '', 'CHC', true);
+INSERT INTO public."Cities" VALUES (154, 'AKL', 'Auckland', 33, '', 'AKL', true);
+INSERT INTO public."Cities" VALUES (155, 'WLG', 'Wellington', 33, '', 'WLG', true);
+INSERT INTO public."Cities" VALUES (156, 'PRY', 'Pretoria', 35, '', 'PRY', true);
+INSERT INTO public."Cities" VALUES (157, 'PEZ', 'Port Elizabeth', 35, '', 'PEZ', true);
+INSERT INTO public."Cities" VALUES (158, 'DUR', 'Durban', 35, '', 'DUR', true);
+INSERT INTO public."Cities" VALUES (159, 'CTW', 'Cape Town', 35, '', 'CTW', true);
+INSERT INTO public."Cities" VALUES (160, 'ALP', 'Aleppo', 36, '', 'ALP', true);
+INSERT INTO public."Cities" VALUES (161, 'CAI', 'Cairo', 38, '', 'CAI', true);
+INSERT INTO public."Cities" VALUES (162, 'AMM', 'Amman', 39, '', 'AMM', true);
+INSERT INTO public."Cities" VALUES (163, 'AMS', 'Amsterdam', 40, '', 'AMS', true);
+INSERT INTO public."Cities" VALUES (164, 'ANF', 'Antofagasta', 41, '', 'ANF', true);
+INSERT INTO public."Cities" VALUES (165, 'ARI', 'Arica', 41, '', 'ARI', true);
+INSERT INTO public."Cities" VALUES (166, 'IQQ', 'Iquique', 41, '', 'IQQ', true);
+INSERT INTO public."Cities" VALUES (167, 'PMC', 'Puerto Montt', 41, '', 'PMC', true);
+INSERT INTO public."Cities" VALUES (168, 'PUQ', 'Punta Arenas', 41, '', 'PUQ', true);
+INSERT INTO public."Cities" VALUES (169, 'ZCO', 'Temuco', 41, '', 'ZCO', true);
+INSERT INTO public."Cities" VALUES (170, 'LSC', 'La Serena', 41, '', 'LSC', true);
+INSERT INTO public."Cities" VALUES (171, 'ANR', 'Antwerp', 42, '', 'ANR', true);
+INSERT INTO public."Cities" VALUES (172, 'KUL', 'Kuala Lumpur', 44, '', 'KUL', true);
+INSERT INTO public."Cities" VALUES (173, 'PEN', 'Penang', 44, '', 'PEN', true);
+INSERT INTO public."Cities" VALUES (174, 'MPM', 'Maputo', 45, '', 'MPM', true);
+INSERT INTO public."Cities" VALUES (175, 'APW', 'Apia', 46, '', 'APW', true);
+INSERT INTO public."Cities" VALUES (176, 'AQP', 'Arequipa', 47, '', 'AQP', true);
+INSERT INTO public."Cities" VALUES (177, 'OSA', 'Osaka', 48, '', 'OSA', true);
+INSERT INTO public."Cities" VALUES (178, 'FUK', 'Fukuoka', 48, '', 'FUK', true);
+INSERT INTO public."Cities" VALUES (179, 'NGO', 'Nagoya', 48, '', 'NGO', true);
+INSERT INTO public."Cities" VALUES (180, 'OKA', 'Okinawa', 48, '', 'OKA', true);
+INSERT INTO public."Cities" VALUES (181, 'ASM', 'Asmara', 49, '', 'ASM', true);
+INSERT INTO public."Cities" VALUES (182, 'ASU', 'Asuncion', 50, '', 'ASU', true);
+INSERT INTO public."Cities" VALUES (183, 'FPO', 'Freeport', 51, '', 'FPO', true);
+INSERT INTO public."Cities" VALUES (184, 'NAS', 'Nassau', 51, '', 'NAS', true);
+INSERT INTO public."Cities" VALUES (185, 'AUA', 'Aruba', 53, '', 'AUA', true);
+INSERT INTO public."Cities" VALUES (186, 'AUH', 'Abu Dhabi', 54, '', 'AUH', true);
+INSERT INTO public."Cities" VALUES (187, 'DXB', 'Dubai', 54, '', 'DXB', true);
+INSERT INTO public."Cities" VALUES (188, 'SHJ', 'Sharjah', 54, '', 'SHJ', true);
+INSERT INTO public."Cities" VALUES (189, 'PPT', 'Papeete', 55, '', 'PPT', true);
+INSERT INTO public."Cities" VALUES (190, 'VRA', 'Varadero', 56, '', 'VRA', true);
+INSERT INTO public."Cities" VALUES (191, 'ZLO', 'Manzanillo', 56, '', 'ZLO', true);
+INSERT INTO public."Cities" VALUES (192, 'HOG', 'Holguin', 56, '', 'HOG', true);
+INSERT INTO public."Cities" VALUES (193, 'AVI', 'Ciego De Avila', 56, '', 'AVI', true);
+INSERT INTO public."Cities" VALUES (194, 'MNL', 'Manila', 58, '', 'MNL', true);
+INSERT INTO public."Cities" VALUES (195, 'BAH', 'Bahrain', 59, '', 'BAH', true);
+INSERT INTO public."Cities" VALUES (196, 'GBE', 'Gaborone', 61, '', 'GBE', true);
+INSERT INTO public."Cities" VALUES (197, 'TSR', 'Timisoara', 62, '', 'TSR', true);
+INSERT INTO public."Cities" VALUES (198, 'BDA', 'Bermuda', 63, '', 'BDA', true);
+INSERT INTO public."Cities" VALUES (199, 'BEY', 'Beirut', 65, '', 'BEY', true);
+INSERT INTO public."Cities" VALUES (200, 'NAN', 'Nadi', 66, '', 'NAN', true);
+INSERT INTO public."Cities" VALUES (201, 'SUV', 'Suva', 66, '', 'SUV', true);
+INSERT INTO public."Cities" VALUES (202, 'BGF', 'Bangui', 67, '', 'BGF', true);
+INSERT INTO public."Cities" VALUES (203, 'BGI', 'Barbados', 68, '', 'BGI', true);
+INSERT INTO public."Cities" VALUES (204, 'BGW', 'Baghdad', 69, '', 'BGW', true);
+INSERT INTO public."Cities" VALUES (205, 'BSR', 'Basra', 69, '', 'BSR', true);
+INSERT INTO public."Cities" VALUES (206, 'CAN', 'Guangzhou', 70, '', 'CAN', true);
+INSERT INTO public."Cities" VALUES (207, 'BJS', 'Beijing', 70, '', 'BJS', true);
+INSERT INTO public."Cities" VALUES (208, 'DLC', 'Dalian', 70, '', 'DLC', true);
+INSERT INTO public."Cities" VALUES (209, 'SHA', 'Shanghai', 70, '', 'SHA', true);
+INSERT INTO public."Cities" VALUES (210, 'BJL', 'Banjul', 72, '', 'BJL', true);
+INSERT INTO public."Cities" VALUES (211, 'BJM', 'Bujumbura', 73, '', 'BJM', true);
+INSERT INTO public."Cities" VALUES (212, 'BKK', 'Bangkok', 74, '', 'BKK', true);
+INSERT INTO public."Cities" VALUES (213, 'HKT', 'Phuket', 74, '', 'HKT', true);
+INSERT INTO public."Cities" VALUES (214, 'BKO', 'Bamako', 75, '', 'BKO', true);
+INSERT INTO public."Cities" VALUES (215, 'CCS', 'Caracas', 76, '', 'CCS', true);
+INSERT INTO public."Cities" VALUES (216, 'PMV', 'Porlamar', 76, '', 'PMV', true);
+INSERT INTO public."Cities" VALUES (217, 'MAR', 'Maracaibo', 76, '', 'MAR', true);
+INSERT INTO public."Cities" VALUES (218, 'LLW', 'Lilongwe', 77, '', 'LLW', true);
+INSERT INTO public."Cities" VALUES (219, 'BLZ', 'Blantyre', 77, '', 'BLZ', true);
+INSERT INTO public."Cities" VALUES (220, 'BON', 'Bonaire', 78, '', 'BON', true);
+INSERT INTO public."Cities" VALUES (221, 'MLH', 'Mulhouse', 79, '', 'MLH', true);
+INSERT INTO public."Cities" VALUES (222, 'ZRH', 'Zurich', 79, '', 'ZRH', true);
+INSERT INTO public."Cities" VALUES (223, 'SDQ', 'Santo Domingo', 81, '', 'SDQ', true);
+INSERT INTO public."Cities" VALUES (224, 'BTS', 'Bratislava', 82, '', 'BTS', true);
+INSERT INTO public."Cities" VALUES (225, 'BUD', 'Budapest', 83, '', 'BUD', true);
+INSERT INTO public."Cities" VALUES (226, 'BUQ', 'Bulawayo', 84, '', 'BUQ', true);
+INSERT INTO public."Cities" VALUES (227, 'HRE', 'Harare', 84, '', 'HRE', true);
+INSERT INTO public."Cities" VALUES (228, 'BZV', 'Brazzaville', 88, '', 'BZV', true);
+INSERT INTO public."Cities" VALUES (229, 'CBB', 'Cochabamba', 89, '', 'CBB', true);
+INSERT INTO public."Cities" VALUES (230, 'PAP', 'Port Au Prince', 90, '', 'PAP', true);
+INSERT INTO public."Cities" VALUES (231, 'CAY', 'Cayenne', 91, '', 'CAY', true);
+INSERT INTO public."Cities" VALUES (232, 'FAO', 'Faro', 92, '', 'FAO', true);
+INSERT INTO public."Cities" VALUES (233, 'SNN', 'Shannon', 94, '', 'SNN', true);
+INSERT INTO public."Cities" VALUES (234, 'DAC', 'Dhaka', 95, '', 'DAC', true);
+INSERT INTO public."Cities" VALUES (235, 'CKY', 'Conakry', 98, '', 'CKY', true);
+INSERT INTO public."Cities" VALUES (236, 'CMB', 'Colombo', 99, '', 'CMB', true);
+INSERT INTO public."Cities" VALUES (237, 'COO', 'Cotonou', 100, '', 'COO', true);
+INSERT INTO public."Cities" VALUES (238, 'GYE', 'Guayaquil', 101, '', 'GYE', true);
+INSERT INTO public."Cities" VALUES (239, 'UIO', 'Quito', 101, '', 'UIO', true);
+INSERT INTO public."Cities" VALUES (240, 'YTO', 'Toronto', 102, '', 'YTO', true);
+INSERT INTO public."Cities" VALUES (241, 'YEG', 'Edmonton', 102, '', 'YEG', true);
+INSERT INTO public."Cities" VALUES (242, 'YUL', 'Montreal', 102, '', 'YUL', true);
+INSERT INTO public."Cities" VALUES (243, 'YOW', 'Ottawa', 102, '', 'YOW', true);
+INSERT INTO public."Cities" VALUES (244, 'YYC', 'Calgary', 102, '', 'YYC', true);
+INSERT INTO public."Cities" VALUES (245, 'YQG', 'Windsor', 102, '', 'YQG', true);
+INSERT INTO public."Cities" VALUES (246, 'YWG', 'Winnipeg', 102, '', 'YWG', true);
+INSERT INTO public."Cities" VALUES (247, 'VAN', 'Vancouver', 102, '', 'VAN', true);
+INSERT INTO public."Cities" VALUES (248, 'CYR', 'Colonia', 104, '', 'CYR', true);
+INSERT INTO public."Cities" VALUES (249, 'PDP', 'Punta Del Este', 104, '', 'PDP', true);
+INSERT INTO public."Cities" VALUES (250, 'MVD', 'Montevideo', 104, '', 'MVD', true);
+INSERT INTO public."Cities" VALUES (251, 'DAR', 'Dar Es Salaam', 105, '', 'DAR', true);
+INSERT INTO public."Cities" VALUES (252, 'ZAG', 'Zagreb', 106, '', 'ZAG', true);
+INSERT INTO public."Cities" VALUES (253, 'DKR', 'Dakar', 109, '', 'DKR', true);
+INSERT INTO public."Cities" VALUES (254, 'DLA', 'Douala', 110, '', 'DLA', true);
+INSERT INTO public."Cities" VALUES (255, 'YAO', 'Yaounde', 110, '', 'YAO', true);
+INSERT INTO public."Cities" VALUES (256, 'DOH', 'Doha', 112, '', 'DOH', true);
+INSERT INTO public."Cities" VALUES (257, 'LCA', 'Larnaca', 114, '', 'LCA', true);
+INSERT INTO public."Cities" VALUES (258, 'PFO', 'Paphos', 114, '', 'PFO', true);
+INSERT INTO public."Cities" VALUES (259, 'WDH', 'Windhoek', 116, '', 'WDH', true);
+INSERT INTO public."Cities" VALUES (260, 'TLV', 'Tel Aviv', 117, '', 'TLV', true);
+INSERT INTO public."Cities" VALUES (261, 'JRS', 'Jerusalem', 117, '', 'JRS', true);
+INSERT INTO public."Cities" VALUES (262, 'FBM', 'Lubumbashi', 118, '', 'FBM', true);
+INSERT INTO public."Cities" VALUES (263, 'FIH', 'Kinshasa', 118, '', 'FIH', true);
+INSERT INTO public."Cities" VALUES (264, 'FNA', 'Freetown', 120, '', 'FNA', true);
+INSERT INTO public."Cities" VALUES (265, 'GIB', 'Gibraltar', 125, '', 'GIB', true);
+INSERT INTO public."Cities" VALUES (266, 'GRZ', 'Graz', 128, '', 'GRZ', true);
+INSERT INTO public."Cities" VALUES (267, 'KLU', 'Klagenfurt', 128, '', 'KLU', true);
+INSERT INTO public."Cities" VALUES (268, 'LNZ', 'Linz', 128, '', 'LNZ', true);
+INSERT INTO public."Cities" VALUES (269, 'MLA', 'Malta', 130, '', 'MLA', true);
+INSERT INTO public."Cities" VALUES (270, 'KHH', 'Kaohsiung', 132, '', 'KHH', true);
+INSERT INTO public."Cities" VALUES (271, 'TPE', 'Taipei', 132, '', 'TPE', true);
+INSERT INTO public."Cities" VALUES (272, 'KHI', 'Karachi', 133, '', 'KHI', true);
+INSERT INTO public."Cities" VALUES (273, 'ISB', 'Islamabad', 133, '', 'ISB', true);
+INSERT INTO public."Cities" VALUES (274, 'HEL', 'Helsinki', 134, '', 'HEL', true);
+INSERT INTO public."Cities" VALUES (275, 'HKG', 'Hong Kong', 136, '', 'HKG', true);
+INSERT INTO public."Cities" VALUES (276, 'IEV', 'Kiev', 137, '', 'IEV', true);
+INSERT INTO public."Cities" VALUES (277, 'KGL', 'Kigali', 140, '', 'KGL', true);
+INSERT INTO public."Cities" VALUES (278, 'KIN', 'Kingston', 141, '', 'KIN', true);
+INSERT INTO public."Cities" VALUES (279, 'MBJ', 'Montego Bay', 141, '', 'MBJ', true);
+INSERT INTO public."Cities" VALUES (280, 'KRT', 'Khartoum', 142, '', 'KRT', true);
+INSERT INTO public."Cities" VALUES (281, 'KWI', 'Kuwait', 145, '', 'KWI', true);
+INSERT INTO public."Cities" VALUES (282, 'LAD', 'Luanda', 146, '', 'LAD', true);
+INSERT INTO public."Cities" VALUES (283, 'LBV', 'Libreville', 147, '', 'LBV', true);
+INSERT INTO public."Cities" VALUES (284, 'LFW', 'Lome', 148, '', 'LFW', true);
+INSERT INTO public."Cities" VALUES (285, 'CTF', 'CARTAGO', 149, '', 'CTF', true);
+INSERT INTO public."Cities" VALUES (286, 'LJU', 'Ljubljana', 150, '', 'LJU', true);
+INSERT INTO public."Cities" VALUES (287, 'LUN', 'Lusaka', 151, '', 'LUN', true);
+INSERT INTO public."Cities" VALUES (288, 'NBO', 'Nairobi', 153, '', 'NBO', true);
+INSERT INTO public."Cities" VALUES (289, 'MCT', 'Muscat', 155, '', 'MCT', true);
+INSERT INTO public."Cities" VALUES (290, 'MGA', 'Managua', 157, '', 'MGA', true);
+INSERT INTO public."Cities" VALUES (291, 'MLW', 'Monrovia', 159, '', 'MLW', true);
+INSERT INTO public."Cities" VALUES (292, 'NKC', 'Nouakchott', 165, '', 'NKC', true);
+INSERT INTO public."Cities" VALUES (293, 'NIM', 'Niamey', 168, '', 'NIM', true);
+INSERT INTO public."Cities" VALUES (294, 'PBM', 'Paramaribo', 171, '', 'PBM', true);
+INSERT INTO public."Cities" VALUES (295, 'SAP', 'San Pedro Sula', 179, '', 'SAP', true);
+INSERT INTO public."Cities" VALUES (296, 'TGU', 'Tegucigalpa', 179, '', 'TGU', true);
+INSERT INTO public."Cities" VALUES (297, 'SAL', 'San Salvador', 181, '', 'SAL', true);
+INSERT INTO public."Cities" VALUES (298, 'SEZ', 'Mahe Island', 182, '', 'SEZ', true);
+INSERT INTO public."Cities" VALUES (299, 'SJJ', 'Sarajevo', 184, '', 'SJJ', true);
+INSERT INTO public."Cities" VALUES (300, 'SOF', 'Sofia', 186, '', 'SOF', true);
+INSERT INTO public."Cities" VALUES (301, 'THR', 'Teheran', 190, '', 'THR', true);
+INSERT INTO public."Cities" VALUES (302, 'TIA', 'Tirana', 191, '', 'TIA', true);
 
 
 --
 -- Data for Name: Client; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."Client" VALUES (1, 'Rubiel', '73009263', NULL, NULL, NULL, NULL, true);
+INSERT INTO public."Client" VALUES (2, 'Rubiel', '73009263', NULL, NULL, NULL, NULL, true, 0);
 
 
 --
@@ -16412,203 +20110,263 @@ INSERT INTO public."Client" VALUES (1, 'Rubiel', '73009263', NULL, NULL, NULL, N
 
 
 --
+-- Data for Name: CommissionAuditLog; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: CommissionEmailLog; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: CommissionLiquidation; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: CommissionLiquidationAdjustment; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: CommissionLiquidationDetail; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: CommissionOperation; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: CommissionPayment; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: CommissionReversal; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: CommissionRule; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: CommissionRuleHistory; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
 -- Data for Name: Countries; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."Countries" VALUES (1, 'CO', 'Colombia', '169', 'LA', '57', 1, true);
-INSERT INTO public."Countries" VALUES (2, 'US', 'Estados Unidos', '249', 'NA', '1', 2, true);
-INSERT INTO public."Countries" VALUES (3, 'ES', 'España', '245', 'EUR', '34', 3, true);
-INSERT INTO public."Countries" VALUES (4, 'DZ', 'Algeria', '059', 'AFR', '213', 4, true);
-INSERT INTO public."Countries" VALUES (5, 'DK', 'Denmark', '232', 'EUR', '45', 5, true);
-INSERT INTO public."Countries" VALUES (7, 'CI', 'Cote d Ivoire', '193', 'AFR', '225', 7, true);
-INSERT INTO public."Countries" VALUES (8, 'SA', 'Saudi Arabia', '053', 'MEA', '966', 8, true);
-INSERT INTO public."Countries" VALUES (9, 'NG', 'Nigeria', '528', 'AFR', '234', 9, true);
-INSERT INTO public."Countries" VALUES (10, 'AU', 'Australia', '069', 'PAC', '61', 10, true);
-INSERT INTO public."Countries" VALUES (11, 'GB', 'United Kingdom', '628', 'EUR', '44', 11, true);
-INSERT INTO public."Countries" VALUES (12, 'MX', 'Mexico', '493', 'LA', '52', 12, true);
-INSERT INTO public."Countries" VALUES (13, 'GH', 'Ghana', '289', 'AFR', '233', 13, true);
-INSERT INTO public."Countries" VALUES (15, 'TR', 'Turkey', '827', 'ASI', '90', 15, true);
-INSERT INTO public."Countries" VALUES (16, 'ET', 'Ethiopia', '253', 'AFR', '251', 16, true);
-INSERT INTO public."Countries" VALUES (17, 'YE', 'Yemen', '880', 'MEA', '967', 17, true);
-INSERT INTO public."Countries" VALUES (19, 'AR', 'Argentina', '063', 'LA', '54', 19, true);
-INSERT INTO public."Countries" VALUES (20, 'RU', 'Russian Federation', '670', 'EUR', '7', 20, true);
-INSERT INTO public."Countries" VALUES (21, 'NO', 'Norway', '538', 'EUR', '47', 21, true);
-INSERT INTO public."Countries" VALUES (22, 'IS', 'Iceland', '379', 'EUR', '354', 22, true);
-INSERT INTO public."Countries" VALUES (23, 'MA', 'Morocco', '474', 'AFR', '212', 23, true);
-INSERT INTO public."Countries" VALUES (24, 'DE', 'Germany', '023', 'EUR', '49', 3, true);
-INSERT INTO public."Countries" VALUES (25, 'FR', 'France', '275', 'EUR', '33', 3, true);
-INSERT INTO public."Countries" VALUES (26, 'SE', 'Sweden', '764', 'EUR', '46', 24, true);
-INSERT INTO public."Countries" VALUES (27, 'IN', 'India', '361', 'ASI', '91', 25, true);
-INSERT INTO public."Countries" VALUES (28, 'ID', 'Indonesia', '365', 'ASI', '62', 26, true);
-INSERT INTO public."Countries" VALUES (29, 'IT', 'Italy', '386', 'EUR', '39', 3, true);
-INSERT INTO public."Countries" VALUES (30, 'CK', 'Cook Islands', '183', 'PAC', '682', 27, true);
-INSERT INTO public."Countries" VALUES (31, 'BR', 'Brazil', '105', 'LA', '55', 28, true);
-INSERT INTO public."Countries" VALUES (32, 'NZ', 'New Zealand', '548', 'PAC', '64', 27, true);
-INSERT INTO public."Countries" VALUES (33, 'KZ', 'Kazakstan', '406', 'ASI', '7', 29, true);
-INSERT INTO public."Countries" VALUES (34, 'ZA', 'South Africa', '756', 'AFR', '27', 30, true);
-INSERT INTO public."Countries" VALUES (35, 'SY', 'Syrian Arab Republic', '744', 'MEA', '963', 31, true);
-INSERT INTO public."Countries" VALUES (36, 'AD', 'Andorra', '037', 'NULL', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (37, 'EG', 'Egypt', '240', 'MEA', '20', 32, true);
-INSERT INTO public."Countries" VALUES (38, 'JO', 'Jordan', '403', 'MEA', '962', 33, true);
-INSERT INTO public."Countries" VALUES (39, 'NL', 'Netherlands', '573', 'EUR', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (40, 'CL', 'Chile', '211', 'LA', '56', 34, true);
-INSERT INTO public."Countries" VALUES (41, 'BE', 'Belgium', '087', 'EUR', '32', 3, true);
-INSERT INTO public."Countries" VALUES (42, 'AG', 'Antigua and Barbuda', '043', 'CAR', '1268', 35, true);
-INSERT INTO public."Countries" VALUES (43, 'MY', 'Malaysia', '455', 'ASI', '60', 36, true);
-INSERT INTO public."Countries" VALUES (44, 'MZ', 'Mozambique', '505', 'AFR', '258', 37, true);
-INSERT INTO public."Countries" VALUES (45, 'WS', 'Samoa', '687', 'PAC', '685', 38, true);
-INSERT INTO public."Countries" VALUES (46, 'PE', 'Peru', '589', 'LA', '51', 39, true);
-INSERT INTO public."Countries" VALUES (47, 'JP', 'Japan', '399', 'ASI', '81', 40, true);
-INSERT INTO public."Countries" VALUES (48, 'ER', 'Eritrea', '243', 'NULL', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (49, 'PY', 'Paraguay', '586', 'LA', '595', 41, true);
-INSERT INTO public."Countries" VALUES (50, 'BS', 'Bahamas', '077', 'CAR', '1242', 42, true);
-INSERT INTO public."Countries" VALUES (51, 'GR', 'Greece', '301', 'EUR', '30', 3, true);
-INSERT INTO public."Countries" VALUES (52, 'AW', 'Aruba', '027', 'NULL', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (53, 'AE', 'United Arab Emirates', '244', 'MEA', '971', 43, true);
-INSERT INTO public."Countries" VALUES (54, 'PF', 'French Polynesia', '599', 'PAC', '689', 44, true);
-INSERT INTO public."Countries" VALUES (55, 'CU', 'Cuba', '199', 'CAR', '53', 45, true);
-INSERT INTO public."Countries" VALUES (56, 'AI', 'Anguilla', '041', 'CAR', '1264', 35, true);
-INSERT INTO public."Countries" VALUES (57, 'PH', 'Philippines', '267', 'ASI', '63', 46, true);
-INSERT INTO public."Countries" VALUES (58, 'BH', 'Bahrain', '080', 'ASI', '973', 47, true);
-INSERT INTO public."Countries" VALUES (59, 'AZ', 'Azerbaijan', '074', 'ASI', '994', 48, true);
-INSERT INTO public."Countries" VALUES (60, 'BW', 'Botswana', '101', 'AFR', '267', 49, true);
-INSERT INTO public."Countries" VALUES (61, 'RO', 'Romania', '670', 'EUR', '40', 50, true);
-INSERT INTO public."Countries" VALUES (62, 'BM', 'Bermuda', '090', 'CAR', '1441', 51, true);
-INSERT INTO public."Countries" VALUES (63, 'YU', 'Yugoslavia', '885', 'EUR', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (64, 'LB', 'Lebanon', '431', 'MEA', '961', 52, true);
-INSERT INTO public."Countries" VALUES (65, 'FJ', 'Fiji', '870', 'PAC', '679', 53, true);
-INSERT INTO public."Countries" VALUES (66, 'CF', 'Central African Republic', '640', 'AFR', '236', 54, true);
-INSERT INTO public."Countries" VALUES (67, 'BB', 'Barbados', '083', 'CAR', '1246', 55, true);
-INSERT INTO public."Countries" VALUES (68, 'IQ', 'Iraq', '369', 'MEA', '964', 56, true);
-INSERT INTO public."Countries" VALUES (69, 'CN', 'China', '215', 'ASI', '86', 57, true);
-INSERT INTO public."Countries" VALUES (70, 'MH', 'Marshall Islands', '472', 'NULL', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (71, 'GM', 'Gambia', '285', 'AFR', '220', 58, true);
-INSERT INTO public."Countries" VALUES (72, 'BI', 'Burundi', '115', 'AFR', '257', 59, true);
-INSERT INTO public."Countries" VALUES (73, 'TH', 'Thailand', '776', 'ASI', '66', 60, true);
-INSERT INTO public."Countries" VALUES (74, 'ML', 'Mali', '464', 'AFR', '223', 7, true);
-INSERT INTO public."Countries" VALUES (75, 'VE', 'Venezuela', '850', 'LA', '58', 61, true);
-INSERT INTO public."Countries" VALUES (76, 'MW', 'Malawi', '458', 'AFR', '265', 62, true);
-INSERT INTO public."Countries" VALUES (77, 'AN', 'Netherlands Antilles', '047', 'CAR', '31', 63, true);
-INSERT INTO public."Countries" VALUES (78, 'CH', 'Switzerland', '767', 'EUR', '41', 64, true);
-INSERT INTO public."Countries" VALUES (79, 'CZ', 'Czech Republic', '644', 'EUR', '420', 65, true);
-INSERT INTO public."Countries" VALUES (80, 'DO', 'Dominican Republic', '647', 'CAR', '1089', 66, true);
-INSERT INTO public."Countries" VALUES (81, 'SK', 'Slovakia', '246', 'EUR', '421', 3, true);
-INSERT INTO public."Countries" VALUES (82, 'HU', 'Hungary', '355', 'EUR', '36', 67, true);
-INSERT INTO public."Countries" VALUES (83, 'ZW', 'Zimbabwe', '665', 'AFR', '263', 68, true);
-INSERT INTO public."Countries" VALUES (84, 'CV', 'Cape Verde', '127', 'AFR', '238', 69, true);
-INSERT INTO public."Countries" VALUES (85, 'BN', 'Brunei Darussalam', '108', 'ASI', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (86, 'BZ', 'Belize', '088', 'LA', '501', 70, true);
-INSERT INTO public."Countries" VALUES (87, 'CG', 'Congo', '177', 'AFR', '242', 54, true);
-INSERT INTO public."Countries" VALUES (88, 'BO', 'Bolivia', '097', 'LA', '591', 71, true);
-INSERT INTO public."Countries" VALUES (89, 'HT', 'Haiti', '341', 'CAR', '509', 72, true);
-INSERT INTO public."Countries" VALUES (90, 'GF', 'French Guiana', '325', 'LA', '594', 3, true);
-INSERT INTO public."Countries" VALUES (91, 'PT', 'Portugal', '607', 'EUR', '351', 3, true);
-INSERT INTO public."Countries" VALUES (92, 'GP', 'Guadeloupe', '309', 'CAR', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (93, 'IE', 'Ireland', '375', 'EUR', '353', 3, true);
-INSERT INTO public."Countries" VALUES (94, 'BD', 'Bangladesh', '081', 'ASI', '880', 73, true);
-INSERT INTO public."Countries" VALUES (95, 'PA', 'Panama', '580', 'LA', '507', 2, true);
-INSERT INTO public."Countries" VALUES (96, 'KR', 'Korea, Republic Of', '190', 'ASI', '82', 74, true);
-INSERT INTO public."Countries" VALUES (97, 'GN', 'Guinea', '329', 'AFR', '224', 75, true);
-INSERT INTO public."Countries" VALUES (98, 'LK', 'Sri Lanka', '750', 'ASI', '94', 76, true);
-INSERT INTO public."Countries" VALUES (99, 'BJ', 'Benin', '229', 'AFR', '229', 7, true);
-INSERT INTO public."Countries" VALUES (100, 'EC', 'Ecuador', '239', 'LA', '593', 2, true);
-INSERT INTO public."Countries" VALUES (101, 'CA', 'Canada', '149', 'NA', '1', 77, true);
-INSERT INTO public."Countries" VALUES (102, 'KY', 'Cayman Islands', '137', 'CAR', '1345', 78, true);
-INSERT INTO public."Countries" VALUES (103, 'UY', 'Uruguay', '845', 'LA', '598', 79, true);
-INSERT INTO public."Countries" VALUES (104, 'TZ', 'Tanzania, United Republic Of', '780', 'AFR', '255', 80, true);
-INSERT INTO public."Countries" VALUES (105, 'HR', 'Croatia', '198', 'EUR', '385', 81, true);
-INSERT INTO public."Countries" VALUES (106, 'DM', 'Dominica', '235', 'CAR', '1767', 35, true);
-INSERT INTO public."Countries" VALUES (107, 'TN', 'Tunisia', '820', 'AFR', '216', 82, true);
-INSERT INTO public."Countries" VALUES (108, 'SN', 'Senegal', '728', 'AFR', '221', 7, true);
-INSERT INTO public."Countries" VALUES (109, 'CM', 'Cameroon', '145', 'AFR', '237', 54, true);
-INSERT INTO public."Countries" VALUES (110, 'VN', 'Vietnam', '855', 'ASI', '84', 83, true);
-INSERT INTO public."Countries" VALUES (111, 'QA', 'Qatar', '618', 'MEA', '974', 84, true);
-INSERT INTO public."Countries" VALUES (112, 'UG', 'Uganda', '833', 'AFR', '256', 85, true);
-INSERT INTO public."Countries" VALUES (113, 'CY', 'Cyprus', '221', 'EUR', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (114, 'VG', 'Virgin Islands, British', '863', 'CAR', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (115, 'NA', 'Namibia', '507', 'AFR', '264', 86, true);
-INSERT INTO public."Countries" VALUES (116, 'IL', 'Israel', '383', 'MEA', '972', 87, true);
-INSERT INTO public."Countries" VALUES (117, 'CD', 'Congo, The Democratic Republic Of', 'NULL', 'NULL', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (118, 'MQ', 'Martinique', '477', 'CAR', '33', 3, true);
-INSERT INTO public."Countries" VALUES (119, 'SL', 'Sierra Leone', '735', 'AFR', '232', 88, true);
-INSERT INTO public."Countries" VALUES (120, 'GT', 'Guatemala', '317', 'CAR', '502', 89, true);
-INSERT INTO public."Countries" VALUES (121, 'PL', 'Poland', '603', 'EUR', '48', 90, true);
-INSERT INTO public."Countries" VALUES (122, 'TC', 'Turks and Caicos Islands', '823', 'CAR', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (123, 'NC', 'New Caledonia', '542', 'PAC', '687', 44, true);
-INSERT INTO public."Countries" VALUES (124, 'GI', 'Gibraltar', '293', 'EUR', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (125, 'PG', 'Papua New Guinea', '545', 'PAC', '675', 91, true);
-INSERT INTO public."Countries" VALUES (126, 'GL', 'Greenland', '305', 'NA', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (127, 'AT', 'Austria', '072', 'EUR', '43', 3, true);
-INSERT INTO public."Countries" VALUES (128, 'GU', 'Guam', '313', 'PAC', '671', 2, true);
-INSERT INTO public."Countries" VALUES (129, 'MT', 'Malta', '467', 'EUR', '356', 3, true);
-INSERT INTO public."Countries" VALUES (130, 'KM', 'Comoros', '173', 'AFR', '269', 92, true);
-INSERT INTO public."Countries" VALUES (131, 'TW', 'Taiwan, Province of China', '218', 'ASI', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (132, 'PK', 'Pakistan', '576', 'ASI', '92', 93, true);
-INSERT INTO public."Countries" VALUES (133, 'FI', 'Finland', '271', 'EUR', '358', 3, true);
-INSERT INTO public."Countries" VALUES (134, 'SB', 'Solomon Islands', '677', 'PAC', '677', 94, true);
-INSERT INTO public."Countries" VALUES (135, 'HK', 'Hong Kong', '351', 'ASI', '852', 95, true);
-INSERT INTO public."Countries" VALUES (136, 'UA', 'Ukraine', '830', 'EUR', '380', 96, true);
-INSERT INTO public."Countries" VALUES (137, 'NU', 'Niue', '531', 'PAC', '683', 27, true);
-INSERT INTO public."Countries" VALUES (138, 'DJ', 'Djibouti', 'NULL', 'AFR', '253', 97, true);
-INSERT INTO public."Countries" VALUES (139, 'RW', 'Rwanda', '675', 'AFR', '250', 98, true);
-INSERT INTO public."Countries" VALUES (140, 'JM', 'Jamaica', '391', 'CAR', '1876', 99, true);
-INSERT INTO public."Countries" VALUES (141, 'SD', 'Sudan', '759', 'AFR', '249', 100, true);
-INSERT INTO public."Countries" VALUES (142, 'NP', 'Nepal', '517', 'ASI', '977', 101, true);
-INSERT INTO public."Countries" VALUES (143, 'LT', 'Lithuania', '443', 'EUR', '9876', 102, true);
-INSERT INTO public."Countries" VALUES (144, 'KW', 'Kuwait', '413', 'MEA', '965', 103, true);
-INSERT INTO public."Countries" VALUES (145, 'AO', 'Angola', '040', 'AFR', '244', 104, true);
-INSERT INTO public."Countries" VALUES (146, 'GA', 'Gabon', '281', 'AFR', '241', 54, true);
-INSERT INTO public."Countries" VALUES (147, 'TG', 'Togo', '800', 'AFR', '228', 7, true);
-INSERT INTO public."Countries" VALUES (148, 'CR', 'Costa Rica', '196', 'LA', '506', 105, true);
-INSERT INTO public."Countries" VALUES (149, 'SI', 'Slovenia', '247', 'NULL', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (150, 'ZM', 'Zambia', '890', 'AFR', '260', 106, true);
-INSERT INTO public."Countries" VALUES (151, 'LU', 'Luxembourg', '445', 'EUR', '352', 3, true);
-INSERT INTO public."Countries" VALUES (152, 'KE', 'Kenya', '410', 'AFR', '254', 107, true);
-INSERT INTO public."Countries" VALUES (153, 'MC', 'Monaco', '498', 'EUR', '377', 3, true);
-INSERT INTO public."Countries" VALUES (154, 'OM', 'Oman', '556', 'MEA', '968', 108, true);
-INSERT INTO public."Countries" VALUES (155, 'MO', 'Macau', '447', 'ASI', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (156, 'NI', 'Nicaragua', '521', 'LA', '505', 109, true);
-INSERT INTO public."Countries" VALUES (157, 'MV', 'Maldives', '461', 'ASI', '960', 110, true);
-INSERT INTO public."Countries" VALUES (158, 'LR', 'Liberia', '434', 'AFR', '231', 111, true);
-INSERT INTO public."Countries" VALUES (159, 'KI', 'Kiribati', '411', 'PAC', '686', 10, true);
-INSERT INTO public."Countries" VALUES (160, 'MU', 'Mauritius', '485', 'AFR', '230', 112, true);
-INSERT INTO public."Countries" VALUES (161, 'BY', 'Belarus', '091', 'EUR', '375', 3, true);
-INSERT INTO public."Countries" VALUES (162, 'LS', 'Lesotho', '426', 'AFR', '266', 113, true);
-INSERT INTO public."Countries" VALUES (163, 'SZ', 'Swaziland', '773', 'AFR', '268', 114, true);
-INSERT INTO public."Countries" VALUES (164, 'MR', 'Mauritania', '488', 'AFR', '222', 115, true);
-INSERT INTO public."Countries" VALUES (165, 'TD', 'Chad', '203', 'AFR', '235', 54, true);
-INSERT INTO public."Countries" VALUES (166, 'KN', 'Saint Kitts and Nevis', '695', 'CAR', '1869', 35, true);
-INSERT INTO public."Countries" VALUES (167, 'NE', 'Niger', '525', 'AFR', '227', 7, true);
-INSERT INTO public."Countries" VALUES (168, 'BF', 'Burkina Faso', '031', 'AFR', '226', 7, true);
-INSERT INTO public."Countries" VALUES (169, 'GW', 'Guinea-Bissau', '334', 'AFR', '245', 7, true);
-INSERT INTO public."Countries" VALUES (170, 'SR', 'Suriname', '770', 'LA', '597', 116, true);
-INSERT INTO public."Countries" VALUES (171, 'KH', 'Cambodia', '141', 'ASI', '855', 117, true);
-INSERT INTO public."Countries" VALUES (172, 'TT', 'Trinidad and Tobago', '815', 'CAR', '1868', 118, true);
-INSERT INTO public."Countries" VALUES (173, 'AS', 'American Samoa', '690', 'PAC', '1684', 2, true);
-INSERT INTO public."Countries" VALUES (174, 'MM', 'Myanmar', '093', 'ASI', '95', 119, true);
-INSERT INTO public."Countries" VALUES (175, 'LV', 'Latvia', '429', 'EUR', '371', 120, true);
-INSERT INTO public."Countries" VALUES (176, 'MP', 'Northern Mariana Islands', 'NULL', 'NULL', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (177, 'PW', 'Palau', '578', 'NULL', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (178, 'HN', 'Honduras', '345', 'LA', '504', 121, true);
-INSERT INTO public."Countries" VALUES (179, 'RE', 'Reunion', '660', 'AFR', '33', 3, true);
-INSERT INTO public."Countries" VALUES (180, 'SV', 'El Salvador', '242', 'LA', '503', 122, true);
-INSERT INTO public."Countries" VALUES (181, 'SC', 'Seychelles', '731', 'AFR', '248', 123, true);
-INSERT INTO public."Countries" VALUES (182, 'SG', 'Singapore', '741', 'ASI', '65', 124, true);
-INSERT INTO public."Countries" VALUES (183, 'BA', 'Bosnia and Herzegovina', '029', 'EUR', '387', 125, true);
-INSERT INTO public."Countries" VALUES (184, 'MK', 'Macedonia, The Former Yugoslav Republic of', '448', 'NULL', 'NULL', NULL, true);
-INSERT INTO public."Countries" VALUES (185, 'BG', 'Bulgaria', '111', 'EUR', '359', 126, true);
-INSERT INTO public."Countries" VALUES (186, 'UZ', 'Uzbekistan', '847', 'ASI', '998', 127, true);
-INSERT INTO public."Countries" VALUES (187, 'GE', 'Georgia', '287', 'ASI', '995', 128, true);
-INSERT INTO public."Countries" VALUES (188, 'TO', 'Tonga', '810', 'PAC', '676', 129, true);
-INSERT INTO public."Countries" VALUES (189, 'IR', 'Iran, Islamic Republic Of', '372', 'MEA', '98', 130, true);
-INSERT INTO public."Countries" VALUES (190, 'AL', 'Albania', '017', 'EUR', '355', 131, true);
-INSERT INTO public."Countries" VALUES (191, 'EE', 'Estonia', '251', 'EUR', '372', 3, true);
-INSERT INTO public."Countries" VALUES (192, 'MG', 'Madagascar', '450', 'AFR', '261', 132, true);
-INSERT INTO public."Countries" VALUES (193, 'LY', 'Libyan Arab Jamahiriya', '438', 'AFR', '218', 133, true);
-INSERT INTO public."Countries" VALUES (194, 'VC', 'Saint Vincent and The Grenadines', '705', 'CAR', '1784', 35, true);
-INSERT INTO public."Countries" VALUES (195, 'VU', 'Vanuatu', '551', 'PAC', '678', 134, true);
-INSERT INTO public."Countries" VALUES (196, 'LA', 'Lao People s Democratic Republic', '420', 'ASI', '856', 135, true);
-INSERT INTO public."Countries" VALUES (197, 'ST', 'STONIA', '251', 'AFR', '239', 136, true);
+INSERT INTO public."Countries" VALUES (2, 'CO', 'Colombia', '169', 'LA', '57', 2, true);
+INSERT INTO public."Countries" VALUES (3, 'US', 'Estados Unidos', '249', 'NA', '1', 3, true);
+INSERT INTO public."Countries" VALUES (4, 'ES', 'España', '245', 'EUR', '34', 4, true);
+INSERT INTO public."Countries" VALUES (5, 'DZ', 'Algeria', '059', 'AFR', '213', 5, true);
+INSERT INTO public."Countries" VALUES (6, 'DK', 'Denmark', '232', 'EUR', '45', 6, true);
+INSERT INTO public."Countries" VALUES (8, 'CI', 'Cote d Ivoire', '193', 'AFR', '225', 8, true);
+INSERT INTO public."Countries" VALUES (9, 'SA', 'Saudi Arabia', '053', 'MEA', '966', 9, true);
+INSERT INTO public."Countries" VALUES (10, 'NG', 'Nigeria', '528', 'AFR', '234', 10, true);
+INSERT INTO public."Countries" VALUES (11, 'AU', 'Australia', '069', 'PAC', '61', 11, true);
+INSERT INTO public."Countries" VALUES (12, 'GB', 'United Kingdom', '628', 'EUR', '44', 12, true);
+INSERT INTO public."Countries" VALUES (13, 'MX', 'Mexico', '493', 'LA', '52', 13, true);
+INSERT INTO public."Countries" VALUES (14, 'GH', 'Ghana', '289', 'AFR', '233', 14, true);
+INSERT INTO public."Countries" VALUES (16, 'TR', 'Turkey', '827', 'ASI', '90', 16, true);
+INSERT INTO public."Countries" VALUES (17, 'ET', 'Ethiopia', '253', 'AFR', '251', 17, true);
+INSERT INTO public."Countries" VALUES (18, 'YE', 'Yemen', '880', 'MEA', '967', 18, true);
+INSERT INTO public."Countries" VALUES (20, 'AR', 'Argentina', '063', 'LA', '54', 20, true);
+INSERT INTO public."Countries" VALUES (21, 'RU', 'Russian Federation', '670', 'EUR', '7', 21, true);
+INSERT INTO public."Countries" VALUES (22, 'NO', 'Norway', '538', 'EUR', '47', 22, true);
+INSERT INTO public."Countries" VALUES (23, 'IS', 'Iceland', '379', 'EUR', '354', 23, true);
+INSERT INTO public."Countries" VALUES (24, 'MA', 'Morocco', '474', 'AFR', '212', 24, true);
+INSERT INTO public."Countries" VALUES (25, 'DE', 'Germany', '023', 'EUR', '49', 4, true);
+INSERT INTO public."Countries" VALUES (26, 'FR', 'France', '275', 'EUR', '33', 4, true);
+INSERT INTO public."Countries" VALUES (27, 'SE', 'Sweden', '764', 'EUR', '46', 25, true);
+INSERT INTO public."Countries" VALUES (28, 'IN', 'India', '361', 'ASI', '91', 26, true);
+INSERT INTO public."Countries" VALUES (29, 'ID', 'Indonesia', '365', 'ASI', '62', 27, true);
+INSERT INTO public."Countries" VALUES (30, 'IT', 'Italy', '386', 'EUR', '39', 4, true);
+INSERT INTO public."Countries" VALUES (31, 'CK', 'Cook Islands', '183', 'PAC', '682', 28, true);
+INSERT INTO public."Countries" VALUES (32, 'BR', 'Brazil', '105', 'LA', '55', 29, true);
+INSERT INTO public."Countries" VALUES (33, 'NZ', 'New Zealand', '548', 'PAC', '64', 28, true);
+INSERT INTO public."Countries" VALUES (34, 'KZ', 'Kazakstan', '406', 'ASI', '7', 30, true);
+INSERT INTO public."Countries" VALUES (35, 'ZA', 'South Africa', '756', 'AFR', '27', 31, true);
+INSERT INTO public."Countries" VALUES (36, 'SY', 'Syrian Arab Republic', '744', 'MEA', '963', 32, true);
+INSERT INTO public."Countries" VALUES (37, 'AD', 'Andorra', '037', 'NULL', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (38, 'EG', 'Egypt', '240', 'MEA', '20', 33, true);
+INSERT INTO public."Countries" VALUES (39, 'JO', 'Jordan', '403', 'MEA', '962', 34, true);
+INSERT INTO public."Countries" VALUES (40, 'NL', 'Netherlands', '573', 'EUR', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (41, 'CL', 'Chile', '211', 'LA', '56', 35, true);
+INSERT INTO public."Countries" VALUES (42, 'BE', 'Belgium', '087', 'EUR', '32', 4, true);
+INSERT INTO public."Countries" VALUES (43, 'AG', 'Antigua and Barbuda', '043', 'CAR', '1268', 36, true);
+INSERT INTO public."Countries" VALUES (44, 'MY', 'Malaysia', '455', 'ASI', '60', 37, true);
+INSERT INTO public."Countries" VALUES (45, 'MZ', 'Mozambique', '505', 'AFR', '258', 38, true);
+INSERT INTO public."Countries" VALUES (46, 'WS', 'Samoa', '687', 'PAC', '685', 39, true);
+INSERT INTO public."Countries" VALUES (47, 'PE', 'Peru', '589', 'LA', '51', 40, true);
+INSERT INTO public."Countries" VALUES (48, 'JP', 'Japan', '399', 'ASI', '81', 41, true);
+INSERT INTO public."Countries" VALUES (49, 'ER', 'Eritrea', '243', 'NULL', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (50, 'PY', 'Paraguay', '586', 'LA', '595', 42, true);
+INSERT INTO public."Countries" VALUES (51, 'BS', 'Bahamas', '077', 'CAR', '1242', 43, true);
+INSERT INTO public."Countries" VALUES (52, 'GR', 'Greece', '301', 'EUR', '30', 4, true);
+INSERT INTO public."Countries" VALUES (53, 'AW', 'Aruba', '027', 'NULL', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (54, 'AE', 'United Arab Emirates', '244', 'MEA', '971', 44, true);
+INSERT INTO public."Countries" VALUES (55, 'PF', 'French Polynesia', '599', 'PAC', '689', 45, true);
+INSERT INTO public."Countries" VALUES (56, 'CU', 'Cuba', '199', 'CAR', '53', 46, true);
+INSERT INTO public."Countries" VALUES (57, 'AI', 'Anguilla', '041', 'CAR', '1264', 36, true);
+INSERT INTO public."Countries" VALUES (58, 'PH', 'Philippines', '267', 'ASI', '63', 47, true);
+INSERT INTO public."Countries" VALUES (59, 'BH', 'Bahrain', '080', 'ASI', '973', 48, true);
+INSERT INTO public."Countries" VALUES (60, 'AZ', 'Azerbaijan', '074', 'ASI', '994', 49, true);
+INSERT INTO public."Countries" VALUES (61, 'BW', 'Botswana', '101', 'AFR', '267', 50, true);
+INSERT INTO public."Countries" VALUES (62, 'RO', 'Romania', '670', 'EUR', '40', 51, true);
+INSERT INTO public."Countries" VALUES (63, 'BM', 'Bermuda', '090', 'CAR', '1441', 52, true);
+INSERT INTO public."Countries" VALUES (64, 'YU', 'Yugoslavia', '885', 'EUR', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (65, 'LB', 'Lebanon', '431', 'MEA', '961', 53, true);
+INSERT INTO public."Countries" VALUES (66, 'FJ', 'Fiji', '870', 'PAC', '679', 54, true);
+INSERT INTO public."Countries" VALUES (67, 'CF', 'Central African Republic', '640', 'AFR', '236', 55, true);
+INSERT INTO public."Countries" VALUES (68, 'BB', 'Barbados', '083', 'CAR', '1246', 56, true);
+INSERT INTO public."Countries" VALUES (69, 'IQ', 'Iraq', '369', 'MEA', '964', 57, true);
+INSERT INTO public."Countries" VALUES (70, 'CN', 'China', '215', 'ASI', '86', 58, true);
+INSERT INTO public."Countries" VALUES (71, 'MH', 'Marshall Islands', '472', 'NULL', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (72, 'GM', 'Gambia', '285', 'AFR', '220', 59, true);
+INSERT INTO public."Countries" VALUES (73, 'BI', 'Burundi', '115', 'AFR', '257', 60, true);
+INSERT INTO public."Countries" VALUES (74, 'TH', 'Thailand', '776', 'ASI', '66', 61, true);
+INSERT INTO public."Countries" VALUES (75, 'ML', 'Mali', '464', 'AFR', '223', 8, true);
+INSERT INTO public."Countries" VALUES (76, 'VE', 'Venezuela', '850', 'LA', '58', 62, true);
+INSERT INTO public."Countries" VALUES (77, 'MW', 'Malawi', '458', 'AFR', '265', 63, true);
+INSERT INTO public."Countries" VALUES (78, 'AN', 'Netherlands Antilles', '047', 'CAR', '31', 64, true);
+INSERT INTO public."Countries" VALUES (79, 'CH', 'Switzerland', '767', 'EUR', '41', 65, true);
+INSERT INTO public."Countries" VALUES (80, 'CZ', 'Czech Republic', '644', 'EUR', '420', 66, true);
+INSERT INTO public."Countries" VALUES (81, 'DO', 'Dominican Republic', '647', 'CAR', '1089', 67, true);
+INSERT INTO public."Countries" VALUES (82, 'SK', 'Slovakia', '246', 'EUR', '421', 4, true);
+INSERT INTO public."Countries" VALUES (83, 'HU', 'Hungary', '355', 'EUR', '36', 68, true);
+INSERT INTO public."Countries" VALUES (84, 'ZW', 'Zimbabwe', '665', 'AFR', '263', 69, true);
+INSERT INTO public."Countries" VALUES (85, 'CV', 'Cape Verde', '127', 'AFR', '238', 70, true);
+INSERT INTO public."Countries" VALUES (86, 'BN', 'Brunei Darussalam', '108', 'ASI', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (87, 'BZ', 'Belize', '088', 'LA', '501', 71, true);
+INSERT INTO public."Countries" VALUES (88, 'CG', 'Congo', '177', 'AFR', '242', 55, true);
+INSERT INTO public."Countries" VALUES (89, 'BO', 'Bolivia', '097', 'LA', '591', 72, true);
+INSERT INTO public."Countries" VALUES (90, 'HT', 'Haiti', '341', 'CAR', '509', 73, true);
+INSERT INTO public."Countries" VALUES (91, 'GF', 'French Guiana', '325', 'LA', '594', 4, true);
+INSERT INTO public."Countries" VALUES (92, 'PT', 'Portugal', '607', 'EUR', '351', 4, true);
+INSERT INTO public."Countries" VALUES (93, 'GP', 'Guadeloupe', '309', 'CAR', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (94, 'IE', 'Ireland', '375', 'EUR', '353', 4, true);
+INSERT INTO public."Countries" VALUES (95, 'BD', 'Bangladesh', '081', 'ASI', '880', 74, true);
+INSERT INTO public."Countries" VALUES (96, 'PA', 'Panama', '580', 'LA', '507', 3, true);
+INSERT INTO public."Countries" VALUES (97, 'KR', 'Korea, Republic Of', '190', 'ASI', '82', 75, true);
+INSERT INTO public."Countries" VALUES (98, 'GN', 'Guinea', '329', 'AFR', '224', 76, true);
+INSERT INTO public."Countries" VALUES (99, 'LK', 'Sri Lanka', '750', 'ASI', '94', 77, true);
+INSERT INTO public."Countries" VALUES (100, 'BJ', 'Benin', '229', 'AFR', '229', 8, true);
+INSERT INTO public."Countries" VALUES (101, 'EC', 'Ecuador', '239', 'LA', '593', 3, true);
+INSERT INTO public."Countries" VALUES (102, 'CA', 'Canada', '149', 'NA', '1', 78, true);
+INSERT INTO public."Countries" VALUES (103, 'KY', 'Cayman Islands', '137', 'CAR', '1345', 79, true);
+INSERT INTO public."Countries" VALUES (104, 'UY', 'Uruguay', '845', 'LA', '598', 80, true);
+INSERT INTO public."Countries" VALUES (105, 'TZ', 'Tanzania, United Republic Of', '780', 'AFR', '255', 81, true);
+INSERT INTO public."Countries" VALUES (106, 'HR', 'Croatia', '198', 'EUR', '385', 82, true);
+INSERT INTO public."Countries" VALUES (107, 'DM', 'Dominica', '235', 'CAR', '1767', 36, true);
+INSERT INTO public."Countries" VALUES (108, 'TN', 'Tunisia', '820', 'AFR', '216', 83, true);
+INSERT INTO public."Countries" VALUES (109, 'SN', 'Senegal', '728', 'AFR', '221', 8, true);
+INSERT INTO public."Countries" VALUES (110, 'CM', 'Cameroon', '145', 'AFR', '237', 55, true);
+INSERT INTO public."Countries" VALUES (111, 'VN', 'Vietnam', '855', 'ASI', '84', 84, true);
+INSERT INTO public."Countries" VALUES (112, 'QA', 'Qatar', '618', 'MEA', '974', 85, true);
+INSERT INTO public."Countries" VALUES (113, 'UG', 'Uganda', '833', 'AFR', '256', 86, true);
+INSERT INTO public."Countries" VALUES (114, 'CY', 'Cyprus', '221', 'EUR', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (115, 'VG', 'Virgin Islands, British', '863', 'CAR', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (116, 'NA', 'Namibia', '507', 'AFR', '264', 87, true);
+INSERT INTO public."Countries" VALUES (117, 'IL', 'Israel', '383', 'MEA', '972', 88, true);
+INSERT INTO public."Countries" VALUES (118, 'CD', 'Congo, The Democratic Republic Of', 'NULL', 'NULL', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (119, 'MQ', 'Martinique', '477', 'CAR', '33', 4, true);
+INSERT INTO public."Countries" VALUES (120, 'SL', 'Sierra Leone', '735', 'AFR', '232', 89, true);
+INSERT INTO public."Countries" VALUES (121, 'GT', 'Guatemala', '317', 'CAR', '502', 90, true);
+INSERT INTO public."Countries" VALUES (122, 'PL', 'Poland', '603', 'EUR', '48', 91, true);
+INSERT INTO public."Countries" VALUES (123, 'TC', 'Turks and Caicos Islands', '823', 'CAR', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (124, 'NC', 'New Caledonia', '542', 'PAC', '687', 45, true);
+INSERT INTO public."Countries" VALUES (125, 'GI', 'Gibraltar', '293', 'EUR', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (126, 'PG', 'Papua New Guinea', '545', 'PAC', '675', 92, true);
+INSERT INTO public."Countries" VALUES (127, 'GL', 'Greenland', '305', 'NA', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (128, 'AT', 'Austria', '072', 'EUR', '43', 4, true);
+INSERT INTO public."Countries" VALUES (129, 'GU', 'Guam', '313', 'PAC', '671', 3, true);
+INSERT INTO public."Countries" VALUES (130, 'MT', 'Malta', '467', 'EUR', '356', 4, true);
+INSERT INTO public."Countries" VALUES (131, 'KM', 'Comoros', '173', 'AFR', '269', 93, true);
+INSERT INTO public."Countries" VALUES (132, 'TW', 'Taiwan, Province of China', '218', 'ASI', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (133, 'PK', 'Pakistan', '576', 'ASI', '92', 94, true);
+INSERT INTO public."Countries" VALUES (134, 'FI', 'Finland', '271', 'EUR', '358', 4, true);
+INSERT INTO public."Countries" VALUES (135, 'SB', 'Solomon Islands', '677', 'PAC', '677', 95, true);
+INSERT INTO public."Countries" VALUES (136, 'HK', 'Hong Kong', '351', 'ASI', '852', 96, true);
+INSERT INTO public."Countries" VALUES (137, 'UA', 'Ukraine', '830', 'EUR', '380', 97, true);
+INSERT INTO public."Countries" VALUES (138, 'NU', 'Niue', '531', 'PAC', '683', 28, true);
+INSERT INTO public."Countries" VALUES (139, 'DJ', 'Djibouti', 'NULL', 'AFR', '253', 98, true);
+INSERT INTO public."Countries" VALUES (140, 'RW', 'Rwanda', '675', 'AFR', '250', 99, true);
+INSERT INTO public."Countries" VALUES (141, 'JM', 'Jamaica', '391', 'CAR', '1876', 100, true);
+INSERT INTO public."Countries" VALUES (142, 'SD', 'Sudan', '759', 'AFR', '249', 101, true);
+INSERT INTO public."Countries" VALUES (143, 'NP', 'Nepal', '517', 'ASI', '977', 102, true);
+INSERT INTO public."Countries" VALUES (144, 'LT', 'Lithuania', '443', 'EUR', '9876', 103, true);
+INSERT INTO public."Countries" VALUES (145, 'KW', 'Kuwait', '413', 'MEA', '965', 104, true);
+INSERT INTO public."Countries" VALUES (146, 'AO', 'Angola', '040', 'AFR', '244', 105, true);
+INSERT INTO public."Countries" VALUES (147, 'GA', 'Gabon', '281', 'AFR', '241', 55, true);
+INSERT INTO public."Countries" VALUES (148, 'TG', 'Togo', '800', 'AFR', '228', 8, true);
+INSERT INTO public."Countries" VALUES (149, 'CR', 'Costa Rica', '196', 'LA', '506', 106, true);
+INSERT INTO public."Countries" VALUES (150, 'SI', 'Slovenia', '247', 'NULL', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (151, 'ZM', 'Zambia', '890', 'AFR', '260', 107, true);
+INSERT INTO public."Countries" VALUES (152, 'LU', 'Luxembourg', '445', 'EUR', '352', 4, true);
+INSERT INTO public."Countries" VALUES (153, 'KE', 'Kenya', '410', 'AFR', '254', 108, true);
+INSERT INTO public."Countries" VALUES (154, 'MC', 'Monaco', '498', 'EUR', '377', 4, true);
+INSERT INTO public."Countries" VALUES (155, 'OM', 'Oman', '556', 'MEA', '968', 109, true);
+INSERT INTO public."Countries" VALUES (156, 'MO', 'Macau', '447', 'ASI', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (157, 'NI', 'Nicaragua', '521', 'LA', '505', 110, true);
+INSERT INTO public."Countries" VALUES (158, 'MV', 'Maldives', '461', 'ASI', '960', 111, true);
+INSERT INTO public."Countries" VALUES (159, 'LR', 'Liberia', '434', 'AFR', '231', 112, true);
+INSERT INTO public."Countries" VALUES (160, 'KI', 'Kiribati', '411', 'PAC', '686', 11, true);
+INSERT INTO public."Countries" VALUES (161, 'MU', 'Mauritius', '485', 'AFR', '230', 113, true);
+INSERT INTO public."Countries" VALUES (162, 'BY', 'Belarus', '091', 'EUR', '375', 4, true);
+INSERT INTO public."Countries" VALUES (163, 'LS', 'Lesotho', '426', 'AFR', '266', 114, true);
+INSERT INTO public."Countries" VALUES (164, 'SZ', 'Swaziland', '773', 'AFR', '268', 115, true);
+INSERT INTO public."Countries" VALUES (165, 'MR', 'Mauritania', '488', 'AFR', '222', 116, true);
+INSERT INTO public."Countries" VALUES (166, 'TD', 'Chad', '203', 'AFR', '235', 55, true);
+INSERT INTO public."Countries" VALUES (167, 'KN', 'Saint Kitts and Nevis', '695', 'CAR', '1869', 36, true);
+INSERT INTO public."Countries" VALUES (168, 'NE', 'Niger', '525', 'AFR', '227', 8, true);
+INSERT INTO public."Countries" VALUES (169, 'BF', 'Burkina Faso', '031', 'AFR', '226', 8, true);
+INSERT INTO public."Countries" VALUES (170, 'GW', 'Guinea-Bissau', '334', 'AFR', '245', 8, true);
+INSERT INTO public."Countries" VALUES (171, 'SR', 'Suriname', '770', 'LA', '597', 117, true);
+INSERT INTO public."Countries" VALUES (172, 'KH', 'Cambodia', '141', 'ASI', '855', 118, true);
+INSERT INTO public."Countries" VALUES (173, 'TT', 'Trinidad and Tobago', '815', 'CAR', '1868', 119, true);
+INSERT INTO public."Countries" VALUES (174, 'AS', 'American Samoa', '690', 'PAC', '1684', 3, true);
+INSERT INTO public."Countries" VALUES (175, 'MM', 'Myanmar', '093', 'ASI', '95', 120, true);
+INSERT INTO public."Countries" VALUES (176, 'LV', 'Latvia', '429', 'EUR', '371', 121, true);
+INSERT INTO public."Countries" VALUES (177, 'MP', 'Northern Mariana Islands', 'NULL', 'NULL', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (178, 'PW', 'Palau', '578', 'NULL', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (179, 'HN', 'Honduras', '345', 'LA', '504', 122, true);
+INSERT INTO public."Countries" VALUES (180, 'RE', 'Reunion', '660', 'AFR', '33', 4, true);
+INSERT INTO public."Countries" VALUES (181, 'SV', 'El Salvador', '242', 'LA', '503', 123, true);
+INSERT INTO public."Countries" VALUES (182, 'SC', 'Seychelles', '731', 'AFR', '248', 124, true);
+INSERT INTO public."Countries" VALUES (183, 'SG', 'Singapore', '741', 'ASI', '65', 125, true);
+INSERT INTO public."Countries" VALUES (184, 'BA', 'Bosnia and Herzegovina', '029', 'EUR', '387', 126, true);
+INSERT INTO public."Countries" VALUES (185, 'MK', 'Macedonia, The Former Yugoslav Republic of', '448', 'NULL', 'NULL', NULL, true);
+INSERT INTO public."Countries" VALUES (186, 'BG', 'Bulgaria', '111', 'EUR', '359', 127, true);
+INSERT INTO public."Countries" VALUES (187, 'UZ', 'Uzbekistan', '847', 'ASI', '998', 128, true);
+INSERT INTO public."Countries" VALUES (188, 'GE', 'Georgia', '287', 'ASI', '995', 129, true);
+INSERT INTO public."Countries" VALUES (189, 'TO', 'Tonga', '810', 'PAC', '676', 130, true);
+INSERT INTO public."Countries" VALUES (190, 'IR', 'Iran, Islamic Republic Of', '372', 'MEA', '98', 131, true);
+INSERT INTO public."Countries" VALUES (191, 'AL', 'Albania', '017', 'EUR', '355', 132, true);
+INSERT INTO public."Countries" VALUES (192, 'EE', 'Estonia', '251', 'EUR', '372', 4, true);
+INSERT INTO public."Countries" VALUES (193, 'MG', 'Madagascar', '450', 'AFR', '261', 133, true);
+INSERT INTO public."Countries" VALUES (194, 'LY', 'Libyan Arab Jamahiriya', '438', 'AFR', '218', 134, true);
+INSERT INTO public."Countries" VALUES (195, 'VC', 'Saint Vincent and The Grenadines', '705', 'CAR', '1784', 36, true);
+INSERT INTO public."Countries" VALUES (196, 'VU', 'Vanuatu', '551', 'PAC', '678', 135, true);
+INSERT INTO public."Countries" VALUES (197, 'LA', 'Lao People s Democratic Republic', '420', 'ASI', '856', 136, true);
+INSERT INTO public."Countries" VALUES (198, 'ST', 'STONIA', '251', 'AFR', '239', 137, true);
 
 
 --
@@ -16629,143 +20387,149 @@ INSERT INTO public."CreditCard" VALUES (9, 'DINERS', 'Diners Club', 'CREDIT', fa
 -- Data for Name: Currency; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."Currency" VALUES (1, 'COP', 'Peso Colombiano', 1, 2, true);
-INSERT INTO public."Currency" VALUES (2, 'USD', 'Dólar Estadounidense', 4200, 2, true);
-INSERT INTO public."Currency" VALUES (3, 'EUR', 'Euro', 4500, 2, true);
-INSERT INTO public."Currency" VALUES (4, 'DZD', 'Dinar algerino', 1, 2, false);
-INSERT INTO public."Currency" VALUES (5, 'DKK', 'Corona danesa', 1, 2, false);
-INSERT INTO public."Currency" VALUES (7, 'XOF', 'franco CFA', 1, 2, false);
-INSERT INTO public."Currency" VALUES (8, 'SAR', 'Riyal saudi', 1, 2, false);
-INSERT INTO public."Currency" VALUES (9, 'NGN', 'Naira nigeriana', 1, 2, false);
-INSERT INTO public."Currency" VALUES (10, 'AUD', 'Dolar Australiano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (11, 'GBP', 'Libra Estelina', 1, 2, false);
-INSERT INTO public."Currency" VALUES (12, 'MXN', 'Peso Mexicano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (13, 'GHS', 'Cedi ghanes', 1, 2, false);
-INSERT INTO public."Currency" VALUES (15, 'TRY', 'lira turca', 1, 2, false);
-INSERT INTO public."Currency" VALUES (16, 'ETB', 'Birr etiope', 1, 2, false);
-INSERT INTO public."Currency" VALUES (17, 'YER', 'Rial yemeni', 1, 2, false);
-INSERT INTO public."Currency" VALUES (19, 'ARS', 'Peso argentino', 1, 2, false);
-INSERT INTO public."Currency" VALUES (20, 'RUB', 'Rublo Ruso', 1, 2, false);
-INSERT INTO public."Currency" VALUES (21, 'NOK', 'Corona noruega', 1, 2, false);
-INSERT INTO public."Currency" VALUES (22, 'ISK', 'Krona islandesa', 1, 2, false);
-INSERT INTO public."Currency" VALUES (23, 'MAD', 'Dirham marroqui', 1, 2, false);
-INSERT INTO public."Currency" VALUES (24, 'SEK', 'Corona Sueca', 1, 2, false);
-INSERT INTO public."Currency" VALUES (25, 'INR', 'India Rupees', 1, 2, false);
-INSERT INTO public."Currency" VALUES (26, 'IDR', 'Rupiah indonesia', 1, 2, false);
-INSERT INTO public."Currency" VALUES (27, 'NZD', 'Dolar neozelandes', 1, 2, false);
-INSERT INTO public."Currency" VALUES (28, 'BRL', 'Real Brasilero', 1, 2, false);
-INSERT INTO public."Currency" VALUES (29, 'KZT', 'Tenge kazajo', 1, 2, false);
-INSERT INTO public."Currency" VALUES (30, 'ZAR', 'Rand Sudafricano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (31, 'SYP', 'Libra siria', 1, 2, false);
-INSERT INTO public."Currency" VALUES (32, 'EGP', 'Libra egipcia', 1, 2, false);
-INSERT INTO public."Currency" VALUES (33, 'JOD', 'Dinar', 1, 2, false);
-INSERT INTO public."Currency" VALUES (34, 'CLP', 'Peso chileno', 1, 2, false);
-INSERT INTO public."Currency" VALUES (35, 'XCD', 'Dolar del Caribe Oriental', 1, 2, false);
-INSERT INTO public."Currency" VALUES (36, 'MYR', 'Ringgit malayo', 1, 2, false);
-INSERT INTO public."Currency" VALUES (37, 'MZN', 'Metical mozambique¤o', 1, 2, false);
-INSERT INTO public."Currency" VALUES (38, 'WST', 'Tala samoano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (39, 'PEN', 'Nuevo Sol', 1, 2, false);
-INSERT INTO public."Currency" VALUES (40, 'JPY', 'Yen Japones', 1, 2, false);
-INSERT INTO public."Currency" VALUES (41, 'PYG', 'Guaran¡ paraguayo', 1, 2, false);
-INSERT INTO public."Currency" VALUES (42, 'BSD', 'Dolar bahameno', 1, 2, false);
-INSERT INTO public."Currency" VALUES (43, 'AED', 'Dirham de los Emiratos arabes', 1, 2, false);
-INSERT INTO public."Currency" VALUES (44, 'XPF', 'Franco CFP', 1, 2, false);
-INSERT INTO public."Currency" VALUES (45, 'CUP', 'Cuba Pesos', 1, 2, false);
-INSERT INTO public."Currency" VALUES (46, 'PHP', 'Filipinas Pesos', 1, 2, false);
-INSERT INTO public."Currency" VALUES (47, 'BHD', 'Dinar bahreini', 1, 2, false);
-INSERT INTO public."Currency" VALUES (48, 'AZN', 'Franco CFP', 1, 2, false);
-INSERT INTO public."Currency" VALUES (49, 'BWP', 'Pula de Botsuana', 1, 2, false);
-INSERT INTO public."Currency" VALUES (50, 'RON', 'Leu rumano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (51, 'BMD', 'Dolar de Bermuda', 1, 2, false);
-INSERT INTO public."Currency" VALUES (52, 'LBP', 'Libra libanesa', 1, 2, false);
-INSERT INTO public."Currency" VALUES (53, 'FJD', 'Dolar fijiano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (54, 'XAF', 'Franco CFA', 1, 2, false);
-INSERT INTO public."Currency" VALUES (55, 'BBD', 'Dolar de Barbados', 1, 2, false);
-INSERT INTO public."Currency" VALUES (56, 'IQD', 'Dinar iraqui', 1, 2, false);
-INSERT INTO public."Currency" VALUES (57, 'CNY', 'Yuan Renminbi Chino', 1, 2, false);
-INSERT INTO public."Currency" VALUES (58, 'GMD', 'Dalasi gambiano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (59, 'BIF', 'Franco burunds', 1, 2, false);
-INSERT INTO public."Currency" VALUES (60, 'THB', 'Baht Thailandes', 1, 2, false);
-INSERT INTO public."Currency" VALUES (61, 'VEF', 'Bolivar', 1, 2, false);
-INSERT INTO public."Currency" VALUES (62, 'MWK', 'Kwacha malauiano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (63, 'ANG', 'Florin antillano neerlandes', 1, 2, false);
-INSERT INTO public."Currency" VALUES (64, 'CHF', 'FRANCO FRANCES', 1, 2, false);
-INSERT INTO public."Currency" VALUES (65, 'CZK', 'Koruna', 1, 2, false);
-INSERT INTO public."Currency" VALUES (66, 'DOP', 'Peso dominicano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (67, 'HUF', 'Forint hungaro', 1, 2, false);
-INSERT INTO public."Currency" VALUES (68, 'ZWR', 'dolar zimbabuense', 1, 2, false);
-INSERT INTO public."Currency" VALUES (69, 'CVE', 'Escudo caboverdiano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (70, 'BZD', 'Dolar de Belice', 1, 2, false);
-INSERT INTO public."Currency" VALUES (71, 'BOB', 'Boliviano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (72, 'HTG', 'Gourde haitiano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (73, 'BDT', 'Taka de Bangladesh', 1, 2, false);
-INSERT INTO public."Currency" VALUES (74, 'KRW', 'Won Surcoreano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (75, 'GNF', 'Franco guineano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (76, 'LKR', 'Rupia de Sri Lanka', 1, 2, false);
-INSERT INTO public."Currency" VALUES (77, 'CAD', 'Dolar Canadiense', 1, 2, false);
-INSERT INTO public."Currency" VALUES (78, 'KYD', 'Dolar caimano de Islas Caiman', 1, 2, false);
-INSERT INTO public."Currency" VALUES (79, 'UYU', 'Peso Uruguayo', 1, 2, false);
-INSERT INTO public."Currency" VALUES (80, 'TZS', 'Chelin tanzano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (81, 'HRK', 'Kuna croata', 1, 2, false);
-INSERT INTO public."Currency" VALUES (82, 'TND', 'Dinar tunecino', 1, 2, false);
-INSERT INTO public."Currency" VALUES (83, 'VND', 'dong vietnamita', 1, 2, false);
-INSERT INTO public."Currency" VALUES (84, 'QAR', 'Rial qatari', 1, 2, false);
-INSERT INTO public."Currency" VALUES (85, 'UGX', 'chelín ugandes', 1, 2, false);
-INSERT INTO public."Currency" VALUES (86, 'NAD', 'Dolar namibio', 1, 2, false);
-INSERT INTO public."Currency" VALUES (87, 'ILS', 'Nuevo shequel israeli', 1, 2, false);
-INSERT INTO public."Currency" VALUES (88, 'SLL', 'Leone de Sierra Leona', 1, 2, false);
-INSERT INTO public."Currency" VALUES (89, 'GTQ', 'Quetzal guatemalteco', 1, 2, false);
-INSERT INTO public."Currency" VALUES (90, 'PLN', 'zloty polaco', 1, 2, false);
-INSERT INTO public."Currency" VALUES (91, 'PGK', 'Kina de Papua Nueva Guinea', 1, 2, false);
-INSERT INTO public."Currency" VALUES (92, 'KMF', 'Franco comoriano de Comoras', 1, 2, false);
-INSERT INTO public."Currency" VALUES (93, 'PKR', 'Rupia pakistani', 1, 2, false);
-INSERT INTO public."Currency" VALUES (94, 'SBD', 'Dolar de las Islas Salomon', 1, 2, false);
-INSERT INTO public."Currency" VALUES (95, 'HKD', 'Dolar Honkones', 1, 2, false);
-INSERT INTO public."Currency" VALUES (96, 'UAH', 'grivna ucraniana', 1, 2, false);
-INSERT INTO public."Currency" VALUES (97, 'DJF', 'Franco yibutiano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (98, 'RWF', 'Franco ruandes', 1, 2, false);
-INSERT INTO public."Currency" VALUES (99, 'JMD', 'Dolar Jamaicano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (100, 'SDG', 'Dinar sudanes', 1, 2, false);
-INSERT INTO public."Currency" VALUES (101, 'NPR', 'Rupia nepalesa', 1, 2, false);
-INSERT INTO public."Currency" VALUES (102, 'LTL', 'Litas lituano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (103, 'KWD', 'Dinar kuwaiti', 1, 2, false);
-INSERT INTO public."Currency" VALUES (104, 'AOA', 'Kwanza angoleno', 1, 2, false);
-INSERT INTO public."Currency" VALUES (105, 'CRC', 'Colon costarricense', 1, 2, false);
-INSERT INTO public."Currency" VALUES (106, 'ZMK', 'Kwacha zambiano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (107, 'KES', 'Chelin keniata', 1, 2, false);
-INSERT INTO public."Currency" VALUES (108, 'OMR', 'Rial omani', 1, 2, false);
-INSERT INTO public."Currency" VALUES (109, 'NIO', 'Cordoba nicaraguense', 1, 2, false);
-INSERT INTO public."Currency" VALUES (110, 'MVR', 'Rufiyaa maldiva', 1, 2, false);
-INSERT INTO public."Currency" VALUES (111, 'LRD', 'Dolar liberiano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (112, 'MUR', 'Rupia mauricia', 1, 2, false);
-INSERT INTO public."Currency" VALUES (113, 'LSL', 'Loti lesotense', 1, 2, false);
-INSERT INTO public."Currency" VALUES (114, 'SZL', 'Lilangeni suazi', 1, 2, false);
-INSERT INTO public."Currency" VALUES (115, 'MRO', 'Ouguiya mauritana', 1, 2, false);
-INSERT INTO public."Currency" VALUES (116, 'SRD', 'Dolar surinames', 1, 2, false);
-INSERT INTO public."Currency" VALUES (117, 'KHR', 'Riel camboyano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (118, 'TTD', 'dolar de Trinidad y Tobago', 1, 2, false);
-INSERT INTO public."Currency" VALUES (119, 'MMK', 'Kyat birmano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (120, 'LVL', 'Lat leton', 1, 2, false);
-INSERT INTO public."Currency" VALUES (121, 'HNL', 'Lempira hondureno', 1, 2, false);
-INSERT INTO public."Currency" VALUES (122, 'SVC', 'Colón salvadoreno', 1, 2, false);
-INSERT INTO public."Currency" VALUES (123, 'SCR', 'Rupia de Seychelles', 1, 2, false);
-INSERT INTO public."Currency" VALUES (124, 'SGD', 'Dolar Singapur', 1, 2, false);
-INSERT INTO public."Currency" VALUES (125, 'BAM', 'Marco convertible de BosniaHe', 1, 2, false);
-INSERT INTO public."Currency" VALUES (126, 'BGN', 'Lev belgaro', 1, 2, false);
-INSERT INTO public."Currency" VALUES (127, 'UZS', 'Som uzbeko', 1, 2, false);
-INSERT INTO public."Currency" VALUES (128, 'GEL', 'Lari georgiano', 1, 2, false);
-INSERT INTO public."Currency" VALUES (129, 'TOP', 'Dinar kuwaiti', 1, 2, false);
-INSERT INTO public."Currency" VALUES (130, 'IRR', 'Rial irani', 1, 2, false);
-INSERT INTO public."Currency" VALUES (131, 'ALL', 'Lek albanes', 1, 2, false);
-INSERT INTO public."Currency" VALUES (132, 'MGA', 'Ariary malgache', 1, 2, false);
-INSERT INTO public."Currency" VALUES (133, 'LYD', 'Dinar libio', 1, 2, false);
-INSERT INTO public."Currency" VALUES (134, 'VUV', 'Vatu de Vanuatu', 1, 2, false);
-INSERT INTO public."Currency" VALUES (135, 'LAK', 'Kip lao', 1, 2, false);
-INSERT INTO public."Currency" VALUES (136, 'STD', 'Dobra de Santo Tomas y Principe', 1, 2, false);
+INSERT INTO public."Currency" VALUES (2, 'COP', 'Peso Colombiano', 1, 2, true);
+INSERT INTO public."Currency" VALUES (3, 'USD', 'Dólar Estadounidense', 4200, 2, true);
+INSERT INTO public."Currency" VALUES (4, 'EUR', 'Euro', 4500, 2, true);
+INSERT INTO public."Currency" VALUES (5, 'DZD', 'Dinar algerino', 1, 2, false);
+INSERT INTO public."Currency" VALUES (6, 'DKK', 'Corona danesa', 1, 2, false);
+INSERT INTO public."Currency" VALUES (8, 'XOF', 'franco CFA', 1, 2, false);
+INSERT INTO public."Currency" VALUES (9, 'SAR', 'Riyal saudi', 1, 2, false);
+INSERT INTO public."Currency" VALUES (10, 'NGN', 'Naira nigeriana', 1, 2, false);
+INSERT INTO public."Currency" VALUES (11, 'AUD', 'Dolar Australiano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (12, 'GBP', 'Libra Estelina', 1, 2, false);
+INSERT INTO public."Currency" VALUES (13, 'MXN', 'Peso Mexicano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (14, 'GHS', 'Cedi ghanes', 1, 2, false);
+INSERT INTO public."Currency" VALUES (16, 'TRY', 'lira turca', 1, 2, false);
+INSERT INTO public."Currency" VALUES (17, 'ETB', 'Birr etiope', 1, 2, false);
+INSERT INTO public."Currency" VALUES (18, 'YER', 'Rial yemeni', 1, 2, false);
+INSERT INTO public."Currency" VALUES (20, 'ARS', 'Peso argentino', 1, 2, false);
+INSERT INTO public."Currency" VALUES (21, 'RUB', 'Rublo Ruso', 1, 2, false);
+INSERT INTO public."Currency" VALUES (22, 'NOK', 'Corona noruega', 1, 2, false);
+INSERT INTO public."Currency" VALUES (23, 'ISK', 'Krona islandesa', 1, 2, false);
+INSERT INTO public."Currency" VALUES (24, 'MAD', 'Dirham marroqui', 1, 2, false);
+INSERT INTO public."Currency" VALUES (25, 'SEK', 'Corona Sueca', 1, 2, false);
+INSERT INTO public."Currency" VALUES (26, 'INR', 'India Rupees', 1, 2, false);
+INSERT INTO public."Currency" VALUES (27, 'IDR', 'Rupiah indonesia', 1, 2, false);
+INSERT INTO public."Currency" VALUES (28, 'NZD', 'Dolar neozelandes', 1, 2, false);
+INSERT INTO public."Currency" VALUES (29, 'BRL', 'Real Brasilero', 1, 2, false);
+INSERT INTO public."Currency" VALUES (30, 'KZT', 'Tenge kazajo', 1, 2, false);
+INSERT INTO public."Currency" VALUES (31, 'ZAR', 'Rand Sudafricano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (32, 'SYP', 'Libra siria', 1, 2, false);
+INSERT INTO public."Currency" VALUES (33, 'EGP', 'Libra egipcia', 1, 2, false);
+INSERT INTO public."Currency" VALUES (34, 'JOD', 'Dinar', 1, 2, false);
+INSERT INTO public."Currency" VALUES (35, 'CLP', 'Peso chileno', 1, 2, false);
+INSERT INTO public."Currency" VALUES (36, 'XCD', 'Dolar del Caribe Oriental', 1, 2, false);
+INSERT INTO public."Currency" VALUES (37, 'MYR', 'Ringgit malayo', 1, 2, false);
+INSERT INTO public."Currency" VALUES (38, 'MZN', 'Metical mozambique¤o', 1, 2, false);
+INSERT INTO public."Currency" VALUES (39, 'WST', 'Tala samoano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (40, 'PEN', 'Nuevo Sol', 1, 2, false);
+INSERT INTO public."Currency" VALUES (41, 'JPY', 'Yen Japones', 1, 2, false);
+INSERT INTO public."Currency" VALUES (42, 'PYG', 'Guaran¡ paraguayo', 1, 2, false);
+INSERT INTO public."Currency" VALUES (43, 'BSD', 'Dolar bahameno', 1, 2, false);
+INSERT INTO public."Currency" VALUES (44, 'AED', 'Dirham de los Emiratos arabes', 1, 2, false);
+INSERT INTO public."Currency" VALUES (45, 'XPF', 'Franco CFP', 1, 2, false);
+INSERT INTO public."Currency" VALUES (46, 'CUP', 'Cuba Pesos', 1, 2, false);
+INSERT INTO public."Currency" VALUES (47, 'PHP', 'Filipinas Pesos', 1, 2, false);
+INSERT INTO public."Currency" VALUES (48, 'BHD', 'Dinar bahreini', 1, 2, false);
+INSERT INTO public."Currency" VALUES (49, 'AZN', 'Franco CFP', 1, 2, false);
+INSERT INTO public."Currency" VALUES (50, 'BWP', 'Pula de Botsuana', 1, 2, false);
+INSERT INTO public."Currency" VALUES (51, 'RON', 'Leu rumano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (52, 'BMD', 'Dolar de Bermuda', 1, 2, false);
+INSERT INTO public."Currency" VALUES (53, 'LBP', 'Libra libanesa', 1, 2, false);
+INSERT INTO public."Currency" VALUES (54, 'FJD', 'Dolar fijiano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (55, 'XAF', 'Franco CFA', 1, 2, false);
+INSERT INTO public."Currency" VALUES (56, 'BBD', 'Dolar de Barbados', 1, 2, false);
+INSERT INTO public."Currency" VALUES (57, 'IQD', 'Dinar iraqui', 1, 2, false);
+INSERT INTO public."Currency" VALUES (58, 'CNY', 'Yuan Renminbi Chino', 1, 2, false);
+INSERT INTO public."Currency" VALUES (59, 'GMD', 'Dalasi gambiano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (60, 'BIF', 'Franco burunds', 1, 2, false);
+INSERT INTO public."Currency" VALUES (61, 'THB', 'Baht Thailandes', 1, 2, false);
+INSERT INTO public."Currency" VALUES (62, 'VEF', 'Bolivar', 1, 2, false);
+INSERT INTO public."Currency" VALUES (63, 'MWK', 'Kwacha malauiano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (64, 'ANG', 'Florin antillano neerlandes', 1, 2, false);
+INSERT INTO public."Currency" VALUES (65, 'CHF', 'FRANCO FRANCES', 1, 2, false);
+INSERT INTO public."Currency" VALUES (66, 'CZK', 'Koruna', 1, 2, false);
+INSERT INTO public."Currency" VALUES (67, 'DOP', 'Peso dominicano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (68, 'HUF', 'Forint hungaro', 1, 2, false);
+INSERT INTO public."Currency" VALUES (69, 'ZWR', 'dolar zimbabuense', 1, 2, false);
+INSERT INTO public."Currency" VALUES (70, 'CVE', 'Escudo caboverdiano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (71, 'BZD', 'Dolar de Belice', 1, 2, false);
+INSERT INTO public."Currency" VALUES (72, 'BOB', 'Boliviano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (73, 'HTG', 'Gourde haitiano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (74, 'BDT', 'Taka de Bangladesh', 1, 2, false);
+INSERT INTO public."Currency" VALUES (75, 'KRW', 'Won Surcoreano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (76, 'GNF', 'Franco guineano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (77, 'LKR', 'Rupia de Sri Lanka', 1, 2, false);
+INSERT INTO public."Currency" VALUES (78, 'CAD', 'Dolar Canadiense', 1, 2, false);
+INSERT INTO public."Currency" VALUES (79, 'KYD', 'Dolar caimano de Islas Caiman', 1, 2, false);
+INSERT INTO public."Currency" VALUES (80, 'UYU', 'Peso Uruguayo', 1, 2, false);
+INSERT INTO public."Currency" VALUES (81, 'TZS', 'Chelin tanzano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (82, 'HRK', 'Kuna croata', 1, 2, false);
+INSERT INTO public."Currency" VALUES (83, 'TND', 'Dinar tunecino', 1, 2, false);
+INSERT INTO public."Currency" VALUES (84, 'VND', 'dong vietnamita', 1, 2, false);
+INSERT INTO public."Currency" VALUES (85, 'QAR', 'Rial qatari', 1, 2, false);
+INSERT INTO public."Currency" VALUES (86, 'UGX', 'chelín ugandes', 1, 2, false);
+INSERT INTO public."Currency" VALUES (87, 'NAD', 'Dolar namibio', 1, 2, false);
+INSERT INTO public."Currency" VALUES (88, 'ILS', 'Nuevo shequel israeli', 1, 2, false);
+INSERT INTO public."Currency" VALUES (89, 'SLL', 'Leone de Sierra Leona', 1, 2, false);
+INSERT INTO public."Currency" VALUES (90, 'GTQ', 'Quetzal guatemalteco', 1, 2, false);
+INSERT INTO public."Currency" VALUES (91, 'PLN', 'zloty polaco', 1, 2, false);
+INSERT INTO public."Currency" VALUES (92, 'PGK', 'Kina de Papua Nueva Guinea', 1, 2, false);
+INSERT INTO public."Currency" VALUES (93, 'KMF', 'Franco comoriano de Comoras', 1, 2, false);
+INSERT INTO public."Currency" VALUES (94, 'PKR', 'Rupia pakistani', 1, 2, false);
+INSERT INTO public."Currency" VALUES (95, 'SBD', 'Dolar de las Islas Salomon', 1, 2, false);
+INSERT INTO public."Currency" VALUES (96, 'HKD', 'Dolar Honkones', 1, 2, false);
+INSERT INTO public."Currency" VALUES (97, 'UAH', 'grivna ucraniana', 1, 2, false);
+INSERT INTO public."Currency" VALUES (98, 'DJF', 'Franco yibutiano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (99, 'RWF', 'Franco ruandes', 1, 2, false);
+INSERT INTO public."Currency" VALUES (100, 'JMD', 'Dolar Jamaicano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (101, 'SDG', 'Dinar sudanes', 1, 2, false);
+INSERT INTO public."Currency" VALUES (102, 'NPR', 'Rupia nepalesa', 1, 2, false);
+INSERT INTO public."Currency" VALUES (103, 'LTL', 'Litas lituano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (104, 'KWD', 'Dinar kuwaiti', 1, 2, false);
+INSERT INTO public."Currency" VALUES (105, 'AOA', 'Kwanza angoleno', 1, 2, false);
+INSERT INTO public."Currency" VALUES (106, 'CRC', 'Colon costarricense', 1, 2, false);
+INSERT INTO public."Currency" VALUES (107, 'ZMK', 'Kwacha zambiano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (108, 'KES', 'Chelin keniata', 1, 2, false);
+INSERT INTO public."Currency" VALUES (109, 'OMR', 'Rial omani', 1, 2, false);
+INSERT INTO public."Currency" VALUES (110, 'NIO', 'Cordoba nicaraguense', 1, 2, false);
+INSERT INTO public."Currency" VALUES (111, 'MVR', 'Rufiyaa maldiva', 1, 2, false);
+INSERT INTO public."Currency" VALUES (112, 'LRD', 'Dolar liberiano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (113, 'MUR', 'Rupia mauricia', 1, 2, false);
+INSERT INTO public."Currency" VALUES (114, 'LSL', 'Loti lesotense', 1, 2, false);
+INSERT INTO public."Currency" VALUES (115, 'SZL', 'Lilangeni suazi', 1, 2, false);
+INSERT INTO public."Currency" VALUES (116, 'MRO', 'Ouguiya mauritana', 1, 2, false);
+INSERT INTO public."Currency" VALUES (117, 'SRD', 'Dolar surinames', 1, 2, false);
+INSERT INTO public."Currency" VALUES (118, 'KHR', 'Riel camboyano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (119, 'TTD', 'dolar de Trinidad y Tobago', 1, 2, false);
+INSERT INTO public."Currency" VALUES (120, 'MMK', 'Kyat birmano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (121, 'LVL', 'Lat leton', 1, 2, false);
+INSERT INTO public."Currency" VALUES (122, 'HNL', 'Lempira hondureno', 1, 2, false);
+INSERT INTO public."Currency" VALUES (123, 'SVC', 'Colón salvadoreno', 1, 2, false);
+INSERT INTO public."Currency" VALUES (124, 'SCR', 'Rupia de Seychelles', 1, 2, false);
+INSERT INTO public."Currency" VALUES (125, 'SGD', 'Dolar Singapur', 1, 2, false);
+INSERT INTO public."Currency" VALUES (126, 'BAM', 'Marco convertible de BosniaHe', 1, 2, false);
+INSERT INTO public."Currency" VALUES (127, 'BGN', 'Lev belgaro', 1, 2, false);
+INSERT INTO public."Currency" VALUES (128, 'UZS', 'Som uzbeko', 1, 2, false);
+INSERT INTO public."Currency" VALUES (129, 'GEL', 'Lari georgiano', 1, 2, false);
+INSERT INTO public."Currency" VALUES (130, 'TOP', 'Dinar kuwaiti', 1, 2, false);
+INSERT INTO public."Currency" VALUES (131, 'IRR', 'Rial irani', 1, 2, false);
+INSERT INTO public."Currency" VALUES (132, 'ALL', 'Lek albanes', 1, 2, false);
+INSERT INTO public."Currency" VALUES (133, 'MGA', 'Ariary malgache', 1, 2, false);
+INSERT INTO public."Currency" VALUES (134, 'LYD', 'Dinar libio', 1, 2, false);
+INSERT INTO public."Currency" VALUES (135, 'VUV', 'Vatu de Vanuatu', 1, 2, false);
+INSERT INTO public."Currency" VALUES (136, 'LAK', 'Kip lao', 1, 2, false);
+INSERT INTO public."Currency" VALUES (137, 'STD', 'Dobra de Santo Tomas y Principe', 1, 2, false);
 
 
 --
 -- Data for Name: DocumentResolution; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: DraftWork; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -16804,15 +20568,15 @@ INSERT INTO public."Currency" VALUES (136, 'STD', 'Dobra de Santo Tomas y Princi
 -- Data for Name: GDS; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."GDS" VALUES (1, 'SABRE');
-INSERT INTO public."GDS" VALUES (2, 'AMADEUS');
-INSERT INTO public."GDS" VALUES (3, 'AEROGAL');
-INSERT INTO public."GDS" VALUES (4, 'GALILEO');
-INSERT INTO public."GDS" VALUES (5, 'ZEUS ON LINE (ZOL)');
-INSERT INTO public."GDS" VALUES (6, 'WEB SERVICE');
-INSERT INTO public."GDS" VALUES (7, 'KIU');
-INSERT INTO public."GDS" VALUES (8, 'IdeasFractal');
-INSERT INTO public."GDS" VALUES (9, 'SparkCopa');
+INSERT INTO public."GDS" VALUES (2, 'SABRE');
+INSERT INTO public."GDS" VALUES (3, 'AMADEUS');
+INSERT INTO public."GDS" VALUES (4, 'AEROGAL');
+INSERT INTO public."GDS" VALUES (5, 'GALILEO');
+INSERT INTO public."GDS" VALUES (6, 'ZEUS ON LINE (ZOL)');
+INSERT INTO public."GDS" VALUES (7, 'WEB SERVICE');
+INSERT INTO public."GDS" VALUES (8, 'KIU');
+INSERT INTO public."GDS" VALUES (9, 'IdeasFractal');
+INSERT INTO public."GDS" VALUES (10, 'SparkCopa');
 
 
 --
@@ -16831,9 +20595,9 @@ INSERT INTO public."GDS" VALUES (9, 'SparkCopa');
 -- Data for Name: Interfaces; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."Interfaces" VALUES (1, 'SABRE', 'SABRE', true, false, 'spInterfaceSabre', false, '', false, 1);
-INSERT INTO public."Interfaces" VALUES (2, 'AMADEUS', 'AMADEUS', true, false, 'spInterfaceAmadeus', false, '', false, 2);
-INSERT INTO public."Interfaces" VALUES (3, 'IdeasFractal', 'IdeasFractal', false, false, 'spInterfaceIdeasFractal', false, '', false, 8);
+INSERT INTO public."Interfaces" VALUES (2, 'SABRE', 'SABRE', true, false, 'spInterfaceSabre', false, '', false, 1);
+INSERT INTO public."Interfaces" VALUES (3, 'AMADEUS', 'AMADEUS', true, false, 'spInterfaceAmadeus', false, '', false, 2);
+INSERT INTO public."Interfaces" VALUES (4, 'IdeasFractal', 'IdeasFractal', false, false, 'spInterfaceIdeasFractal', false, '', false, 8);
 
 
 --
@@ -16880,6 +20644,30 @@ INSERT INTO public."Interfaces" VALUES (3, 'IdeasFractal', 'IdeasFractal', false
 
 --
 -- Data for Name: InvoicesProductVariable; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: Korex_Installation; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: Korex_UpdateErrors; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: Korex_UpdateHistory; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: Korex_UpdateObjects; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -16937,17 +20725,26 @@ INSERT INTO public."Menu" VALUES (4, 'COTIZACIONES', 'Cotizaciones', NULL, '/das
 INSERT INTO public."Menu" VALUES (5, 'FACTURACION', 'Facturación', NULL, '/dashboard/invoices/history', true);
 INSERT INTO public."Menu" VALUES (6, 'MAESTROS', 'Maestros', NULL, '/dashboard/settings', true);
 INSERT INTO public."Menu" VALUES (7, 'REPORTES', 'Reportes', NULL, '/dashboard/reports', true);
+INSERT INTO public."Menu" VALUES (9, 'DIAGNOSTICS', 'Trazabilidad y Diagnóstico', NULL, '/dashboard/diagnostics', true);
+INSERT INTO public."Menu" VALUES (10, 'COMISIONES', 'Comisiones', NULL, '/dashboard/commissions', true);
+
+
+--
+-- Data for Name: NotasCreditoNoRef; Type: TABLE DATA; Schema: public; Owner: -
+--
+
 
 
 --
 -- Data for Name: Payment; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."Payment" VALUES (1, 'EFECTIVO', 'Efectivo', false, false, false, true);
-INSERT INTO public."Payment" VALUES (2, 'TARJETA', 'Tarjeta de Crédito', false, false, false, true);
-INSERT INTO public."Payment" VALUES (3, 'TRANSFERENCIA', 'Transferencia Bancaria', false, false, false, true);
-INSERT INTO public."Payment" VALUES (4, 'CHEQUE', 'Cheque', false, false, false, true);
-INSERT INTO public."Payment" VALUES (5, 'CREDITO', 'Crédito / Cuenta por Cobrar', false, false, false, true);
+INSERT INTO public."Payment" VALUES (1, 'CONTADO', 'Contado', false, false, false, true);
+INSERT INTO public."Payment" VALUES (2, 'CREDITO', 'Crédito', false, false, false, true);
+INSERT INTO public."Payment" VALUES (3, 'EFECTIVO', 'Efectivo', false, false, false, true);
+INSERT INTO public."Payment" VALUES (4, 'TARJETA', 'Tarjeta de Crédito', false, false, false, true);
+INSERT INTO public."Payment" VALUES (5, 'TRANSFERENCIA', 'Transferencia Bancaria', false, false, false, true);
+INSERT INTO public."Payment" VALUES (6, 'CHEQUE', 'Cheque', false, false, false, true);
 
 
 --
@@ -16972,15 +20769,15 @@ INSERT INTO public."Payment" VALUES (5, 'CREDITO', 'Crédito / Cuenta por Cobrar
 -- Data for Name: Product; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."Product" VALUES (1, 'ALOJAMIENTO', 'Hotel', 0, 0, NULL, NULL, 'HTL', NULL, NULL, NULL, NULL, NULL, '[]', true);
-INSERT INTO public."Product" VALUES (2, 'ALQUILER', 'RestaAuto', 0, 0, NULL, NULL, 'RTA', NULL, NULL, NULL, NULL, NULL, '[]', true);
+INSERT INTO public."Product" VALUES (2, 'ALOJAMIENTO', 'Hotel', 0, 0, NULL, NULL, 'HTL', NULL, NULL, NULL, NULL, NULL, '[]', true);
+INSERT INTO public."Product" VALUES (3, 'ALQUILER', 'RestaAuto', 0, 0, NULL, NULL, 'RTA', NULL, NULL, NULL, NULL, NULL, '[]', true);
 
 
 --
 -- Data for Name: Provider; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."Provider" VALUES (1, '73009263', 'Rubiel', NULL, NULL, NULL, NULL, NULL, true);
+INSERT INTO public."Provider" VALUES (2, '73009263', 'Rubiel', NULL, NULL, NULL, NULL, NULL, true);
 
 
 --
@@ -17059,8 +20856,9 @@ INSERT INTO public."Provider" VALUES (1, '73009263', 'Rubiel', NULL, NULL, NULL,
 -- Data for Name: QuotationState; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."QuotationState" VALUES (1, 'NUEVO', 'Nuevo', 'blue', '2026-09-08 10:24:41.105105', true);
-INSERT INTO public."QuotationState" VALUES (2, 'ENVIADO', 'ENVIADO', 'emerald', '2026-09-08 10:24:41.105105', true);
+INSERT INTO public."QuotationState" VALUES (1, 'Anulada', 'Anulada', NULL, '2026-12-15 15:17:02.892848', true);
+INSERT INTO public."QuotationState" VALUES (2, 'NUEVO', 'Nuevo', 'blue', '2026-12-15 15:17:42.24019', true);
+INSERT INTO public."QuotationState" VALUES (3, 'ENVIADO', 'ENVIADO', 'emerald', '2026-12-15 15:17:42.24019', true);
 
 
 --
@@ -17109,15 +20907,22 @@ INSERT INTO public."QuotationState" VALUES (2, 'ENVIADO', 'ENVIADO', 'emerald', 
 -- Data for Name: Role; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."Role" VALUES (1, 'Admin', NULL, NULL, true);
-INSERT INTO public."Role" VALUES (2, 'Superadministrador', NULL, NULL, true);
+INSERT INTO public."Role" VALUES (1, 'SUPERADMINISTRADOR', 'Super Administrador con control total del sistema y gestión de módulos del sitio', '{"all": true, "superadmin": true}', true);
+INSERT INTO public."Role" VALUES (2, 'Admin', NULL, NULL, true);
+INSERT INTO public."Role" VALUES (3, 'Superadministrador', NULL, NULL, true);
 
 
 --
 -- Data for Name: Seller; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."Seller" VALUES (1, '73009263', 'Rubiel', 'rubiel1985@msn.com', true);
+INSERT INTO public."Seller" VALUES (2, '73009263', 'Rubiel', 'rubiel1985@msn.com', true, NULL);
+
+
+--
+-- Data for Name: SellerClassification; Type: TABLE DATA; Schema: public; Owner: -
+--
+
 
 
 --
@@ -17140,32 +20945,53 @@ INSERT INTO public."SystemParameter" VALUES (1, 'PRODUCTO_RESERVA_GDS', 'Product
 INSERT INTO public."SystemParameter" VALUES (2, 'LICENSE_KEY', 'Clave de Licencia del Sistema', '');
 INSERT INTO public."SystemParameter" VALUES (3, 'LICENSE_EXPIRATION_DATE', 'Fecha de Expiración de Licencia', '');
 INSERT INTO public."SystemParameter" VALUES (4, 'PuertoSQLServer', 'Puerto SQL Server', '');
-INSERT INTO public."SystemParameter" VALUES (5, 'EnviarCotizacionesAutoSQLserver', 'Envío automático de cotizaciones a SQL Server (1: Sí, 0: No)', '1');
-INSERT INTO public."SystemParameter" VALUES (6, 'EnviarFacturacionAutoSQLserver', 'Envío automático a Facturacion SQL Server (1: Sí, 0: No)', '1');
+INSERT INTO public."SystemParameter" VALUES (5, 'EnviarCotizacionesAutoSQLserver', 'Envío automático de cotizaciones a SQL Server (1: Sí, 0: No)', '0');
+INSERT INTO public."SystemParameter" VALUES (6, 'EnviarFacturacionAutoSQLserver', 'Envío automático a Facturacion SQL Server (1: Sí, 0: No)', '0');
 INSERT INTO public."SystemParameter" VALUES (7, 'Pais', 'Pais', 'Colombia');
 INSERT INTO public."SystemParameter" VALUES (8, 'MOSTRAR_TOTALIZACION_COTIZACION', 'Mostrar totalización financiera en cotización', 'true');
-INSERT INTO public."SystemParameter" VALUES (9, 'ServidorSQLServer', 'Host de SQL Server', 'ZEUSAGENCIAS10');
-INSERT INTO public."SystemParameter" VALUES (10, 'UsuarioSQLServer', 'Usuario SQL Server', 'zeusagencias');
-INSERT INTO public."SystemParameter" VALUES (11, 'ClaveSQLServer', 'Contraseña SQL Server', 'zzeusagencias');
-INSERT INTO public."SystemParameter" VALUES (12, 'BaseSQLServer', 'Base de Datos SQL Server', 'Zeusagencias_23');
-INSERT INTO public."SystemParameter" VALUES (13, 'AGENCY_NAME', 'Nombre o Razón Social de la Agencia', '');
-INSERT INTO public."SystemParameter" VALUES (14, 'AGENCY_NIT', 'NIT de la Agencia', '');
-INSERT INTO public."SystemParameter" VALUES (15, 'TASA_CAMBIO_IATA', 'Tasa de Cambio IATA', '4200.00');
-INSERT INTO public."SystemParameter" VALUES (16, 'TARIFA_ADMIN_OW', 'Tarifa Administrativa Nacional One Way', '29100');
-INSERT INTO public."SystemParameter" VALUES (17, 'TARIFA_ADMIN_RT', 'Tarifa Administrativa Nacional Roundtrip', '52800');
-INSERT INTO public."SystemParameter" VALUES (18, 'PRODUCTO_TARIFA_ADMINISTRATIVA', 'Producto por Defecto para Tarifa Administrativa', '77');
-INSERT INTO public."SystemParameter" VALUES (19, 'TARIFA_ADMIN_INT_RANGES', 'Rangos Tarifa Administrativa Internacional (JSON)', '[{"min":0,"max":354,"feeUsd":15,"label":"Menores o iguales a USD 354"},{"min":354.01,"max":590,"feeUsd":28,"label":"Mayores de USD 354 hasta USD 590"},{"min":590.01,"max":944,"feeUsd":46,"label":"Mayores de USD 590 hasta USD 944"},{"min":944.01,"max":999999,"feeUsd":95,"label":"Mayores de USD 944"}]');
+INSERT INTO public."SystemParameter" VALUES (9, 'ServidorSQLServer', 'Host de SQL Server', '');
+INSERT INTO public."SystemParameter" VALUES (10, 'UsuarioSQLServer', 'Usuario SQL Server', '');
+INSERT INTO public."SystemParameter" VALUES (11, 'ClaveSQLServer', 'Contraseña SQL Server', '');
+INSERT INTO public."SystemParameter" VALUES (12, 'EncriptarClaves', 'Encriptar Contraseñas de Base de Datos y Zeus ERP (1: Sí, 0: No)', '0');
+INSERT INTO public."SystemParameter" VALUES (13, 'BaseSQLServer', 'Base de Datos SQL Server', '');
+INSERT INTO public."SystemParameter" VALUES (15, 'AGENCY_NAME', 'Nombre o Razón Social de la Agencia', 'KOREX AGENCIA PRUEBA');
+INSERT INTO public."SystemParameter" VALUES (16, 'AGENCY_NIT', 'NIT de la Agencia', '79898456');
+INSERT INTO public."SystemParameter" VALUES (17, 'TASA_CAMBIO_IATA', 'Tasa de Cambio IATA', '4200.00');
+INSERT INTO public."SystemParameter" VALUES (18, 'TARIFA_ADMIN_OW', 'Tarifa Administrativa Nacional One Way', '29100');
+INSERT INTO public."SystemParameter" VALUES (19, 'TARIFA_ADMIN_RT', 'Tarifa Administrativa Nacional Roundtrip', '52800');
+INSERT INTO public."SystemParameter" VALUES (20, 'PRODUCTO_TARIFA_ADMINISTRATIVA', 'Producto por Defecto para Tarifa Administrativa', '77');
+INSERT INTO public."SystemParameter" VALUES (21, 'TARIFA_ADMIN_INT_RANGES', 'Rangos Tarifa Administrativa Internacional (JSON)', '[{"min":0,"max":354,"feeUsd":15,"label":"Menores o iguales a USD 354"},{"min":354.01,"max":590,"feeUsd":28,"label":"Mayores de USD 354 hasta USD 590"},{"min":590.01,"max":944,"feeUsd":46,"label":"Mayores de USD 590 hasta USD 944"},{"min":944.01,"max":999999,"feeUsd":95,"label":"Mayores de USD 944"}]');
+INSERT INTO public."SystemParameter" VALUES (22, 'TRACEABILITY_MODE', 'Modo de Trazabilidad y Diagnóstico', 'OFF');
+INSERT INTO public."SystemParameter" VALUES (23, 'PERMITIR_COTIZACION_SIN_PRODUCTOS', 'Permitir Cotizaciones sin Productos (Solo Cliente/Origen)', '1');
+INSERT INTO public."SystemParameter" VALUES (24, 'EnviarTiposFacturacionHotelesZeus', 'Enviar Tipos de Facturación de Hoteles a Zeus ERP (1: Sí, 0: No)', '1');
+INSERT INTO public."SystemParameter" VALUES (25, 'ValidarVendedorAsociadoClienteCotizaciones', 'Controla que el vendedor utilizado en las cotizaciones corresponda exclusivamente al vendedor asociado al cliente seleccionado, impidiendo su modificación manual.', '0');
+INSERT INTO public."SystemParameter" VALUES (26, 'ZeusItemDescriptionConfig', 'Parametrización Descripción Ítems Zeus ERP', '{"separator":" - ","fields":[{"id":"descripcion_manual","name":"Descripción Manual","enabled":true,"order":1,"label":"Servicio"},{"id":"fecha_inicial","name":"Fecha inicial","enabled":true,"order":2,"label":"Desde"},{"id":"fecha_final","name":"Fecha final","enabled":true,"order":3,"label":"Hasta"},{"id":"proveedor","name":"Proveedor","enabled":true,"order":4,"label":"Proveedor"},{"id":"prestador","name":"Prestador","enabled":false,"order":5,"label":"Prestador"},{"id":"nacionalidad","name":"Nacionalidad","enabled":true,"order":6,"label":"Nacionalidad"},{"id":"numero_cotizacion","name":"Número de cotización","enabled":false,"order":7,"label":"Cotización"},{"id":"pasajero","name":"Nombre del pasajero","enabled":false,"order":8,"label":"Pasajero"},{"id":"destino","name":"Destino","enabled":false,"order":9,"label":"Destino"},{"id":"reservacion","name":"Código de Reserva","enabled":false,"order":10,"label":"Reserva"}]}');
+INSERT INTO public."SystemParameter" VALUES (27, 'ZeusObservationsConfig', 'Parametrización Observaciones Zeus ERP', '{"separator":" - ","fields":[{"id":"numero_cotizacion","name":"Número de cotización","enabled":true,"order":1,"label":"Cotización"},{"id":"numero_factura","name":"Número de factura","enabled":false,"order":2,"label":"Factura"},{"id":"pasajero","name":"Nombre del pasajero","enabled":true,"order":3,"label":"Pasajero"},{"id":"proveedor","name":"Proveedor","enabled":false,"order":4,"label":"Proveedor"},{"id":"prestador","name":"Prestador","enabled":false,"order":5,"label":"Prestador"},{"id":"fecha_inicial","name":"Fecha inicial","enabled":false,"order":6,"label":"Desde"},{"id":"fecha_final","name":"Fecha final","enabled":false,"order":7,"label":"Hasta"},{"id":"descripcion_adicional","name":"Descripción adicional","enabled":false,"order":8,"label":"Servicios"}]}');
+INSERT INTO public."SystemParameter" VALUES (28, 'ComisionesFuenteOrigen', 'Fuente de Origen Comisiones (ZEUS/KOREX)', 'ZEUS');
+INSERT INTO public."SystemParameter" VALUES (29, 'ComisionesPoliticaCartera', 'Política de Cartera Comisiones (ONLY_PAID/ALLOW_PENDING)', 'ONLY_PAID');
 
 
 --
 -- Data for Name: TicketPrinter; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."TicketPrinter" VALUES (1, '73009263', 'Rubiel', 'rubiel1985@msn.com', true);
+INSERT INTO public."TicketPrinter" VALUES (2, '73009263', 'Rubiel', 'rubiel1985@msn.com', true);
 
 
 --
 -- Data for Name: TicketType; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: TraceabilityLog; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: TraceabilitySession; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -17180,22 +21006,23 @@ INSERT INTO public."TicketPrinter" VALUES (1, '73009263', 'Rubiel', 'rubiel1985@
 -- Data for Name: User; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public."User" VALUES (1, 'Rubiel', 'rubiel1985@msn.com', '$2b$10$IUxxw/yzr2bpC4wRMUcBYOsrIJrG4e0j.FI/p2baH2CGNfKNLbn.S', NULL, NULL, 1, 1, NULL, 1, false, true);
-INSERT INTO public."User" VALUES (2, 'Superadministrador', 'ebarrera@zagencias.com', '$2b$10$EvqWyDZ9b/rcMCNNuSdplOyS/NooFO.keByM/UsOgJ6Zy8tgqSYxS', NULL, NULL, 2, 1, NULL, NULL, false, true);
+INSERT INTO public."User" VALUES (3, 'Rubiel', 'rubiel1985@msn.com', '$2b$10$IUxxw/yzr2bpC4wRMUcBYOsrIJrG4e0j.FI/p2baH2CGNfKNLbn.S', NULL, NULL, 2, 2, NULL, 2, false, false, true);
+INSERT INTO public."User" VALUES (1, 'Eduardo Barrera', 'ebarrera@zagencias.com', '$2b$10$AVrdrbg93Vxi1zrUw4EZguaJZzV4BiVmYk/kiGM8CesmbzyfIcbG2', NULL, NULL, 1, NULL, NULL, NULL, false, false, true);
+INSERT INTO public."User" VALUES (2, 'Eduardo Barrera', 'ebarrrera@zagencias.com', '$2b$10$AVrdrbg93Vxi1zrUw4EZguaJZzV4BiVmYk/kiGM8CesmbzyfIcbG2', NULL, NULL, 1, NULL, NULL, NULL, false, false, true);
 
 
 --
 -- Name: Airports_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Airports_id_seq"', 437, true);
+SELECT pg_catalog.setval('public."Airports_id_seq"', 438, true);
 
 
 --
 -- Name: Attachment_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Attachment_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."Attachment_id_seq"', 1, true);
 
 
 --
@@ -17209,140 +21036,210 @@ SELECT pg_catalog.setval('public."BookingGDSInvoiceAutoLog_Id_seq"', 1, false);
 -- Name: BookingGDS_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."BookingGDS_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."BookingGDS_id_seq"', 1, true);
 
 
 --
 -- Name: BookingProductFEEGDS_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."BookingProductFEEGDS_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."BookingProductFEEGDS_id_seq"', 1, true);
 
 
 --
 -- Name: BookingProductGDS_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."BookingProductGDS_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."BookingProductGDS_id_seq"', 1, true);
 
 
 --
 -- Name: BookingProductItineraryGDS_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."BookingProductItineraryGDS_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."BookingProductItineraryGDS_id_seq"', 1, true);
 
 
 --
 -- Name: BookingProductPassangerGDS_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."BookingProductPassangerGDS_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."BookingProductPassangerGDS_id_seq"', 1, true);
 
 
 --
 -- Name: BookingProductPaymentGDS_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."BookingProductPaymentGDS_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."BookingProductPaymentGDS_id_seq"', 1, true);
 
 
 --
 -- Name: BookingProductTaxGDS_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."BookingProductTaxGDS_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."BookingProductTaxGDS_id_seq"', 1, true);
 
 
 --
 -- Name: BookingProductVariableGDS_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."BookingProductVariableGDS_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."BookingProductVariableGDS_id_seq"', 1, true);
 
 
 --
 -- Name: BookingsGDSInvoiceAuto_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."BookingsGDSInvoiceAuto_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."BookingsGDSInvoiceAuto_id_seq"', 1, true);
 
 
 --
 -- Name: BookingsGDS_log_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."BookingsGDS_log_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."BookingsGDS_log_id_seq"', 1, true);
 
 
 --
 -- Name: BranchGDSInvoiceAuto_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."BranchGDSInvoiceAuto_id_seq"', 9, true);
+SELECT pg_catalog.setval('public."BranchGDSInvoiceAuto_id_seq"', 10, true);
 
 
 --
 -- Name: Branch_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Branch_id_seq"', 1, true);
+SELECT pg_catalog.setval('public."Branch_id_seq"', 2, true);
 
 
 --
 -- Name: CellCustomization_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."CellCustomization_id_seq"', 63, true);
+SELECT pg_catalog.setval('public."CellCustomization_id_seq"', 64, true);
 
 
 --
 -- Name: ChargeAndTax_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."ChargeAndTax_id_seq"', 3, true);
+SELECT pg_catalog.setval('public."ChargeAndTax_id_seq"', 4, true);
 
 
 --
 -- Name: Cities_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Cities_id_seq"', 301, true);
+SELECT pg_catalog.setval('public."Cities_id_seq"', 302, true);
 
 
 --
 -- Name: Client_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Client_id_seq"', 1, true);
+SELECT pg_catalog.setval('public."Client_id_seq"', 2, true);
 
 
 --
 -- Name: ComboProductTax_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."ComboProductTax_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."ComboProductTax_id_seq"', 1, true);
 
 
 --
 -- Name: ComboProduct_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."ComboProduct_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."ComboProduct_id_seq"', 1, true);
 
 
 --
 -- Name: Combo_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Combo_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."Combo_id_seq"', 1, true);
+
+
+--
+-- Name: CommissionAuditLog_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."CommissionAuditLog_id_seq"', 1, true);
+
+
+--
+-- Name: CommissionEmailLog_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."CommissionEmailLog_id_seq"', 1, true);
+
+
+--
+-- Name: CommissionLiquidationAdjustment_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."CommissionLiquidationAdjustment_id_seq"', 1, true);
+
+
+--
+-- Name: CommissionLiquidationDetail_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."CommissionLiquidationDetail_id_seq"', 1, true);
+
+
+--
+-- Name: CommissionLiquidation_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."CommissionLiquidation_id_seq"', 1, true);
+
+
+--
+-- Name: CommissionOperation_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."CommissionOperation_id_seq"', 1, true);
+
+
+--
+-- Name: CommissionPayment_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."CommissionPayment_id_seq"', 1, true);
+
+
+--
+-- Name: CommissionReversal_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."CommissionReversal_id_seq"', 1, true);
+
+
+--
+-- Name: CommissionRuleHistory_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."CommissionRuleHistory_id_seq"', 1, true);
+
+
+--
+-- Name: CommissionRule_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."CommissionRule_id_seq"', 1, true);
 
 
 --
 -- Name: Countries_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Countries_id_seq"', 197, true);
+SELECT pg_catalog.setval('public."Countries_id_seq"', 198, true);
 
 
 --
@@ -17356,140 +21253,175 @@ SELECT pg_catalog.setval('public."CreditCard_id_seq"', 9, true);
 -- Name: Currency_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Currency_id_seq"', 136, true);
+SELECT pg_catalog.setval('public."Currency_id_seq"', 137, true);
 
 
 --
 -- Name: DocumentResolution_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."DocumentResolution_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."DocumentResolution_id_seq"', 1, true);
+
+
+--
+-- Name: DraftWork_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."DraftWork_id_seq"', 1, true);
 
 
 --
 -- Name: EquivalencesInterfaces_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."EquivalencesInterfaces_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."EquivalencesInterfaces_id_seq"', 1, true);
 
 
 --
 -- Name: EquivalenciasInterfaces_Log_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."EquivalenciasInterfaces_Log_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."EquivalenciasInterfaces_Log_id_seq"', 1, true);
 
 
 --
 -- Name: ExecutionPreset_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."ExecutionPreset_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."ExecutionPreset_id_seq"', 1, true);
 
 
 --
 -- Name: ExecutionProcedure_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."ExecutionProcedure_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."ExecutionProcedure_id_seq"', 1, true);
 
 
 --
 -- Name: FormatCellCustomization_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."FormatCellCustomization_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."FormatCellCustomization_id_seq"', 1, true);
 
 
 --
 -- Name: GDS_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."GDS_id_seq"', 9, true);
+SELECT pg_catalog.setval('public."GDS_id_seq"', 10, true);
 
 
 --
 -- Name: Implant_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Implant_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."Implant_id_seq"', 1, true);
 
 
 --
 -- Name: InterfaceExtractParam_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."InterfaceExtractParam_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."InterfaceExtractParam_id_seq"', 1, true);
 
 
 --
 -- Name: Interfaces_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Interfaces_id_seq"', 3, true);
+SELECT pg_catalog.setval('public."Interfaces_id_seq"', 4, true);
 
 
 --
 -- Name: InvoicesProductCombo_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."InvoicesProductCombo_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."InvoicesProductCombo_id_seq"', 1, true);
 
 
 --
 -- Name: InvoicesProductItinerary_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."InvoicesProductItinerary_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."InvoicesProductItinerary_id_seq"', 1, true);
 
 
 --
 -- Name: InvoicesProductPasenger_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."InvoicesProductPasenger_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."InvoicesProductPasenger_id_seq"', 1, true);
 
 
 --
 -- Name: InvoicesProductPayment_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."InvoicesProductPayment_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."InvoicesProductPayment_id_seq"', 1, true);
 
 
 --
 -- Name: InvoicesProductTax_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."InvoicesProductTax_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."InvoicesProductTax_id_seq"', 1, true);
 
 
 --
 -- Name: InvoicesProductVariable_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."InvoicesProductVariable_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."InvoicesProductVariable_id_seq"', 1, true);
 
 
 --
 -- Name: InvoicesProduct_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."InvoicesProduct_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."InvoicesProduct_id_seq"', 1, true);
 
 
 --
 -- Name: Invoices_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Invoices_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."Invoices_id_seq"', 1, true);
+
+
+--
+-- Name: Korex_Installation_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."Korex_Installation_id_seq"', 1, false);
+
+
+--
+-- Name: Korex_UpdateErrors_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."Korex_UpdateErrors_id_seq"', 1, false);
+
+
+--
+-- Name: Korex_UpdateHistory_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."Korex_UpdateHistory_id_seq"', 1, false);
+
+
+--
+-- Name: Korex_UpdateObjects_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."Korex_UpdateObjects_id_seq"', 1, false);
 
 
 --
 -- Name: MasterVariable_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."MasterVariable_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."MasterVariable_id_seq"', 1, true);
 
 
 --
@@ -17503,252 +21435,280 @@ SELECT pg_catalog.setval('public."Master_id_seq"', 59, true);
 -- Name: Menu_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Menu_id_seq"', 29, true);
+SELECT pg_catalog.setval('public."Menu_id_seq"', 34, true);
+
+
+--
+-- Name: NotasCreditoNoRef_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."NotasCreditoNoRef_id_seq"', 1, true);
 
 
 --
 -- Name: Payment_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Payment_id_seq"', 5, true);
+SELECT pg_catalog.setval('public."Payment_id_seq"', 7, true);
 
 
 --
 -- Name: PreQuotationStateHistory_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."PreQuotationStateHistory_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."PreQuotationStateHistory_id_seq"', 1, true);
 
 
 --
 -- Name: PreQuotation_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."PreQuotation_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."PreQuotation_id_seq"', 1, true);
 
 
 --
 -- Name: Prestadora_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Prestadora_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."Prestadora_id_seq"', 1, true);
 
 
 --
 -- Name: Product_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Product_id_seq"', 2, true);
+SELECT pg_catalog.setval('public."Product_id_seq"', 3, true);
 
 
 --
 -- Name: ProviderType_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."ProviderType_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."ProviderType_id_seq"', 1, true);
 
 
 --
 -- Name: Provider_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Provider_id_seq"', 1, true);
+SELECT pg_catalog.setval('public."Provider_id_seq"', 2, true);
 
 
 --
 -- Name: QuotationCombo_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."QuotationCombo_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."QuotationCombo_id_seq"', 1, true);
 
 
 --
 -- Name: QuotationFormat_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."QuotationFormat_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."QuotationFormat_id_seq"', 1, true);
 
 
 --
 -- Name: QuotationManualService_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."QuotationManualService_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."QuotationManualService_id_seq"', 1, true);
 
 
 --
 -- Name: QuotationPrintCustomization_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."QuotationPrintCustomization_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."QuotationPrintCustomization_id_seq"', 1, true);
 
 
 --
 -- Name: QuotationPrintDefaultTemplate_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."QuotationPrintDefaultTemplate_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."QuotationPrintDefaultTemplate_id_seq"', 1, true);
 
 
 --
 -- Name: QuotationProductPassenger_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."QuotationProductPassenger_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."QuotationProductPassenger_id_seq"', 1, true);
 
 
 --
 -- Name: QuotationProductPayment_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."QuotationProductPayment_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."QuotationProductPayment_id_seq"', 1, true);
 
 
 --
 -- Name: QuotationProductTax_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."QuotationProductTax_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."QuotationProductTax_id_seq"', 1, true);
 
 
 --
 -- Name: QuotationProductVariable_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."QuotationProductVariable_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."QuotationProductVariable_id_seq"', 1, true);
 
 
 --
 -- Name: QuotationProduct_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."QuotationProduct_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."QuotationProduct_id_seq"', 1, true);
 
 
 --
 -- Name: QuotationStateHistory_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."QuotationStateHistory_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."QuotationStateHistory_id_seq"', 1, true);
 
 
 --
 -- Name: QuotationState_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."QuotationState_id_seq"', 2, true);
+SELECT pg_catalog.setval('public."QuotationState_id_seq"', 3, true);
 
 
 --
 -- Name: Quotation_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Quotation_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."Quotation_id_seq"', 1, true);
 
 
 --
 -- Name: ReportColumns_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."ReportColumns_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."ReportColumns_id_seq"', 1, true);
 
 
 --
 -- Name: ReportFilters_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."ReportFilters_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."ReportFilters_id_seq"', 1, true);
 
 
 --
 -- Name: ReportJoins_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."ReportJoins_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."ReportJoins_id_seq"', 1, true);
 
 
 --
 -- Name: ReportSorts_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."ReportSorts_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."ReportSorts_id_seq"', 1, true);
 
 
 --
 -- Name: Report_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Report_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."Report_id_seq"', 1, true);
 
 
 --
 -- Name: Resolution_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Resolution_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."Resolution_id_seq"', 1, true);
 
 
 --
 -- Name: Role_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Role_id_seq"', 2, true);
+SELECT pg_catalog.setval('public."Role_id_seq"', 3, true);
+
+
+--
+-- Name: SellerClassification_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."SellerClassification_id_seq"', 1, true);
 
 
 --
 -- Name: Seller_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Seller_id_seq"', 1, true);
+SELECT pg_catalog.setval('public."Seller_id_seq"', 2, true);
 
 
 --
 -- Name: SysConsecutivo_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."SysConsecutivo_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."SysConsecutivo_id_seq"', 1, true);
 
 
 --
 -- Name: SystemLog_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."SystemLog_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."SystemLog_id_seq"', 1, true);
 
 
 --
 -- Name: SystemParameter_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."SystemParameter_id_seq"', 47, true);
+SELECT pg_catalog.setval('public."SystemParameter_id_seq"', 66, true);
 
 
 --
 -- Name: TicketPrinter_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."TicketPrinter_id_seq"', 1, true);
+SELECT pg_catalog.setval('public."TicketPrinter_id_seq"', 2, true);
 
 
 --
 -- Name: TicketType_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."TicketType_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."TicketType_id_seq"', 1, true);
+
+
+--
+-- Name: TraceabilityLog_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."TraceabilityLog_id_seq"', 1, true);
+
+
+--
+-- Name: TraceabilitySession_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public."TraceabilitySession_id_seq"', 1, true);
 
 
 --
 -- Name: TransactionConsecutive_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."TransactionConsecutive_id_seq"', 1, false);
+SELECT pg_catalog.setval('public."TransactionConsecutive_id_seq"', 1, true);
 
 
 --
 -- Name: User_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."User_id_seq"', 2, true);
+SELECT pg_catalog.setval('public."User_id_seq"', 5, true);
 
 
 --
@@ -17935,6 +21895,86 @@ ALTER TABLE ONLY public."Combo"
 
 
 --
+-- Name: CommissionAuditLog CommissionAuditLog_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionAuditLog"
+    ADD CONSTRAINT "CommissionAuditLog_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: CommissionEmailLog CommissionEmailLog_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionEmailLog"
+    ADD CONSTRAINT "CommissionEmailLog_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: CommissionLiquidationAdjustment CommissionLiquidationAdjustment_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionLiquidationAdjustment"
+    ADD CONSTRAINT "CommissionLiquidationAdjustment_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: CommissionLiquidationDetail CommissionLiquidationDetail_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionLiquidationDetail"
+    ADD CONSTRAINT "CommissionLiquidationDetail_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: CommissionLiquidation CommissionLiquidation_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionLiquidation"
+    ADD CONSTRAINT "CommissionLiquidation_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: CommissionOperation CommissionOperation_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionOperation"
+    ADD CONSTRAINT "CommissionOperation_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: CommissionPayment CommissionPayment_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionPayment"
+    ADD CONSTRAINT "CommissionPayment_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: CommissionReversal CommissionReversal_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionReversal"
+    ADD CONSTRAINT "CommissionReversal_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: CommissionRuleHistory CommissionRuleHistory_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionRuleHistory"
+    ADD CONSTRAINT "CommissionRuleHistory_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: CommissionRule CommissionRule_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionRule"
+    ADD CONSTRAINT "CommissionRule_pkey" PRIMARY KEY (id);
+
+
+--
 -- Name: Countries Countries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -17964,6 +22004,14 @@ ALTER TABLE ONLY public."Currency"
 
 ALTER TABLE ONLY public."DocumentResolution"
     ADD CONSTRAINT "DocumentResolution_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: DraftWork DraftWork_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."DraftWork"
+    ADD CONSTRAINT "DraftWork_pkey" PRIMARY KEY (id);
 
 
 --
@@ -18095,6 +22143,38 @@ ALTER TABLE ONLY public."Invoices"
 
 
 --
+-- Name: Korex_Installation Korex_Installation_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."Korex_Installation"
+    ADD CONSTRAINT "Korex_Installation_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: Korex_UpdateErrors Korex_UpdateErrors_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."Korex_UpdateErrors"
+    ADD CONSTRAINT "Korex_UpdateErrors_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: Korex_UpdateHistory Korex_UpdateHistory_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."Korex_UpdateHistory"
+    ADD CONSTRAINT "Korex_UpdateHistory_pkey" PRIMARY KEY ("UpdateId");
+
+
+--
+-- Name: Korex_UpdateObjects Korex_UpdateObjects_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."Korex_UpdateObjects"
+    ADD CONSTRAINT "Korex_UpdateObjects_pkey" PRIMARY KEY (id);
+
+
+--
 -- Name: MasterVariable MasterVariable_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18108,6 +22188,14 @@ ALTER TABLE ONLY public."MasterVariable"
 
 ALTER TABLE ONLY public."Menu"
     ADD CONSTRAINT "Menu_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: NotasCreditoNoRef NotasCreditoNoRef_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."NotasCreditoNoRef"
+    ADD CONSTRAINT "NotasCreditoNoRef_pkey" PRIMARY KEY (id);
 
 
 --
@@ -18327,6 +22415,14 @@ ALTER TABLE ONLY public."Role"
 
 
 --
+-- Name: SellerClassification SellerClassification_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."SellerClassification"
+    ADD CONSTRAINT "SellerClassification_pkey" PRIMARY KEY (id);
+
+
+--
 -- Name: Seller Seller_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18372,6 +22468,22 @@ ALTER TABLE ONLY public."TicketPrinter"
 
 ALTER TABLE ONLY public."TicketType"
     ADD CONSTRAINT "TicketType_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: TraceabilityLog TraceabilityLog_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."TraceabilityLog"
+    ADD CONSTRAINT "TraceabilityLog_pkey" PRIMARY KEY (id);
+
+
+--
+-- Name: TraceabilitySession TraceabilitySession_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."TraceabilitySession"
+    ADD CONSTRAINT "TraceabilitySession_pkey" PRIMARY KEY (id);
 
 
 --
@@ -18470,6 +22582,34 @@ CREATE UNIQUE INDEX "Combo_code_key" ON public."Combo" USING btree (code);
 
 
 --
+-- Name: CommissionLiquidation_liquidationNumber_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "CommissionLiquidation_liquidationNumber_key" ON public."CommissionLiquidation" USING btree ("liquidationNumber");
+
+
+--
+-- Name: CommissionOperation_operationKey_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "CommissionOperation_operationKey_key" ON public."CommissionOperation" USING btree ("operationKey");
+
+
+--
+-- Name: CommissionPayment_paymentNumber_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "CommissionPayment_paymentNumber_key" ON public."CommissionPayment" USING btree ("paymentNumber");
+
+
+--
+-- Name: CommissionReversal_reversalNumber_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "CommissionReversal_reversalNumber_key" ON public."CommissionReversal" USING btree ("reversalNumber");
+
+
+--
 -- Name: Countries_code_key; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -18488,6 +22628,20 @@ CREATE UNIQUE INDEX "CreditCard_code_key" ON public."CreditCard" USING btree (co
 --
 
 CREATE UNIQUE INDEX "Currency_code_key" ON public."Currency" USING btree (code);
+
+
+--
+-- Name: DraftWork_userId_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "DraftWork_userId_idx" ON public."DraftWork" USING btree ("userId");
+
+
+--
+-- Name: DraftWork_userId_module_contextKey_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "DraftWork_userId_module_contextKey_key" ON public."DraftWork" USING btree ("userId", module, "contextKey");
 
 
 --
@@ -18645,6 +22799,13 @@ CREATE UNIQUE INDEX "Role_name_key" ON public."Role" USING btree (name);
 
 
 --
+-- Name: SellerClassification_code_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "SellerClassification_code_key" ON public."SellerClassification" USING btree (code);
+
+
+--
 -- Name: Seller_code_key; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -18673,6 +22834,13 @@ CREATE UNIQUE INDEX "TicketType_code_key" ON public."TicketType" USING btree (co
 
 
 --
+-- Name: TraceabilitySession_code_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "TraceabilitySession_code_key" ON public."TraceabilitySession" USING btree (code);
+
+
+--
 -- Name: User_email_key; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -18684,6 +22852,174 @@ CREATE UNIQUE INDEX "User_email_key" ON public."User" USING btree (email);
 --
 
 CREATE UNIQUE INDEX "User_resetPasswordToken_key" ON public."User" USING btree ("resetPasswordToken");
+
+
+--
+-- Name: idx_comm_adj_liq; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comm_adj_liq ON public."CommissionLiquidationAdjustment" USING btree ("liquidationId");
+
+
+--
+-- Name: idx_comm_audit_entity; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comm_audit_entity ON public."CommissionAuditLog" USING btree ("entityType", "entityId");
+
+
+--
+-- Name: idx_comm_audit_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comm_audit_user ON public."CommissionAuditLog" USING btree ("userId");
+
+
+--
+-- Name: idx_comm_email_liq; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comm_email_liq ON public."CommissionEmailLog" USING btree ("liquidationId");
+
+
+--
+-- Name: idx_comm_liq_det_liq; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comm_liq_det_liq ON public."CommissionLiquidationDetail" USING btree ("liquidationId");
+
+
+--
+-- Name: idx_comm_liq_det_op; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comm_liq_det_op ON public."CommissionLiquidationDetail" USING btree ("operationId");
+
+
+--
+-- Name: idx_comm_liq_period; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comm_liq_period ON public."CommissionLiquidation" USING btree ("periodStart", "periodEnd");
+
+
+--
+-- Name: idx_comm_liq_seller; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comm_liq_seller ON public."CommissionLiquidation" USING btree ("sellerId", "sellerCode");
+
+
+--
+-- Name: idx_comm_liq_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comm_liq_status ON public."CommissionLiquidation" USING btree (status, "paymentStatus");
+
+
+--
+-- Name: idx_comm_op_category; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comm_op_category ON public."CommissionOperation" USING btree ("serviceCategory");
+
+
+--
+-- Name: idx_comm_op_date; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comm_op_date ON public."CommissionOperation" USING btree ("invoiceDate");
+
+
+--
+-- Name: idx_comm_op_invoice; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comm_op_invoice ON public."CommissionOperation" USING btree ("invoiceNumber");
+
+
+--
+-- Name: idx_comm_op_seller; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comm_op_seller ON public."CommissionOperation" USING btree ("sellerCode", "sellerId");
+
+
+--
+-- Name: idx_comm_op_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comm_op_status ON public."CommissionOperation" USING btree ("portfolioStatus", "liquidationStatus");
+
+
+--
+-- Name: idx_comm_pay_liq; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comm_pay_liq ON public."CommissionPayment" USING btree ("liquidationId");
+
+
+--
+-- Name: idx_comm_pay_seller; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comm_pay_seller ON public."CommissionPayment" USING btree ("sellerId", "sellerCode");
+
+
+--
+-- Name: idx_comm_rev_liq; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_comm_rev_liq ON public."CommissionReversal" USING btree ("liquidationId");
+
+
+--
+-- Name: idx_commission_rule_class; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_commission_rule_class ON public."CommissionRule" USING btree ("classificationId");
+
+
+--
+-- Name: idx_commission_rule_dates; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_commission_rule_dates ON public."CommissionRule" USING btree ("validFrom", "validTo");
+
+
+--
+-- Name: idx_commission_rule_hist_rule; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_commission_rule_hist_rule ON public."CommissionRuleHistory" USING btree ("ruleId");
+
+
+--
+-- Name: idx_commission_rule_priority; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_commission_rule_priority ON public."CommissionRule" USING btree ("priorityLevel", "isActive");
+
+
+--
+-- Name: idx_commission_rule_seller; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_commission_rule_seller ON public."CommissionRule" USING btree ("sellerId");
+
+
+--
+-- Name: idx_notas_credito_no_ref_consecutivo; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_notas_credito_no_ref_consecutivo ON public."NotasCreditoNoRef" USING btree (consecutivo);
+
+
+--
+-- Name: idx_notas_credito_no_ref_factura; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_notas_credito_no_ref_factura ON public."NotasCreditoNoRef" USING btree (factura_fuente, factura_serie, factura_numero);
 
 
 --
@@ -18705,6 +23041,41 @@ CREATE INDEX idx_sysconsecutivo_codigo ON public."SysConsecutivo" USING btree (c
 --
 
 CREATE INDEX idx_sysconsecutivo_implant ON public."SysConsecutivo" USING btree ("implantId");
+
+
+--
+-- Name: CommissionLiquidation trg_prevent_comm_liq_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_prevent_comm_liq_delete BEFORE DELETE ON public."CommissionLiquidation" FOR EACH ROW EXECUTE FUNCTION public.trg_prevent_commission_history_delete();
+
+
+--
+-- Name: CommissionLiquidationDetail trg_prevent_comm_liq_det_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_prevent_comm_liq_det_delete BEFORE DELETE ON public."CommissionLiquidationDetail" FOR EACH ROW EXECUTE FUNCTION public.trg_prevent_commission_history_delete();
+
+
+--
+-- Name: CommissionPayment trg_prevent_comm_pay_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_prevent_comm_pay_delete BEFORE DELETE ON public."CommissionPayment" FOR EACH ROW EXECUTE FUNCTION public.trg_prevent_commission_history_delete();
+
+
+--
+-- Name: CommissionReversal trg_prevent_comm_rev_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_prevent_comm_rev_delete BEFORE DELETE ON public."CommissionReversal" FOR EACH ROW EXECUTE FUNCTION public.trg_prevent_commission_history_delete();
+
+
+--
+-- Name: Quotation trg_prevent_quotation_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_prevent_quotation_delete BEFORE DELETE ON public."Quotation" FOR EACH ROW EXECUTE FUNCTION public.trg_prevent_quotation_delete();
 
 
 --
@@ -18884,6 +23255,46 @@ ALTER TABLE ONLY public."Combo"
 
 
 --
+-- Name: CommissionLiquidationDetail CommissionLiquidationDetail_liquidationId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionLiquidationDetail"
+    ADD CONSTRAINT "CommissionLiquidationDetail_liquidationId_fkey" FOREIGN KEY ("liquidationId") REFERENCES public."CommissionLiquidation"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- Name: CommissionLiquidationDetail CommissionLiquidationDetail_operationId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionLiquidationDetail"
+    ADD CONSTRAINT "CommissionLiquidationDetail_operationId_fkey" FOREIGN KEY ("operationId") REFERENCES public."CommissionOperation"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- Name: CommissionPayment CommissionPayment_liquidationId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionPayment"
+    ADD CONSTRAINT "CommissionPayment_liquidationId_fkey" FOREIGN KEY ("liquidationId") REFERENCES public."CommissionLiquidation"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- Name: CommissionReversal CommissionReversal_liquidationId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionReversal"
+    ADD CONSTRAINT "CommissionReversal_liquidationId_fkey" FOREIGN KEY ("liquidationId") REFERENCES public."CommissionLiquidation"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- Name: CommissionRule CommissionRule_classificationId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."CommissionRule"
+    ADD CONSTRAINT "CommissionRule_classificationId_fkey" FOREIGN KEY ("classificationId") REFERENCES public."SellerClassification"(id) ON UPDATE CASCADE ON DELETE SET NULL;
+
+
+--
 -- Name: Countries Countries_curencyId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18905,6 +23316,14 @@ ALTER TABLE ONLY public."DocumentResolution"
 
 ALTER TABLE ONLY public."DocumentResolution"
     ADD CONSTRAINT "DocumentResolution_implantId_fkey" FOREIGN KEY ("implantId") REFERENCES public."Implant"(id) ON DELETE SET NULL;
+
+
+--
+-- Name: DraftWork DraftWork_userId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."DraftWork"
+    ADD CONSTRAINT "DraftWork_userId_fkey" FOREIGN KEY ("userId") REFERENCES public."User"(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 
 --
@@ -19292,6 +23711,14 @@ ALTER TABLE ONLY public."ReportSorts"
 
 
 --
+-- Name: Seller Seller_classificationId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public."Seller"
+    ADD CONSTRAINT "Seller_classificationId_fkey" FOREIGN KEY ("classificationId") REFERENCES public."SellerClassification"(id) ON UPDATE CASCADE ON DELETE SET NULL;
+
+
+--
 -- Name: SysConsecutivo SysConsecutivo_branchId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -19367,5 +23794,11 @@ ALTER TABLE ONLY public."User"
 -- PostgreSQL database dump complete
 --
 
-\unrestrict W0l5rqHAu2hBc9ZD3MkW4HMeeQyOVnFNDs7u6RzsJuIk2s8dadjuQ9ij0120Z1H
+\unrestrict BpR3zpZpc7bqZXfZR0NvXyZ5aGXHW54WODB5rxbcB9kjiWZCQbpJSKZ3j7IZUdT
 
+
+-- Reservas GDS para facturación
+ALTER TABLE public."BookingProductGDS" ADD COLUMN IF NOT EXISTS "invoiceId" INT;
+ALTER TABLE public."BookingProductGDS" ADD COLUMN IF NOT EXISTS "invoiceProductId" INT;
+ALTER TABLE public."BookingProductGDS" ADD COLUMN IF NOT EXISTS "billedBy" INT;
+ALTER TABLE public."BookingProductGDS" ADD COLUMN IF NOT EXISTS "billingHash" VARCHAR(64);

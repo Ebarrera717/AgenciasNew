@@ -57,7 +57,15 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     }
 
     const loadMenuData = () => {
-        fetch('/api/menu')
+        const headers: Record<string, string> = {}
+        try {
+            const rawUser = localStorage.getItem('user')
+            if (rawUser) {
+                const parsed = JSON.parse(rawUser)
+                if (parsed?.id) headers['x-user-id'] = String(parsed.id)
+            }
+        } catch (e) {}
+        fetch('/api/menu', { headers })
             .then((res) => {
                 if (!res.ok) throw new Error('Failed to load menu')
                 return res.json()
@@ -140,11 +148,21 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         { id: 7, code: 'MANUAL', name: 'Manual Operativo', parent: null, action: '/dashboard/manual', activo: true }
     ]
 
-    const itemsToRender = (menuList.length > 0 ? menuList : defaultMenuItems).filter(
+    let canUserAccessCommissions = false
+    try {
+        const rawU = typeof window !== 'undefined' ? localStorage.getItem('user') : null
+        if (rawU) canUserAccessCommissions = Boolean(JSON.parse(rawU)?.canAccessCommissions)
+    } catch (e) {}
+
+    const itemsToRender = (menuList.length > 0 ? menuList : defaultMenuItems.filter(i => i.code !== 'COMISIONES' || canUserAccessCommissions)).filter(
         item => item.activo === true || (item.activo as any) === 1 || (item.activo as any) === 'true'
     )
 
 
+    const invoiceIndex = itemsToRender.findIndex(i=>i.action?.includes('/invoices') || i.code==='FACTURACION')
+    if(invoiceIndex>=0 && !itemsToRender.some(i=>i.action==='/dashboard/reservas')){
+        itemsToRender.splice(invoiceIndex+1,0,{id:-301,code:'RESERVAS',name:'Reservas',parent:null,action:'/dashboard/reservas',activo:true})
+    }
     const getMenuIcon = (code: string, action: string) => {
         const uCode = (code || '').toUpperCase()
         const uAction = (action || '').toLowerCase()

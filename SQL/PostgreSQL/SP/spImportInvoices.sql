@@ -70,6 +70,8 @@ DECLARE
     v_total_amount DECIMAL := 0;
     v_imported_count INT := 0;
     v_created_ids TEXT := '';
+    v_dest_warnings TEXT := '';
+    v_resolved_destino TEXT;
     v_decimals INT;
     v_existing_id INT;
     v_existing_state TEXT;
@@ -122,7 +124,11 @@ BEGIN
         serie TEXT, --42
         consecutivo TEXT, --43
         provider_due_date TIMESTAMP, --44
-        provider_invoice TEXT --45
+        provider_invoice TEXT, --45
+        accommodation TEXT, --46
+        plan_type TEXT, --47
+        room_type TEXT, --48
+        cost_center TEXT --49
     ) ON COMMIT DROP;
 
     DELETE FROM tmp_import_invoice_rows;
@@ -163,7 +169,8 @@ BEGIN
                 destino, tipo_servicio, reserva, com_vendedor, com_tiqueteador, combos_str,
                 nacionalidad, cargo_principal_cd, costo, servicios, descripcion, itinerary,
                 class, airline, tipo_tiquete_cd, pagos_str, itinerarios_str,
-                fuente, serie, consecutivo, provider_due_date, provider_invoice
+                fuente, serie, consecutivo, provider_due_date, provider_invoice,
+                accommodation, plan_type, room_type, cost_center
             ) VALUES (
                 TRIM(v_cols[1]), -- grupo 
                 TRIM(v_cols[2]), -- cliente_doc 
@@ -209,7 +216,11 @@ BEGIN
                 TRIM(v_cols[42]),  -- serie
                 TRIM(v_cols[43]),  -- consecutivo
                 CASE WHEN TRIM(v_cols[44]) <> '' THEN REPLACE(TRIM(v_cols[44]), '/', '-')::TIMESTAMP ELSE NULL END, -- provider_due_date
-                NULLIF(TRIM(v_cols[45]), '') -- provider_invoice
+                NULLIF(TRIM(v_cols[45]), ''), -- provider_invoice
+                NULLIF(TRIM(COALESCE(v_cols[46], '')), ''), -- accommodation
+                NULLIF(TRIM(COALESCE(v_cols[47], '')), ''), -- plan_type
+                NULLIF(TRIM(COALESCE(v_cols[48], '')), ''), -- room_type
+                NULLIF(TRIM(COALESCE(v_cols[49], '')), '')  -- cost_center
             );
         EXCEPTION WHEN OTHERS THEN
             DECLARE
@@ -478,6 +489,18 @@ BEGIN
                 SELECT id INTO v_ticket_type_id FROM public."TicketType" WHERE LOWER(code) = LOWER(v_product_record.tipo_tiquete_cd);
             END IF;
 
+            v_resolved_destino := NULL;
+            IF v_product_record.destino IS NOT NULL AND TRIM(v_product_record.destino) <> '' THEN
+                SELECT COALESCE(NULLIF(TRIM(name), ''), TRIM(code)) INTO v_resolved_destino
+                FROM public."Cities"
+                WHERE UPPER(TRIM(code)) = UPPER(TRIM(v_product_record.destino))
+                   OR UPPER(TRIM(name)) = UPPER(TRIM(v_product_record.destino))
+                LIMIT 1;
+                IF v_resolved_destino IS NULL THEN
+                    v_dest_warnings := v_dest_warnings || 'El destino ''' || TRIM(v_product_record.destino) || ''' no está creado en el maestro de Ciudades (se creó sin destino). ';
+                END IF;
+            END IF;
+
             v_ip_id := NULL;
             SELECT id INTO v_ip_id FROM public."InvoicesProduct" 
             WHERE "invoiceId" = v_invoice_id AND "productId" = v_product_id AND "comboId" IS NOT NULL
@@ -498,7 +521,7 @@ BEGIN
                     "paxAdults" = COALESCE(v_product_record.pax_adultos, "paxAdults"),
                     "paxChildren" = COALESCE(v_product_record.pax_ninos, "paxChildren"),
                     "serviceType" = COALESCE(v_product_record.tipo_servicio, "serviceType"),
-                    "destination" = COALESCE(v_product_record.destino, "destination"),
+                    "destination" = v_resolved_destino,
                     "reservationCode" = COALESCE(v_product_record.reserva, "reservationCode"),
                     "sellerCommission" = ROUND(COALESCE(v_product_record.com_vendedor, "sellerCommission")::numeric, v_decimals)::double precision,
                     "ticketPrinterCommission" = ROUND(COALESCE(v_product_record.com_tiqueteador, "ticketPrinterCommission")::numeric, v_decimals)::double precision,
@@ -511,7 +534,11 @@ BEGIN
                     "airline" = COALESCE(v_product_record.airline, "airline"),
                     "ticketTypeId" = COALESCE(v_ticket_type_id, "ticketTypeId"),
                     "providerDueDate" = COALESCE(v_product_record.provider_due_date, "providerDueDate"),
-                    "providerInvoice" = COALESCE(v_product_record.provider_invoice, "providerInvoice")
+                    "providerInvoice" = COALESCE(v_product_record.provider_invoice, "providerInvoice"),
+                    "accommodation" = COALESCE(v_product_record.accommodation, "accommodation"),
+                    "planType" = COALESCE(v_product_record.plan_type, "planType"),
+                    "roomType" = COALESCE(v_product_record.room_type, "roomType"),
+                    "costCenter" = COALESCE(v_product_record.cost_center, "costCenter")
                 WHERE id = v_ip_id;
 
                 -- Eliminar impuestos base del combo si hay overrides en Excel
@@ -528,7 +555,7 @@ BEGIN
                     "checkInDate", "checkOutDate", "nights", "paxAdults", "paxChildren", 
                     "serviceType", "destination", "reservationCode", "sellerCommission", "ticketPrinterCommission",
                     "comboId", "mainTaxId", "inNationality", "servicios", "descripcion", "itinerary", "class", "airline", "ticketTypeId",
-                    "providerDueDate", "providerInvoice"
+                    "providerDueDate", "providerInvoice", "accommodation", "planType", "roomType", "costCenter"
                 ) VALUES (
                     v_invoice_id, v_product_id, COALESCE(v_product_record.cantidad, 1), 
                     ROUND(COALESCE(v_product_record.precio, 0)::numeric, v_decimals)::double precision, 
@@ -539,12 +566,13 @@ BEGIN
                          THEN EXTRACT(DAY FROM (v_product_record.check_out - v_product_record.check_in))::INT 
                          ELSE 1 END,
                     COALESCE(v_product_record.pax_adultos, 1), COALESCE(v_product_record.pax_ninos, 0),
-                    v_product_record.tipo_servicio, v_product_record.destino, v_product_record.reserva,
+                    v_product_record.tipo_servicio, v_resolved_destino, v_product_record.reserva,
                     ROUND(COALESCE(v_product_record.com_vendedor, 0)::numeric, v_decimals)::double precision, 
                     ROUND(COALESCE(v_product_record.com_tiqueteador, 0)::numeric, v_decimals)::double precision,
                     NULL, v_main_tax_id, COALESCE(v_product_record.nacionalidad, 1),
                     v_product_record.servicios, v_product_record.descripcion, v_product_record.itinerary, v_product_record.class, v_product_record.airline, v_ticket_type_id,
-                    v_product_record.provider_due_date, v_product_record.provider_invoice
+                    v_product_record.provider_due_date, v_product_record.provider_invoice,
+                    v_product_record.accommodation, v_product_record.plan_type, v_product_record.room_type, v_product_record.cost_center
                 ) RETURNING id INTO v_ip_id;
             END IF;
 
@@ -576,12 +604,48 @@ BEGIN
                 END LOOP;
             END IF;
 
+            IF COALESCE(v_product_record.precio, 0) > 0 AND NOT EXISTS (
+                SELECT 1 FROM public."InvoicesProductTax" WHERE "invoiceProductId" = v_ip_id AND "isMain" = TRUE
+            ) THEN
+                IF v_main_tax_id IS NULL THEN
+                    SELECT id INTO v_main_tax_id FROM public."ChargeAndTax" WHERE UPPER(code) = 'TAR' LIMIT 1;
+                    IF v_main_tax_id IS NULL THEN
+                        INSERT INTO public."ChargeAndTax" ("code", "name", "type", "valueType", "value", "isEditable")
+                        VALUES ('TAR', 'Tarifa', 'CHARGE', 'MONTO', 0, true)
+                        RETURNING id INTO v_main_tax_id;
+                    END IF;
+                    UPDATE public."InvoicesProduct" SET "mainTaxId" = v_main_tax_id WHERE id = v_ip_id;
+                END IF;
+                IF v_main_tax_id IS NOT NULL THEN
+                    INSERT INTO public."InvoicesProductTax" (
+                        "invoiceProductId", "chargeAndTaxId", "valueSnapshot", "valueTypeSnapshot", "explicitAmount", "isMain"
+                    )
+                    SELECT v_ip_id, id, value, "valueType",
+                           ROUND((COALESCE(v_product_record.precio, 0) * COALESCE(NULLIF(v_product_record.cantidad, 0), 1))::numeric, v_decimals)::double precision,
+                           TRUE
+                    FROM public."ChargeAndTax" WHERE id = v_main_tax_id;
+                END IF;
+            END IF;
+
             -- Split para Pasajeros
             IF v_product_record.pasajeros_str IS NOT NULL AND v_product_record.pasajeros_str <> '' THEN
                 FOREACH v_pass_item IN ARRAY string_to_array(v_product_record.pasajeros_str, '|') LOOP
                     v_pass_parts := string_to_array(v_pass_item, ':');
-                    INSERT INTO public."InvoicesProductPasenger" ("invoiceProductId", "name", "document")
-                    VALUES (v_ip_id, COALESCE(v_pass_parts[1], ''), COALESCE(v_pass_parts[2], ''));
+                    IF array_length(v_pass_parts, 1) >= 3 THEN
+                        INSERT INTO public."InvoicesProductPasenger" ("invoiceProductId", "firstName", "lastName", "name", "document", "prefix", "age")
+                        VALUES (
+                            v_ip_id,
+                            NULLIF(TRIM(v_pass_parts[1]), ''),
+                            NULLIF(TRIM(v_pass_parts[2]), ''),
+                            TRIM(COALESCE(v_pass_parts[1], '') || ' ' || COALESCE(v_pass_parts[2], '')),
+                            COALESCE(TRIM(v_pass_parts[3]), ''),
+                            NULLIF(SUBSTRING(TRIM(COALESCE(v_pass_parts[4], '')), 1, 10), ''),
+                            CASE WHEN TRIM(COALESCE(v_pass_parts[5], '')) ~ '^\d+$' THEN TRIM(v_pass_parts[5])::INT ELSE NULL END
+                        );
+                    ELSE
+                        INSERT INTO public."InvoicesProductPasenger" ("invoiceProductId", "name", "document")
+                        VALUES (v_ip_id, COALESCE(v_pass_parts[1], ''), COALESCE(v_pass_parts[2], ''));
+                    END IF;
                 END LOOP;
             END IF;
 
@@ -697,7 +761,8 @@ BEGIN
         v_imported_count := v_imported_count + 1;
     END LOOP;
 
-    p_mensaje_resultado := 'SUCCESS: ' || v_imported_count || ' facturas importadas. [' || RTRIM(v_created_ids, ', ') || ']';
+    p_mensaje_resultado := 'SUCCESS: ' || v_imported_count || ' facturas importadas. [' || RTRIM(v_created_ids, ', ') || ']' ||
+        CASE WHEN v_dest_warnings <> '' THEN ' | AVISO: ' || TRIM(v_dest_warnings) ELSE '' END;
 
 EXCEPTION
     WHEN OTHERS THEN

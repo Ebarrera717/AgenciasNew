@@ -233,6 +233,7 @@ export async function POST(req: NextRequest) {
 
             const createdIds: number[] = [];
             const createdConsecutives: string[] = [];
+            const destinationWarnings: string[] = [];
 
             const transaction = new mssql.Transaction(pool);
             await transaction.begin();
@@ -469,6 +470,9 @@ export async function POST(req: NextRequest) {
                             const prRes = await new mssql.Request(transaction).input('code', mssql.VarChar, prCode).query(`SELECT TOP 1 id FROM dbo.[Provider] WHERE UPPER(code) = UPPER(@code) OR UPPER(airlineCode) = UPPER(@code) OR UPPER(sigla) = UPPER(@code) OR UPPER(name) LIKE '%' + UPPER(@code) + '%'`);
                             if (prRes.recordset && prRes.recordset.length > 0) providerId = prRes.recordset[0].id;
                         }
+                        if (!providerId) {
+                            throw new Error(`El proveedor "${provCodeVal ? provCodeVal.toString().trim() : '(vacío)'}" no está creado en Korex. No se permite crear la factura sin un proveedor válido.`);
+                        }
 
                         let prestadoraId: number | null = null;
                         const prestCode = getExcelPrestadoraCode(it);
@@ -505,7 +509,21 @@ export async function POST(req: NextRequest) {
                         const paxAdults = parseSafeInt(getRowValue(it, 'Pax_Adultos', 'Adultos', 'PaxAdults'), 1);
                         const paxChildren = parseSafeInt(getRowValue(it, 'Pax_Ninos', 'Ninos', 'PaxChildren'), 0);
                         const srvType = getRowValue(it, 'Tipo_Servicio', 'TipoServicio', 'ServiceType') || null;
-                        const dest = getRowValue(it, 'Destino', 'Destination') || null;
+                        const rawDest = (getRowValue(it, 'Destino', 'Destination') || '').toString().trim();
+                        let dest: string | null = null;
+                        if (rawDest) {
+                            const cityRes = await new mssql.Request(transaction)
+                                .input('dest', mssql.VarChar, rawDest)
+                                .query(`SELECT TOP 1 code, name FROM dbo.[Cities] WHERE UPPER(LTRIM(RTRIM(code))) = UPPER(@dest) OR UPPER(LTRIM(RTRIM(name))) = UPPER(@dest)`);
+                            if (cityRes.recordset && cityRes.recordset.length > 0) {
+                                dest = cityRes.recordset[0].name || cityRes.recordset[0].code;
+                            } else {
+                                const warnMsg = `El destino '${rawDest}' no está creado en el maestro de Ciudades (la factura se creó sin destino).`;
+                                if (!destinationWarnings.includes(warnMsg)) {
+                                    destinationWarnings.push(warnMsg);
+                                }
+                            }
+                        }
                         const resCode = getRowValue(it, 'Reserva', 'ReservationCode', 'Localizador', 'Record_Locator') || null;
                         const serviciosVal = getRowValue(it, 'Servicios', 'Services') || null;
                         const descVal = getRowValue(it, 'Descripcion', 'Description', 'Detalle') || null;
@@ -514,6 +532,10 @@ export async function POST(req: NextRequest) {
                         const airlineVal = getRowValue(it, 'Aerolinea', 'Airline') || null;
                         const provDueDate = normalizeDateString(getRowValue(it, 'Fecha_Vencimiento_Proveedor', 'Fecha_Vencimiento', 'Vencimiento_Proveedor', 'providerDueDate') || '') || null;
                         const provInvoice = (getRowValue(it, 'Factura_Proveedor', 'Factura', 'Factura_Prov', 'providerInvoice') || '').toString().trim() || null;
+                        const accommodationVal = (getRowValue(it, 'Acomodacion', 'Acomodación', 'Accommodation', 'acomodacion') || '').toString().trim() || null;
+                        const planTypeVal = (getRowValue(it, 'Tipo_Plan', 'TipoPlan', 'Plan_Type', 'Plan', 'tipoPlan') || '').toString().trim() || null;
+                        const roomTypeVal = (getRowValue(it, 'Tipo_Habitacion', 'Tipo_Habitación', 'TipoHabitacion', 'Room_Type', 'tipoHabitacion') || '').toString().trim() || null;
+                        const costCenterVal = (getRowValue(it, 'Centro_Costo', 'CentroCosto', 'Centro_De_Costo', 'Cost_Center', 'CC', 'costCenter') || '').toString().trim() || null;
 
                         let nights: number | null = null;
                         if (checkIn && checkOut) {
@@ -555,19 +577,23 @@ export async function POST(req: NextRequest) {
                             .input('ticketCode', mssql.VarChar, ticketCode)
                             .input('providerDueDate', mssql.VarChar, provDueDate)
                             .input('providerInvoice', mssql.VarChar, provInvoice)
+                            .input('accommodation', mssql.VarChar, accommodationVal)
+                            .input('planType', mssql.VarChar, planTypeVal)
+                            .input('roomType', mssql.VarChar, roomTypeVal)
+                            .input('costCenter', mssql.VarChar, costCenterVal)
                             .query(`
                                 INSERT INTO dbo.[InvoicesProduct] (
                                     invoiceId, productId, quantity, price, cost, providerId, prestadoraId,
                                     checkInDate, checkOutDate, nights, paxAdults, paxChildren,
                                     serviceType, destination, reservationCode, sellerCommission, ticketPrinterCommission,
                                     inNationality, servicios, descripcion, itinerary, class, airline, ticketTypeId, ticketCode,
-                                    providerDueDate, providerInvoice
+                                    providerDueDate, providerInvoice, accommodation, planType, roomType, costCenter
                                 ) OUTPUT INSERTED.id VALUES (
                                     @invoiceId, @productId, @quantity, @price, @cost, @providerId, @prestadoraId,
                                     TRY_CAST(@checkInDate AS DATETIME2), TRY_CAST(@checkOutDate AS DATETIME2), @nights, @paxAdults, @paxChildren,
                                     @serviceType, @destination, @reservationCode, @sellerCommission, @ticketPrinterCommission,
                                     @inNationality, @servicios, @descripcion, @itinerary, @class, @airline, @ticketTypeId, @ticketCode,
-                                    TRY_CAST(@providerDueDate AS DATETIME2), @providerInvoice
+                                    TRY_CAST(@providerDueDate AS DATETIME2), @providerInvoice, @accommodation, @planType, @roomType, @costCenter
                                 )
                             `);
 
@@ -613,6 +639,18 @@ export async function POST(req: NextRequest) {
 
                         parseTaxesString(cargoStr, true);
                         parseTaxesString(taxStr, false);
+
+                        if (!itemTaxesToInsert.some(x => x.isMain) && itemPrice > 0) {
+                            const defaultMainCode = (it.Cargo_Principal || 'TAR').toString().trim() || 'TAR';
+                            const computedMainAmount = Math.round((itemPrice * quantity) * 100) / 100;
+                            if (!itemTaxesToInsert.some(x => x.taxCode.toUpperCase() === defaultMainCode.toUpperCase())) {
+                                itemTaxesToInsert.unshift({
+                                    taxCode: defaultMainCode,
+                                    amount: computedMainAmount,
+                                    isMain: true
+                                });
+                            }
+                        }
 
                         if (itemTaxesToInsert.length > 0 && !itemTaxesToInsert.some(x => x.isMain)) {
                             itemTaxesToInsert[0].isMain = true;
@@ -706,7 +744,9 @@ export async function POST(req: NextRequest) {
                                 .input('firstName', mssql.VarChar, p.firstName)
                                 .input('lastName', mssql.VarChar, p.lastName)
                                 .input('document', mssql.VarChar, p.document)
-                                .query(`INSERT INTO dbo.[InvoicesProductPasenger] (invoiceProductId, name, firstName, lastName, document) VALUES (@invoiceProductId, @name, @firstName, @lastName, @document)`);
+                                .input('prefix', mssql.VarChar, p.prefix || null)
+                                .input('age', mssql.Int, p.age !== null && p.age !== undefined ? p.age : null)
+                                .query(`INSERT INTO dbo.[InvoicesProductPasenger] (invoiceProductId, name, firstName, lastName, document, prefix, age) VALUES (@invoiceProductId, @name, @firstName, @lastName, @document, @prefix, @age)`);
                         }
 
                         // Inserción de Variables Adicionales
@@ -770,6 +810,7 @@ export async function POST(req: NextRequest) {
             // Exportación opcional a Zeus ERP si la regla de parámetro automático está explícitamente habilitada
             let autoExportResult: any = null;
             let zeusDetailsStr = '';
+            let autoExportErrorMsg = '';
             if (createdIds.length > 0) {
                 try {
                     const { autoExportInvoiceToZeusERP, isAutoExportEnabled } = await import('@/lib/zeus-auto-export');
@@ -780,28 +821,34 @@ export async function POST(req: NextRequest) {
 
                         const poolCheck = await getSQLServerConnection();
                         const zeusRes = await poolCheck.request().query(
-                            `SELECT id, internalNumber, consecutivo, zeusInvoiceNumber FROM dbo.[Invoices] WHERE id IN (${createdIds.join(',')})`
+                            `SELECT id, internalNumber, consecutivo, zeusInvoiceNumber, state FROM dbo.[Invoices] WHERE id IN (${createdIds.join(',')})`
                         );
                         await poolCheck.close();
 
-                        const zeusMapped = zeusRes.recordset.map(r => {
-                            const internal = r.internalNumber || (r.consecutivo ? `FAC-${r.consecutivo}` : `FAC-${r.id}`);
-                            const zeusNum = r.zeusInvoiceNumber || null;
-                            return zeusNum ? `${internal} (Zeus: ${zeusNum})` : internal;
-                        });
-                        if (zeusMapped.length > 0) {
-                            zeusDetailsStr = zeusMapped.join(', ');
+                        const exportedRows = (zeusRes.recordset || []).filter((r: any) => Boolean(r.zeusInvoiceNumber) || r.state === 'EXPORTED');
+                        if (exportedRows.length > 0) {
+                            zeusDetailsStr = zeusRes.recordset.map((r: any) => {
+                                const internal = r.internalNumber || (r.consecutivo ? `FAC-${r.consecutivo}` : `FAC-${r.id}`);
+                                const zeusNum = r.zeusInvoiceNumber || null;
+                                return zeusNum ? `${internal} (Zeus: ${zeusNum})` : `${internal} (Pendiente Zeus)`;
+                            }).join(', ');
+                        } else if (autoExportResult && autoExportResult.exported && !autoExportResult.success) {
+                            autoExportErrorMsg = autoExportResult.message || 'No se pudo generar la factura en Zeus ERP.';
                         }
                     }
                 } catch (expErr: any) {
                     console.warn('[AUTO_EXPORT] Auto-export to Zeus ERP warning on SQL Server invoice import:', expErr?.message);
+                    autoExportErrorMsg = expErr?.message || 'Error al exportar a Zeus ERP.';
                 }
             }
 
             const createdConsecutiveStr = createdConsecutives.join(', ');
-            const dbMessage = zeusDetailsStr
+            const warnSuffix = destinationWarnings.length > 0 ? ` | AVISO: ${destinationWarnings.join(' ')}` : '';
+            const dbMessage = (zeusDetailsStr
                 ? `SUCCESS: ${createdIds.length} facturas importadas y exportadas a Zeus ERP. [${zeusDetailsStr}]`
-                : `SUCCESS: ${createdIds.length} facturas importadas nativamente en SQL Server. [${createdConsecutiveStr}]`;
+                : autoExportErrorMsg
+                    ? `SUCCESS: ${createdIds.length} facturas importadas en Korex [${createdConsecutiveStr}], pero NO se generó en Zeus ERP: ${autoExportErrorMsg}`
+                    : `SUCCESS: ${createdIds.length} facturas importadas nativamente en SQL Server. [${createdConsecutiveStr}]`) + warnSuffix;
 
             await recordTraceEvent({
                 code: traceCode,
@@ -889,7 +936,11 @@ export async function POST(req: NextRequest) {
                 getRowValue(row, 'Serie', 'Prefix') || '',
                 getRowValue(row, 'Consecutivo', 'Consecutive') || '',
                 normalizeDateString(getRowValue(row, 'Fecha_Vencimiento_Proveedor', 'Fecha_Vencimiento', 'Vencimiento_Proveedor', 'providerDueDate') || ''),
-                (getRowValue(row, 'Factura_Proveedor', 'Factura', 'Factura_Prov', 'providerInvoice') || '').toString().trim()
+                (getRowValue(row, 'Factura_Proveedor', 'Factura', 'Factura_Prov', 'providerInvoice') || '').toString().trim(),
+                (getRowValue(row, 'Acomodacion', 'Acomodación', 'Accommodation', 'acomodacion') || '').toString().trim(),
+                (getRowValue(row, 'Tipo_Plan', 'TipoPlan', 'Plan_Type', 'Plan', 'tipoPlan') || '').toString().trim(),
+                (getRowValue(row, 'Tipo_Habitacion', 'Tipo_Habitación', 'TipoHabitacion', 'Room_Type', 'tipoHabitacion') || '').toString().trim(),
+                (getRowValue(row, 'Centro_Costo', 'CentroCosto', 'Centro_De_Costo', 'Cost_Center', 'CC', 'costCenter') || '').toString().trim()
             ];
             return cols.map(c => (c !== undefined && c !== null ? c.toString().replace(/\^/g, ' ') : '')).join('^');
         }).join('\n');
@@ -954,32 +1005,40 @@ export async function POST(req: NextRequest) {
         }
 
         // Exportación opcional a Zeus ERP solo si la regla de parámetro automático está explícitamente habilitada (value === '1')
-        let autoExportResult = null;
+        let autoExportResult: any = null;
         let zeusDetailsStrPg = '';
+        let autoExportErrorMsgPg = '';
         if (createdIds.length > 0) {
             try {
                 const { autoExportInvoiceToZeusERP } = await import('@/lib/zeus-auto-export');
                 autoExportResult = await autoExportInvoiceToZeusERP(createdIds, actingUserId);
 
-                const fetchedZeus: any[] = await executePostgresQuery(
-                    `SELECT id, "internalNumber", consecutivo, "zeusInvoiceNumber" FROM public."Invoices" WHERE id = ANY($1::int[])`,
-                    [createdIds]
-                );
-                const zeusMappedPg = fetchedZeus.map(r => {
-                    const internal = r.internalNumber || (r.consecutivo ? `FAC-${r.consecutivo}` : `FAC-${r.id}`);
-                    const zeusNum = r.zeusInvoiceNumber || null;
-                    return zeusNum ? `${internal} (Zeus: ${zeusNum})` : internal;
-                });
-                if (zeusMappedPg.length > 0) {
-                    zeusDetailsStrPg = zeusMappedPg.join(', ');
+                if (autoExportResult && autoExportResult.exported) {
+                    const fetchedZeus: any[] = await executePostgresQuery(
+                        `SELECT id, "internalNumber", consecutivo, "zeusInvoiceNumber", state FROM public."Invoices" WHERE id = ANY($1::int[])`,
+                        [createdIds]
+                    );
+                    const exportedRowsPg = (fetchedZeus || []).filter((r: any) => Boolean(r.zeusInvoiceNumber) || r.state === 'EXPORTED');
+                    if (exportedRowsPg.length > 0) {
+                        zeusDetailsStrPg = fetchedZeus.map(r => {
+                            const internal = r.internalNumber || (r.consecutivo ? `FAC-${r.consecutivo}` : `FAC-${r.id}`);
+                            const zeusNum = r.zeusInvoiceNumber || null;
+                            return zeusNum ? `${internal} (Zeus: ${zeusNum})` : `${internal} (Pendiente Zeus)`;
+                        }).join(', ');
+                    } else if (!autoExportResult.success) {
+                        autoExportErrorMsgPg = autoExportResult.message || 'No se pudo generar la factura en Zeus ERP.';
+                    }
                 }
             } catch (expErr: any) {
                 console.warn('[AUTO_EXPORT] Auto-export to Zeus ERP warning on Postgres invoice import:', expErr?.message);
+                autoExportErrorMsgPg = expErr?.message || 'Error al exportar a Zeus ERP.';
             }
         }
 
         if (zeusDetailsStrPg) {
             dbMessage = `SUCCESS: ${createdIds.length} facturas importadas y exportadas a Zeus ERP. [${zeusDetailsStrPg}]`;
+        } else if (autoExportErrorMsgPg) {
+            dbMessage = `${dbMessage} | ATENCIÓN: NO se generó en Zeus ERP: ${autoExportErrorMsgPg}`;
         }
 
         await recordTraceEvent({

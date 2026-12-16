@@ -311,11 +311,11 @@ class KorexDatabaseReleaseGuardian {
     // Verificar que Actualizador.sql contenga los SPs esperados
     const actPgPath = path.join(this.rootDir, 'SQL', 'PostgreSQL', 'Actualizador.sql');
     if (fs.existsSync(actPgPath)) {
-      const actPgContent = fs.readFileSync(actPgPath, 'utf8');
+      const actPgContentLower = fs.readFileSync(actPgPath, 'utf8').toLowerCase();
       for (const obj of pgObjects.values()) {
         if (obj.objectType === 'PROCEDURE' || obj.objectType === 'FUNCTION') {
-          const pureName = obj.objectName.replace('public.', '');
-          if (!actPgContent.includes(pureName)) {
+          const pureName = obj.objectName.replace(/^public\./i, '').toLowerCase();
+          if (!actPgContentLower.includes(pureName)) {
             console.error(`❌ [BLOQUEANTE] Objeto ${obj.objectName} falta en Actualizador.sql (PostgreSQL)`);
             errorsCount++;
           }

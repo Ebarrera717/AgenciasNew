@@ -109,7 +109,7 @@ export function getInvoiceTemplateData() {
             Variables_Codigos_Y_Valores: 'PNR-RESERVA:XYZZ12',
             Pasajero_Nombres: 'Juan Carlos',
             Pasajero_Apellidos: 'Perez Gomez',
-            Pasajeros: 'Juan Carlos:Perez Gomez:12345678|Maria Elena:Garcia Lopez:87654321',
+            Pasajeros: 'Juan Carlos:Perez Gomez:12345678:SR:35|Maria Elena:Garcia Lopez:87654321:SRA:32',
             Precio_Unitario: 100000.0,
             Cantidad: 2,
             CheckIn: '2026-12-01',
@@ -138,6 +138,10 @@ export function getInvoiceTemplateData() {
             Consecutivo: '000123',
             Fecha_Vencimiento_Proveedor: '2026-11-25',
             Factura_Proveedor: 'FPROV-99881',
+            Acomodacion: 'dob',
+            Tipo_Plan: 'HLO',
+            Tipo_Habitacion: 'KNG',
+            Centro_Costo: '',
             Observaciones: 'Observaciones generales de la factura grupo 1'
         },
         {
@@ -160,7 +164,7 @@ export function getInvoiceTemplateData() {
             Variables_Codigos_Y_Valores: 'TKT-N:000123456',
             Pasajero_Nombres: 'Carlos Alberto',
             Pasajero_Apellidos: 'Gomez Restrepo',
-            Pasajeros: 'Carlos Alberto:Gomez Restrepo:10987654',
+            Pasajeros: 'Carlos Alberto:Gomez Restrepo:10987654:SR:40',
             Precio_Unitario: 300000.0,
             Cantidad: 1,
             CheckIn: '2026-10-15',
@@ -189,6 +193,10 @@ export function getInvoiceTemplateData() {
             Consecutivo: '000124',
             Fecha_Vencimiento_Proveedor: '2026-10-10',
             Factura_Proveedor: 'AV-98124',
+            Acomodacion: '',
+            Tipo_Plan: '',
+            Tipo_Habitacion: '',
+            Centro_Costo: '',
             Observaciones: 'Observaciones generales de la factura grupo 2'
         }
     ]

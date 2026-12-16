@@ -1,0 +1,120 @@
+[
+  {
+    "motor": "PostgreSQL",
+    "respuestas": [
+      "pg auth 200",
+      "pg license ACTIVE true false",
+      "pg same RESULT 200 11 null SUCCESS: Factura creada correctamente con ID 11",
+      "pg different RESULT 200 12 null SUCCESS: Factura creada correctamente con ID 12"
+    ],
+    "servicios": [
+      {
+        "code": "QASV615X1",
+        "invoiceId": 11,
+        "state": "FACTURADO",
+        "invoiceProductId": 20,
+        "internalNumber": "QAS-6151211",
+        "totalAmount": 300000,
+        "zeusInvoiceNumber": null,
+        "quantity": 1,
+        "price": 100000,
+        "document": "QA001"
+      },
+      {
+        "code": "QASV615X2",
+        "invoiceId": 11,
+        "state": "FACTURADO",
+        "invoiceProductId": 21,
+        "internalNumber": "QAS-6151211",
+        "totalAmount": 300000,
+        "zeusInvoiceNumber": null,
+        "quantity": 2,
+        "price": 100000,
+        "document": "QA001"
+      },
+      {
+        "code": "QASV615X3",
+        "invoiceId": 12,
+        "state": "FACTURADO",
+        "invoiceProductId": 22,
+        "internalNumber": "QAS-6151213",
+        "totalAmount": 700000,
+        "zeusInvoiceNumber": null,
+        "quantity": 1,
+        "price": 300000,
+        "document": "QA001"
+      },
+      {
+        "code": "QASV615X4",
+        "invoiceId": 12,
+        "state": "FACTURADO",
+        "invoiceProductId": 23,
+        "internalNumber": "QAS-6151213",
+        "totalAmount": 700000,
+        "zeusInvoiceNumber": null,
+        "quantity": 1,
+        "price": 400000,
+        "document": "QA002"
+      }
+    ]
+  },
+  {
+    "motor": "SQL Server",
+    "respuestas": [
+      "ms auth 200",
+      "ms license WARNING true false",
+      "ms same RESULT 200 22 null SUCCESS: Factura creada exitosamente con ID 22 y consecutivo QAS-6151211",
+      "ms different RESULT 200 23 null SUCCESS: Factura creada exitosamente con ID 23 y consecutivo QAS-6151213"
+    ],
+    "servicios": [
+      {
+        "code": "QASV615X1",
+        "invoiceId": 22,
+        "state": "FACTURADO",
+        "invoiceProductId": 35,
+        "internalNumber": "QAS-6151211",
+        "totalAmount": 300000,
+        "zeusInvoiceNumber": null,
+        "quantity": 1,
+        "price": 100000,
+        "document": "QA001"
+      },
+      {
+        "code": "QASV615X2",
+        "invoiceId": 22,
+        "state": "FACTURADO",
+        "invoiceProductId": 36,
+        "internalNumber": "QAS-6151211",
+        "totalAmount": 300000,
+        "zeusInvoiceNumber": null,
+        "quantity": 2,
+        "price": 100000,
+        "document": "QA001"
+      },
+      {
+        "code": "QASV615X3",
+        "invoiceId": 23,
+        "state": "FACTURADO",
+        "invoiceProductId": 37,
+        "internalNumber": "QAS-6151213",
+        "totalAmount": 700000,
+        "zeusInvoiceNumber": null,
+        "quantity": 1,
+        "price": 300000,
+        "document": "QA001"
+      },
+      {
+        "code": "QASV615X4",
+        "invoiceId": 23,
+        "state": "FACTURADO",
+        "invoiceProductId": 38,
+        "internalNumber": "QAS-6151213",
+        "totalAmount": 700000,
+        "zeusInvoiceNumber": null,
+        "quantity": 1,
+        "price": 400000,
+        "document": "QA002"
+      }
+    ]
+  }
+]

@@ -368,6 +368,13 @@ BEGIN
 END;
 GO
 
+IF OBJECT_ID('dbo.User', 'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('dbo.User') AND name = 'canAccessCommissions')
+        ALTER TABLE dbo.[User] ADD [canAccessCommissions] BIT NULL CONSTRAINT DF_User_CanAccessCommissions DEFAULT 0;
+END;
+GO
+
 IF OBJECT_ID('dbo.CommissionLiquidation', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.[CommissionLiquidation] (
@@ -617,8 +624,8 @@ BEGIN
     IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('dbo.InvoicesProductTax') AND name = 'valueSnapshot') ALTER TABLE dbo.InvoicesProductTax ADD valueSnapshot FLOAT NULL DEFAULT 0;
     IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('dbo.InvoicesProductTax') AND name = 'valueTypeSnapshot') ALTER TABLE dbo.InvoicesProductTax ADD valueTypeSnapshot VARCHAR(50) NULL DEFAULT 'PERCENTAGE';
     IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('dbo.InvoicesProductTax') AND name = 'isMain') ALTER TABLE dbo.InvoicesProductTax ADD isMain BIT NULL DEFAULT 0;
-    ALTER TABLE dbo.InvoicesProductTax ALTER COLUMN valueSnapshot FLOAT NULL;
-    ALTER TABLE dbo.InvoicesProductTax ALTER COLUMN valueTypeSnapshot VARCHAR(50) NULL;
+    IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.InvoicesProductTax') AND name = 'valueSnapshot' AND is_nullable = 0) EXEC(N'ALTER TABLE dbo.InvoicesProductTax ALTER COLUMN valueSnapshot FLOAT NULL;');
+    IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.InvoicesProductTax') AND name = 'valueTypeSnapshot' AND is_nullable = 0) EXEC(N'ALTER TABLE dbo.InvoicesProductTax ALTER COLUMN valueTypeSnapshot VARCHAR(50) NULL;');
 END;
 GO
 IF OBJECT_ID('dbo.QuotationProductTax', 'U') IS NOT NULL
@@ -627,8 +634,8 @@ BEGIN
     IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('dbo.QuotationProductTax') AND name = 'valueSnapshot') ALTER TABLE dbo.QuotationProductTax ADD valueSnapshot FLOAT NULL DEFAULT 0;
     IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('dbo.QuotationProductTax') AND name = 'valueTypeSnapshot') ALTER TABLE dbo.QuotationProductTax ADD valueTypeSnapshot VARCHAR(50) NULL DEFAULT 'PERCENTAGE';
     IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('dbo.QuotationProductTax') AND name = 'isMain') ALTER TABLE dbo.QuotationProductTax ADD isMain BIT NULL DEFAULT 0;
-    ALTER TABLE dbo.QuotationProductTax ALTER COLUMN valueSnapshot FLOAT NULL;
-    ALTER TABLE dbo.QuotationProductTax ALTER COLUMN valueTypeSnapshot VARCHAR(50) NULL;
+    IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.QuotationProductTax') AND name = 'valueSnapshot' AND is_nullable = 0) EXEC(N'ALTER TABLE dbo.QuotationProductTax ALTER COLUMN valueSnapshot FLOAT NULL;');
+    IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.QuotationProductTax') AND name = 'valueTypeSnapshot' AND is_nullable = 0) EXEC(N'ALTER TABLE dbo.QuotationProductTax ALTER COLUMN valueTypeSnapshot VARCHAR(50) NULL;');
 END;
 GO
 IF OBJECT_ID('dbo.InvoicesProductVariable', 'U') IS NOT NULL
@@ -4783,9 +4790,30 @@ BEGIN
           OR (cr.priorityLevel = 4 AND cr.classificationId = @p_classification_id)
           OR (cr.priorityLevel = 5 AND cr.sellerId IS NULL AND cr.classificationId IS NULL)
       )
-      AND (cr.airlineCode IS NULL OR LTRIM(RTRIM(cr.airlineCode)) = '' OR ',' + UPPER(REPLACE(cr.airlineCode, ' ', '')) + ',' LIKE '%,' + UPPER(LTRIM(RTRIM(ISNULL(@p_airline_code, '')))) + ',%')
+      AND (
+          cr.airlineCode IS NULL OR LTRIM(RTRIM(cr.airlineCode)) = ''
+          OR (
+              UPPER(LTRIM(RTRIM(cr.airlineCode))) = 'TODAS'
+              AND (
+                  (@p_airline_code IS NOT NULL AND LTRIM(RTRIM(@p_airline_code)) <> '')
+                  OR UPPER(LTRIM(RTRIM(ISNULL(@p_service_category, '')))) = 'TIQUETE'
+              )
+          )
+          OR ',' + UPPER(REPLACE(cr.airlineCode, ' ', '')) + ',' LIKE '%,' + UPPER(LTRIM(RTRIM(ISNULL(@p_airline_code, '')))) + ',%'
+      )
       AND (cr.airlineNationality IS NULL OR LTRIM(RTRIM(cr.airlineNationality)) = '' OR UPPER(LTRIM(RTRIM(cr.airlineNationality))) = 'TODAS' OR UPPER(LTRIM(RTRIM(cr.airlineNationality))) = UPPER(LTRIM(RTRIM(ISNULL(@p_airline_nationality, '')))))
-      AND (cr.zeusConceptCode IS NULL OR LTRIM(RTRIM(cr.zeusConceptCode)) = '' OR ',' + UPPER(REPLACE(cr.zeusConceptCode, ' ', '')) + ',' LIKE '%,' + UPPER(LTRIM(RTRIM(ISNULL(@p_zeus_concept_code, '')))) + ',%')
+      AND (
+          cr.zeusConceptCode IS NULL OR LTRIM(RTRIM(cr.zeusConceptCode)) = ''
+          OR ',' + UPPER(REPLACE(cr.zeusConceptCode, ' ', '')) + ',' LIKE '%,' + UPPER(LTRIM(RTRIM(ISNULL(@p_zeus_concept_code, '')))) + ',%'
+          OR (
+              UPPER(LTRIM(RTRIM(ISNULL(@p_zeus_concept_code, '')))) = 'TAO'
+              AND (
+                  ',' + UPPER(REPLACE(cr.zeusConceptCode, ' ', '')) + ',' LIKE '%,TAD,%'
+                  OR (UPPER(LTRIM(RTRIM(ISNULL(@p_airline_nationality, '')))) = 'NACIONAL' AND ',' + UPPER(REPLACE(cr.zeusConceptCode, ' ', '')) + ',' LIKE '%,CAN,%')
+                  OR (UPPER(LTRIM(RTRIM(ISNULL(@p_airline_nationality, '')))) = 'INTERNACIONAL' AND ',' + UPPER(REPLACE(cr.zeusConceptCode, ' ', '')) + ',' LIKE '%,CAI,%')
+              )
+          )
+      )
       AND (cr.korexProductId IS NULL OR cr.korexProductId = @p_korex_product_id)
       AND (cr.serviceCategory IS NULL OR LTRIM(RTRIM(cr.serviceCategory)) = '' OR UPPER(LTRIM(RTRIM(cr.serviceCategory))) = 'TODAS' OR UPPER(LTRIM(RTRIM(cr.serviceCategory))) = UPPER(LTRIM(RTRIM(ISNULL(@p_service_category, '')))))
       AND (cr.originCountry IS NULL OR LTRIM(RTRIM(cr.originCountry)) = '' OR UPPER(LTRIM(RTRIM(cr.originCountry))) = UPPER(LTRIM(RTRIM(ISNULL(@p_origin_country, '')))))
@@ -4796,7 +4824,7 @@ BEGIN
     ORDER BY
         cr.priorityLevel ASC,
         (
-            (CASE WHEN cr.airlineCode IS NOT NULL AND LTRIM(RTRIM(cr.airlineCode)) <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr.airlineCode IS NOT NULL AND LTRIM(RTRIM(cr.airlineCode)) <> '' THEN (CASE WHEN UPPER(LTRIM(RTRIM(cr.airlineCode))) = 'TODAS' THEN 1 ELSE 2 END) ELSE 0 END) +
             (CASE WHEN cr.routePattern IS NOT NULL AND LTRIM(RTRIM(cr.routePattern)) <> '' THEN 1 ELSE 0 END) +
             (CASE WHEN cr.originCity IS NOT NULL AND LTRIM(RTRIM(cr.originCity)) <> '' THEN 1 ELSE 0 END) +
             (CASE WHEN cr.destinationCity IS NOT NULL AND LTRIM(RTRIM(cr.destinationCity)) <> '' THEN 1 ELSE 0 END) +
@@ -5192,6 +5220,202 @@ GO
 
 
 -- ==========================================
+-- Procedimiento Standalone: ReservasFacturacion.sql
+-- ==========================================
+
+-- Reservas GDS para facturación
+IF OBJECT_ID(N'dbo.BookingGDS', N'U') IS NULL
+BEGIN
+CREATE TABLE dbo.[BookingGDS] (
+    [id] INT IDENTITY PRIMARY KEY,
+    [code] NVARCHAR(25) NOT NULL UNIQUE,
+    [type] NVARCHAR(25) NOT NULL,
+    [blanch] NVARCHAR(25) NOT NULL,
+    [implant] NVARCHAR(25) NULL,
+    [external] BIT NOT NULL DEFAULT 0,
+    [gds] INT NULL,
+    [date] DATETIME2 NULL DEFAULT SYSUTCDATETIME(),
+    [currency] NVARCHAR(MAX) NOT NULL,
+    [exchangeRate] FLOAT NOT NULL,
+    [tiquetPrinter] NVARCHAR(25) NOT NULL,
+    [seller] NVARCHAR(25) NOT NULL,
+    [client] NVARCHAR(25) NOT NULL,
+    [booking] NVARCHAR(MAX) NULL,
+    [typetransaction] NVARCHAR(25) NULL,
+    [iata] NVARCHAR(25) NULL,
+    [description] NVARCHAR(MAX) NULL,
+    [observation] NVARCHAR(MAX) NULL,
+    [state] NVARCHAR(25) NULL
+);
+END;
+GO
+IF OBJECT_ID(N'dbo.BookingProductGDS', N'U') IS NULL
+BEGIN
+CREATE TABLE dbo.[BookingProductGDS] (
+    [id] INT IDENTITY PRIMARY KEY,
+    [bookingId] INT NOT NULL,
+    [code] NVARCHAR(25) NOT NULL,
+    [type] NVARCHAR(25) NULL,
+    [service] NVARCHAR(MAX) NULL,
+    [description] NVARCHAR(MAX) NULL,
+    [prestadoracode] NVARCHAR(25) NULL,
+    [prestadorainitials] NVARCHAR(25) NULL,
+    [prestadoradist] NVARCHAR(25) NULL,
+    [provider] NVARCHAR(25) NULL,
+    [quantity] INT NOT NULL,
+    [price] FLOAT NOT NULL,
+    [cost] FLOAT NULL DEFAULT 0,
+    [checkInDate] DATETIME2 NULL,
+    [checkOutDate] DATETIME2 NULL,
+    [nights] INT NULL,
+    [paxAdults] INT NULL,
+    [paxChildren] INT NULL,
+    [serviceType] NVARCHAR(MAX) NULL,
+    [billingConcept] NVARCHAR(MAX) NULL,
+    [destination] NVARCHAR(MAX) NULL,
+    [reservationCode] NVARCHAR(MAX) NULL,
+    [sellerCom] FLOAT NULL,
+    [ticketPrinterCom] FLOAT NULL,
+    [inNationality] INT NULL DEFAULT 1,
+    [state] NVARCHAR(25) NULL DEFAULT 'NUEVO',
+    [conjunction] INT NULL DEFAULT 0,
+    [revised] NVARCHAR(25) NULL,
+    [typeproduct] NVARCHAR(25) NULL,
+    [consecutive] NVARCHAR(25) NULL,
+    [penalty] NVARCHAR(25) NULL,
+    [invoiceId] INT NULL,
+    FOREIGN KEY ([bookingId]) REFERENCES dbo.[BookingGDS](id)
+);
+CREATE INDEX IX_BookingProductGDS_parent ON dbo.[BookingProductGDS] ([bookingId]);
+END;
+GO
+IF OBJECT_ID(N'dbo.BookingProductFEEGDS', N'U') IS NULL
+BEGIN
+CREATE TABLE dbo.[BookingProductFEEGDS] (
+    [id] INT IDENTITY PRIMARY KEY,
+    [bookingProductId] INT NOT NULL,
+    [code] NVARCHAR(MAX) NOT NULL,
+    [name] NVARCHAR(MAX) NOT NULL,
+    [type] NVARCHAR(MAX) NOT NULL,
+    [description] NVARCHAR(MAX) NOT NULL,
+    [billigconcept] NVARCHAR(MAX) NOT NULL,
+    [servicetype] NVARCHAR(MAX) NOT NULL,
+    [amount] FLOAT NOT NULL,
+    [tax] FLOAT NOT NULL,
+    [other] FLOAT NOT NULL,
+    [total] FLOAT NOT NULL,
+    FOREIGN KEY ([bookingProductId]) REFERENCES dbo.[BookingProductGDS](id)
+);
+CREATE INDEX IX_BookingProductFEEGDS_parent ON dbo.[BookingProductFEEGDS] ([bookingProductId]);
+END;
+GO
+IF OBJECT_ID(N'dbo.BookingProductItineraryGDS', N'U') IS NULL
+BEGIN
+CREATE TABLE dbo.[BookingProductItineraryGDS] (
+    [id] INT IDENTITY PRIMARY KEY,
+    [bookingProductId] INT NOT NULL,
+    [orden] INT NULL,
+    [origin] NVARCHAR(MAX) NOT NULL,
+    [destination] NVARCHAR(MAX) NOT NULL,
+    [class] NVARCHAR(MAX) NOT NULL,
+    [checkInDate] DATETIME2 NULL,
+    [checkOutDate] DATETIME2 NULL,
+    [terminal] NVARCHAR(MAX) NOT NULL,
+    [prestadoraCode] NVARCHAR(MAX) NOT NULL,
+    [farebasis] NVARCHAR(MAX) NOT NULL,
+    [Numflight] NVARCHAR(25) NULL,
+    [Typeflight] NVARCHAR(1) NULL,
+    [amount] FLOAT NOT NULL,
+    FOREIGN KEY ([bookingProductId]) REFERENCES dbo.[BookingProductGDS](id)
+);
+CREATE INDEX IX_BookingProductItineraryGDS_parent ON dbo.[BookingProductItineraryGDS] ([bookingProductId]);
+END;
+GO
+IF OBJECT_ID(N'dbo.BookingProductPassangerGDS', N'U') IS NULL
+BEGIN
+CREATE TABLE dbo.[BookingProductPassangerGDS] (
+    [id] INT IDENTITY PRIMARY KEY,
+    [bookingProductId] INT NOT NULL,
+    [code] NVARCHAR(25) NULL,
+    [firstnm] NVARCHAR(30) NULL,
+    [lastnm] NVARCHAR(30) NULL,
+    [prefix] NVARCHAR(25) NULL,
+    [identification] NVARCHAR(25) NULL,
+    [phone] NVARCHAR(25) NULL,
+    [email] NVARCHAR(250) NULL,
+    FOREIGN KEY ([bookingProductId]) REFERENCES dbo.[BookingProductGDS](id)
+);
+CREATE INDEX IX_BookingProductPassangerGDS_parent ON dbo.[BookingProductPassangerGDS] ([bookingProductId]);
+END;
+GO
+IF OBJECT_ID(N'dbo.BookingProductPaymentGDS', N'U') IS NULL
+BEGIN
+CREATE TABLE dbo.[BookingProductPaymentGDS] (
+    [id] INT IDENTITY PRIMARY KEY,
+    [bookingProductId] INT NULL,
+    [bookingProductFEEId] INT NULL,
+    [code] NVARCHAR(50) NOT NULL,
+    [name] NVARCHAR(50) NOT NULL,
+    [type] NVARCHAR(50) NOT NULL,
+    [typecreditcard] NVARCHAR(25) NULL,
+    [numbercreditcard] NVARCHAR(50) NULL,
+    [vouchercreditcard] NVARCHAR(25) NULL,
+    [expiredcreditcard] NVARCHAR(5) NULL,
+    [authcreditcard] NVARCHAR(25) NULL,
+    [quotas] INT NULL,
+    [bank] NVARCHAR(25) NULL,
+    [square] NVARCHAR(30) NULL,
+    [reference] NVARCHAR(50) NULL,
+    [policy] NVARCHAR(25) NULL,
+    [policyannex] NVARCHAR(25) NULL,
+    [amount] FLOAT NOT NULL,
+    FOREIGN KEY ([bookingProductId]) REFERENCES dbo.[BookingProductGDS](id)
+);
+CREATE INDEX IX_BookingProductPaymentGDS_parent ON dbo.[BookingProductPaymentGDS] ([bookingProductId]);
+END;
+GO
+IF OBJECT_ID(N'dbo.BookingProductTaxGDS', N'U') IS NULL
+BEGIN
+CREATE TABLE dbo.[BookingProductTaxGDS] (
+    [id] INT IDENTITY PRIMARY KEY,
+    [bookingProductId] INT NOT NULL,
+    [code] NVARCHAR(25) NOT NULL,
+    [name] NVARCHAR(50) NOT NULL,
+    [type] NVARCHAR(25) NOT NULL,
+    [ismain] BIT NULL DEFAULT 0,
+    [percentage] FLOAT NOT NULL,
+    [amount] FLOAT NOT NULL,
+    FOREIGN KEY ([bookingProductId]) REFERENCES dbo.[BookingProductGDS](id)
+);
+CREATE INDEX IX_BookingProductTaxGDS_parent ON dbo.[BookingProductTaxGDS] ([bookingProductId]);
+END;
+GO
+IF OBJECT_ID(N'dbo.BookingProductVariableGDS', N'U') IS NULL
+BEGIN
+CREATE TABLE dbo.[BookingProductVariableGDS] (
+    [id] INT IDENTITY PRIMARY KEY,
+    [bookingProductId] INT NOT NULL,
+    [code] NVARCHAR(MAX) NULL,
+    [name] NVARCHAR(MAX) NULL,
+    [value] NVARCHAR(MAX) NULL,
+    FOREIGN KEY ([bookingProductId]) REFERENCES dbo.[BookingProductGDS](id)
+);
+CREATE INDEX IX_BookingProductVariableGDS_parent ON dbo.[BookingProductVariableGDS] ([bookingProductId]);
+END;
+GO
+IF COL_LENGTH('dbo.BookingProductGDS','invoiceId') IS NULL ALTER TABLE dbo.BookingProductGDS ADD [invoiceId] INT NULL;
+GO
+IF COL_LENGTH('dbo.BookingProductGDS','invoiceProductId') IS NULL ALTER TABLE dbo.BookingProductGDS ADD [invoiceProductId] INT NULL;
+GO
+IF COL_LENGTH('dbo.BookingProductGDS','billedBy') IS NULL ALTER TABLE dbo.BookingProductGDS ADD [billedBy] INT NULL;
+GO
+IF COL_LENGTH('dbo.BookingProductGDS','billingHash') IS NULL ALTER TABLE dbo.BookingProductGDS ADD [billingHash] VARCHAR(64) NULL;
+GO
+
+GO
+
+
+-- ==========================================
 -- Procedimiento Standalone: spExportInvoices.sql
 -- ==========================================
 
@@ -5239,6 +5463,34 @@ BEGIN
     FROM dbo.[Invoices] e
     WHERE e.id IN (SELECT id FROM @idsTable)
       AND e.state = 'EXPORTED';
+    IF @err_already_exported <> ''
+    BEGIN
+        SELECT @err_already_exported AS mensaje_resultado;
+        RETURN;
+    END;
+
+    -- 0.1. Pre-validación: Todos los ítems deben tener un proveedor válido creado en Korex
+    DECLARE @err_missing_provider VARCHAR(MAX) = '';
+    SELECT TOP 1 @err_missing_provider = 'ERROR: La factura ' + ISNULL(e.internalNumber, 'FAC-' + CAST(e.id AS VARCHAR)) + ' contiene un ítem (' + COALESCE(NULLIF(LTRIM(RTRIM(ep.ticketCode)), ''), NULLIF(LTRIM(RTRIM(ep.servicios)), ''), NULLIF(LTRIM(RTRIM(ep.descripcion)), ''), 'ID ' + CAST(ep.id AS VARCHAR)) + ') sin proveedor válido registrado en Korex.'
+    FROM dbo.[InvoicesProduct] ep
+    JOIN dbo.[Invoices] e ON ep.invoiceId = e.id
+    LEFT JOIN dbo.[Provider] prv ON ep.providerId = prv.id
+    WHERE e.id IN (SELECT id FROM @idsTable)
+      AND (
+          ISNULL(ep.price, 0) > 0
+          OR ISNULL(ep.cost, 0) > 0
+          OR NULLIF(LTRIM(RTRIM(ep.descripcion)), '') IS NOT NULL
+          OR NULLIF(LTRIM(RTRIM(ep.servicios)), '') IS NOT NULL
+      )
+      AND (
+          prv.id IS NULL
+          OR (NULLIF(LTRIM(RTRIM(prv.code)), '') IS NULL AND NULLIF(LTRIM(RTRIM(prv.airlineCode)), '') IS NULL)
+      );
+    IF @err_missing_provider <> ''
+    BEGIN
+        SELECT @err_missing_provider AS mensaje_resultado;
+        RETURN;
+    END;
 
     IF @err_already_exported IS NOT NULL AND @err_already_exported <> ''
     BEGIN
@@ -5326,7 +5578,7 @@ BEGIN
                     '' AS [cd_tiquete],
                     SUBSTRING(ISNULL(ep.descripcion, ISNULL(pr.description, '')), 1, 250) AS [ds_descrip],
                     1 AS [in_nacionalidad],
-                    '' AS [cd_cencosto],
+                    SUBSTRING(ISNULL(LTRIM(RTRIM(ep.costCenter)), ''), 1, 16) AS [cd_cencosto],
                     '' AS [cd_auxiliar],
                     '' AS [cd_item],
                     CAST(
@@ -5342,7 +5594,7 @@ BEGIN
                                       target_ct.type = 'PRINCIPAL' OR target_ct.isEditable = 0 OR target_ct.code = 'TAR' OR target_ct.name LIKE '%TARIFA%' OR target_ct.id = ep.mainTaxId
                                   ))
                               )
-                        ), ISNULL(ep.price * ep.quantity, 0))
+                        ), ISNULL(ep.price * ISNULL(NULLIF(ep.quantity, 0), 1), 0))
                     AS DECIMAL(18,2)) AS [am_tarifa],
                     CAST(
                         ISNULL((
@@ -5375,7 +5627,11 @@ BEGIN
                             ELSE SUBSTRING(LTRIM(SUBSTRING(LTRIM(RTRIM(ISNULL(pax1.name, c.name))), CHARINDEX(' ', LTRIM(RTRIM(ISNULL(pax1.name, c.name))), CHARINDEX(' ', LTRIM(RTRIM(ISNULL(pax1.name, c.name)))) + 1) + 1, 100)), 1, 20)
                         END
                     ) AS [ds_paxape],
-                    'SR' AS [ds_paxprefix],
+                    COALESCE(NULLIF(SUBSTRING(LTRIM(RTRIM(pax1.prefix)), 1, 3), ''), 'SR') AS [ds_paxprefix],
+                    ISNULL(pax1.age, 0) AS [in_edad],
+                    ISNULL(LTRIM(RTRIM(ep.accommodation)), '') AS [cd_acomodacion],
+                    ISNULL(LTRIM(RTRIM(ep.planType)), '') AS [cd_tipoplan],
+                    ISNULL(LTRIM(RTRIM(ep.roomType)), '') AS [cd_tipohabitacion],
                     '' AS [cd_tourcode],
                     0 AS [NumTktConj],
                     'ACT' AS [cd_TipoTiquete],
@@ -5390,9 +5646,9 @@ BEGIN
                     '' AS [ds_lapsoviaje],
                     '' AS [cd_tktrevisado],
                     '' AS [cd_PasaportePax],
-                    '' AS [cd_pax_CC],
+                    SUBSTRING(ISNULL(LTRIM(RTRIM(pax1.document)), ''), 1, 20) AS [cd_pax_CC],
                     CAST(100.0 AS DECIMAL(18,2)) AS [am_PorFacParcial],
-                    ISNULL(ep.paxAdults, 1) AS [in_cantpax],
+                    CASE WHEN (ISNULL(ep.paxAdults, 0) + ISNULL(ep.paxChildren, 0)) > 0 THEN (ISNULL(ep.paxAdults, 0) + ISNULL(ep.paxChildren, 0)) ELSE 1 END AS [in_cantpax],
                     '' AS [cd_FormaPagoTAO],
                     '' AS [cd_TarjetaCreditoTAO],
                     '' AS [cd_NumeroTarjetaTAO],
@@ -5406,7 +5662,7 @@ BEGIN
                     CAST(
                         ISNULL(
                             (SELECT SUM(amount) FROM dbo.[InvoicesProductPayment] WHERE invoiceProductId = ep.id),
-                            ISNULL((SELECT SUM(explicitAmount) FROM dbo.[InvoicesProductTax] WHERE invoiceProductId = ep.id), ISNULL(ep.price * ep.quantity, 0))
+                            ISNULL((SELECT SUM(explicitAmount) FROM dbo.[InvoicesProductTax] WHERE invoiceProductId = ep.id), ISNULL(ep.price * ISNULL(NULLIF(ep.quantity, 0), 1), 0))
                         )
                     AS DECIMAL(18,2)) AS [am_fp1],
                     '' AS [ds_cc_code],
@@ -5431,7 +5687,12 @@ BEGIN
                     '' AS [cd_TiposDocumento],
                     '' AS [cd_entdist],
                     '' AS [cd_entvend],
-                    'BOG' AS [cd_destino],
+                    ISNULL((
+                        SELECT TOP 1 SUBSTRING(LTRIM(RTRIM(cty.code)), 1, 3)
+                        FROM dbo.[Cities] cty
+                        WHERE UPPER(LTRIM(RTRIM(cty.code))) = UPPER(LTRIM(RTRIM(ISNULL(ep.destination, ''))))
+                           OR UPPER(LTRIM(RTRIM(cty.name))) = UPPER(LTRIM(RTRIM(ISNULL(ep.destination, ''))))
+                    ), '') AS [cd_destino],
                     CONVERT(VARCHAR(19), ISNULL(e.date, GETDATE()), 120) AS [dt_fechaexped],
                     SUBSTRING(ISNULL(tp.code, '01'), 1, 6) AS [cd_tiqueteadores],
                     1 AS [id_gds],
@@ -5445,7 +5706,7 @@ BEGIN
                             SELECT SUM(ipt.explicitAmount)
                             FROM dbo.[InvoicesProductTax] ipt
                             WHERE ipt.invoiceProductId = ep.id AND ipt.isMain = 1
-                        ), ISNULL(ep.price, 0))
+                        ), ISNULL(ep.price * ISNULL(NULLIF(ep.quantity, 0), 1), 0))
                     AS DECIMAL(18,2)) AS [am_basecomisionable],
                     CAST(0 AS DECIMAL(18,2)) AS [am_porcomision],
                     '2' AS [cd_tiposconceptfac],
@@ -5454,13 +5715,12 @@ BEGIN
                     SUBSTRING(COALESCE(
                         NULLIF(RTRIM(LTRIM(prv.code)), ''),
                         NULLIF(RTRIM(LTRIM(prv.airlineCode)), ''),
-                        (SELECT TOP 1 p_fb.code FROM dbo.[Provider] p_fb WHERE p_fb.code IS NOT NULL AND RTRIM(LTRIM(p_fb.code)) <> '' ORDER BY p_fb.id ASC),
-                        '890100577'
+                        ''
                     ), 1, 25) AS [cd_proveedores],
                     SUBSTRING(COALESCE(NULLIF(LTRIM(RTRIM(ep.servicios)), ''), NULLIF(LTRIM(RTRIM(ep.descripcion)), ''), NULLIF(LTRIM(RTRIM(pr.description)), ''), ''), 1, 250) AS [ds_servicio],
                     CAST(
                         (
-                            ISNULL(ep.price * ep.quantity, 0) +
+                            ISNULL(ep.price * ISNULL(NULLIF(ep.quantity, 0), 1), 0) +
                             ISNULL((
                                 SELECT SUM(ipt2.explicitAmount)
                                 FROM dbo.[InvoicesProductTax] ipt2
@@ -5532,11 +5792,11 @@ BEGIN
                                     ELSE SUBSTRING(LTRIM(SUBSTRING(LTRIM(RTRIM(ISNULL(pp.name, c.name))), CHARINDEX(' ', LTRIM(RTRIM(ISNULL(pp.name, c.name))), CHARINDEX(' ', LTRIM(RTRIM(ISNULL(pp.name, c.name)))) + 1) + 1, 100)), 1, 30)
                                 END
                             ) AS [ds_paxape],
-                            'SR' AS [ds_paxprefix],
+                            COALESCE(NULLIF(SUBSTRING(LTRIM(RTRIM(pp.prefix)), 1, 3), ''), 'SR') AS [ds_paxprefix],
                             '' AS [ds_paxclasificacion],
                             '' AS [cd_voucherpax],
                             SUBSTRING(ISNULL(pp.document, c.document), 1, 25) AS [cd_paxidentificacion],
-                            0 AS [in_edad],
+                            ISNULL(pp.age, 0) AS [in_edad],
                             '' AS [cd_tiquete]
                         FROM (SELECT 1 AS dummy) d
                         LEFT JOIN dbo.[InvoicesProductPasenger] pp ON pp.invoiceProductId = ep.id
@@ -5724,20 +5984,20 @@ BEGIN
                             3 AS [in_tipoitem],
                             'NCH' AS [cd_tiposfacturacionhoteles],
                             'Noches' AS [ds_tiposfacturacionhoteles],
-                            nh.calc_nights AS [in_cantidad],
-                            CAST(ROUND(nh.total_val / NULLIF(CAST(nh.calc_nights AS DECIMAL(18,4)), 0), 2) AS DECIMAL(18,2)) AS [am_valor],
+                            nh.eff_qty AS [in_cantidad],
+                            nh.unit_val AS [am_valor],
                             CASE 
                                 WHEN NOT EXISTS (
                                     SELECT 1 FROM dbo.[InvoicesProductPayment] ipp 
                                     WHERE ipp.invoiceProductId = ep.id AND (LOWER(ipp.paymentMethod) LIKE '%tarjeta%' OR LOWER(ipp.paymentMethod) LIKE '%credito%')
-                                ) THEN nh.total_val
+                                ) THEN nh.unit_val
                                 WHEN NOT EXISTS (
                                     SELECT 1 FROM dbo.[InvoicesProductPayment] ipp 
                                     WHERE ipp.invoiceProductId = ep.id AND (LOWER(ipp.paymentMethod) NOT LIKE '%tarjeta%' AND LOWER(ipp.paymentMethod) NOT LIKE '%credito%')
                                 ) THEN CAST(0 AS DECIMAL(18,2))
                                 ELSE CAST(
                                     ROUND(
-                                        nh.total_val * 
+                                        nh.unit_val * 
                                         ISNULL((SELECT SUM(amount) FROM dbo.[InvoicesProductPayment] WHERE invoiceProductId = ep.id AND LOWER(paymentMethod) NOT LIKE '%tarjeta%' AND LOWER(paymentMethod) NOT LIKE '%credito%'), 0) / 
                                         NULLIF((SELECT SUM(amount) FROM dbo.[InvoicesProductPayment] WHERE invoiceProductId = ep.id), 0)
                                     , 2) AS DECIMAL(18,2)
@@ -5751,12 +6011,12 @@ BEGIN
                                 WHEN NOT EXISTS (
                                     SELECT 1 FROM dbo.[InvoicesProductPayment] ipp 
                                     WHERE ipp.invoiceProductId = ep.id AND (LOWER(ipp.paymentMethod) NOT LIKE '%tarjeta%' AND LOWER(ipp.paymentMethod) NOT LIKE '%credito%')
-                                ) THEN nh.total_val
+                                ) THEN nh.unit_val
                                 ELSE CAST(
                                     (
-                                        nh.total_val - 
+                                        nh.unit_val - 
                                         ROUND(
-                                            nh.total_val * 
+                                            nh.unit_val * 
                                             ISNULL((SELECT SUM(amount) FROM dbo.[InvoicesProductPayment] WHERE invoiceProductId = ep.id AND LOWER(paymentMethod) NOT LIKE '%tarjeta%' AND LOWER(paymentMethod) NOT LIKE '%credito%'), 0) / 
                                             NULLIF((SELECT SUM(amount) FROM dbo.[InvoicesProductPayment] WHERE invoiceProductId = ep.id), 0)
                                         , 2)
@@ -5770,17 +6030,32 @@ BEGIN
                         CROSS APPLY (
                             SELECT
                                 CASE
+                                    WHEN ISNULL(ep.quantity, 0) > 1 AND ISNULL(ep.price, 0) > 0 THEN ep.quantity
                                     WHEN ep.nights IS NOT NULL AND ep.nights > 0 THEN ep.nights
                                     WHEN ep.checkInDate IS NOT NULL AND ep.checkOutDate IS NOT NULL
                                          AND DATEDIFF(day, ep.checkInDate, ep.checkOutDate) > 0
                                     THEN DATEDIFF(day, ep.checkInDate, ep.checkOutDate)
                                     ELSE 0
-                                END AS calc_nights,
+                                END AS eff_qty,
+                                CASE
+                                    WHEN ISNULL(ep.quantity, 0) > 1 AND ISNULL(ep.price, 0) > 0 THEN CAST(ROUND(ep.price, 2) AS DECIMAL(18,2))
+                                    ELSE CAST(ROUND(
+                                        CAST(ISNULL(ep.price, 0) * ISNULL(NULLIF(ep.quantity, 0), 1) AS DECIMAL(18,2)) /
+                                        NULLIF(CAST(
+                                            CASE
+                                                WHEN ep.nights IS NOT NULL AND ep.nights > 0 THEN ep.nights
+                                                WHEN ep.checkInDate IS NOT NULL AND ep.checkOutDate IS NOT NULL
+                                                     AND DATEDIFF(day, ep.checkInDate, ep.checkOutDate) > 0
+                                                THEN DATEDIFF(day, ep.checkInDate, ep.checkOutDate)
+                                                ELSE 0
+                                            END AS DECIMAL(18,4)), 0)
+                                    , 2) AS DECIMAL(18,2))
+                                END AS unit_val,
                                 CAST(ISNULL(ep.price, 0) * ISNULL(NULLIF(ep.quantity, 0), 1) AS DECIMAL(18,2)) AS total_val
                         ) nh
                         LEFT JOIN dbo.[ChargeAndTax] ct_main ON ct_main.id = ep.mainTaxId
                         WHERE UPPER(ISNULL((SELECT TOP 1 LTRIM(RTRIM([value])) FROM dbo.[SystemParameter] WHERE UPPER([code]) = N'ENVIARTIPOSFACTURACIONHOTELESZEUS'), N'1')) IN (N'1', N'TRUE', N'SI', N'S')
-                          AND nh.calc_nights > 0
+                          AND nh.eff_qty > 0
                           AND nh.total_val > 0
                         FOR XML PATH('TiposFacturacionHoteles'), TYPE
                     )

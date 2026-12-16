@@ -402,7 +402,11 @@ BEGIN
         '' as ds_Campo_libre2, 
         '' as cd_tipoventa, 
         1 as in_estado, 
-        q.date as dt_vence, 
+        CASE
+            WHEN q."dueDate" IS NOT NULL AND DATE(q."dueDate") > DATE(q.date) THEN q."dueDate"
+            WHEN COALESCE(c."creditDays", 0) > 0 THEN q.date + (COALESCE(c."creditDays", 0) * INTERVAL '1 day')
+            ELSE COALESCE(q."dueDate", q.date)
+        END as dt_vence, 
         '' as cd_Etapa, 
         '' as ds_seguimiento_etapa, 
         B'0' as bl_ManejaOpciones, 

@@ -56,12 +56,27 @@ BEGIN
       )
       AND (
           cr."airlineCode" IS NULL OR TRIM(cr."airlineCode") = ''
+          OR (
+              UPPER(TRIM(cr."airlineCode")) = 'TODAS'
+              AND (
+                  (p_airline_code IS NOT NULL AND TRIM(p_airline_code) <> '')
+                  OR UPPER(TRIM(COALESCE(p_service_category, ''))) = 'TIQUETE'
+              )
+          )
           OR UPPER(TRIM(COALESCE(p_airline_code, ''))) = ANY(string_to_array(UPPER(REPLACE(cr."airlineCode", ' ', '')), ','))
       )
       AND (cr."airlineNationality" IS NULL OR TRIM(cr."airlineNationality") = '' OR UPPER(TRIM(cr."airlineNationality")) = 'TODAS' OR UPPER(TRIM(cr."airlineNationality")) = UPPER(TRIM(COALESCE(p_airline_nationality, ''))))
       AND (
           cr."zeusConceptCode" IS NULL OR TRIM(cr."zeusConceptCode") = ''
           OR UPPER(TRIM(COALESCE(p_zeus_concept_code, ''))) = ANY(string_to_array(UPPER(REPLACE(cr."zeusConceptCode", ' ', '')), ','))
+          OR (
+              UPPER(TRIM(COALESCE(p_zeus_concept_code, ''))) = 'TAO'
+              AND (
+                  'TAD' = ANY(string_to_array(UPPER(REPLACE(cr."zeusConceptCode", ' ', '')), ','))
+                  OR (UPPER(TRIM(COALESCE(p_airline_nationality, ''))) = 'NACIONAL' AND 'CAN' = ANY(string_to_array(UPPER(REPLACE(cr."zeusConceptCode", ' ', '')), ',')))
+                  OR (UPPER(TRIM(COALESCE(p_airline_nationality, ''))) = 'INTERNACIONAL' AND 'CAI' = ANY(string_to_array(UPPER(REPLACE(cr."zeusConceptCode", ' ', '')), ',')))
+              )
+          )
       )
       AND (cr."korexProductId" IS NULL OR cr."korexProductId" = p_korex_product_id)
       AND (cr."serviceCategory" IS NULL OR TRIM(cr."serviceCategory") = '' OR UPPER(TRIM(cr."serviceCategory")) = 'TODAS' OR UPPER(TRIM(cr."serviceCategory")) = UPPER(TRIM(COALESCE(p_service_category, ''))))
@@ -74,7 +89,7 @@ BEGIN
         cr."priorityLevel" ASC,
         -- Desempate por mayor especificidad dentro del mismo nivel
         (
-            (CASE WHEN cr."airlineCode" IS NOT NULL AND TRIM(cr."airlineCode") <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr."airlineCode" IS NOT NULL AND TRIM(cr."airlineCode") <> '' THEN (CASE WHEN UPPER(TRIM(cr."airlineCode")) = 'TODAS' THEN 1 ELSE 2 END) ELSE 0 END) +
             (CASE WHEN cr."routePattern" IS NOT NULL AND TRIM(cr."routePattern") <> '' THEN 1 ELSE 0 END) +
             (CASE WHEN cr."originCity" IS NOT NULL AND TRIM(cr."originCity") <> '' THEN 1 ELSE 0 END) +
             (CASE WHEN cr."destinationCity" IS NOT NULL AND TRIM(cr."destinationCity") <> '' THEN 1 ELSE 0 END) +

@@ -2,8 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
-  /* config options here */
-  // restart trigger
+  experimental: {
+    optimizePackageImports: ["lucide-react", "framer-motion", "date-fns", "recharts"],
+  },
 };
 
 export default nextConfig;

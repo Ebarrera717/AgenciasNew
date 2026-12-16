@@ -738,7 +738,11 @@ BEGIN
 			cd_TarjetasCreditoAirPlus VARCHAR(4) COLLATE DATABASE_DEFAULT,
 			ds_numerotarjetaAirPlus VARCHAR(25) COLLATE DATABASE_DEFAULT,
 			id_reserva INT,
-			OrdenGrabacion INT
+			OrdenGrabacion INT,
+			in_edad INT,
+			cd_acomodacion VARCHAR(100) COLLATE DATABASE_DEFAULT,
+			cd_tipoplan VARCHAR(100) COLLATE DATABASE_DEFAULT,
+			cd_tipohabitacion VARCHAR(100) COLLATE DATABASE_DEFAULT
 		);
 
 		CREATE TABLE #TmpFacturaCargos (
@@ -1219,7 +1223,8 @@ BEGIN
 			am_basedescuento, cd_Consecutivo_depende, 
 			cd_Consecutivo_variablesadicionales, am_valor_total, ds_proveedores, id_tipoproveedor, cd_tipoproveedor, ds_tipoproveedor,
 			id_FormasPagoAirPlus, cd_FormasPagoAirPlus, ds_FormasPagoAirPlus, id_TarjetasCreditoAirPlus,
-			cd_TarjetasCreditoAirPlus, ds_numerotarjetaAirPlus, id_reserva,	OrdenGrabacion
+			cd_TarjetasCreditoAirPlus, ds_numerotarjetaAirPlus, id_reserva,	OrdenGrabacion,
+			in_edad, cd_acomodacion, cd_tipoplan, cd_tipohabitacion
 		)
 		SELECT 
 			id_factura = F.Item.value('id_factura[1]','INT'),
@@ -1259,7 +1264,7 @@ BEGIN
 			ds_lapsoviaje = SUBSTRING(ISNULL(F.Item.value('ds_lapsoviaje[1]','VARCHAR(50)'),''), 1, 50),
 			cd_tktrevisado = SUBSTRING(ISNULL(F.Item.value('cd_tktrevisado[1]','VARCHAR(50)'),''), 1, 14),
 			cd_PasaportePax = SUBSTRING(ISNULL(F.Item.value('cd_pasaportepax[1]','VARCHAR(50)'),''), 1, 25),
-			cd_pax_CC = SUBSTRING(ISNULL(F.Item.value('cd_pax_cc[1]','VARCHAR(50)'),''), 1, 20),
+			cd_pax_CC = SUBSTRING(COALESCE(NULLIF(F.Item.value('cd_pax_CC[1]','VARCHAR(50)'),''), NULLIF(F.Item.value('cd_pax_cc[1]','VARCHAR(50)'),''), ''), 1, 20),
 			am_PorFacParcial = ISNULL(F.Item.value('am_porfacparcial[1]','MONEY'),100),
 			in_cantpax = ISNULL(F.Item.value('in_cantpax[1]','INT'),0),
 			Id_Precompra = F.Item.value('id_precompra[1]','INT'),
@@ -1343,7 +1348,11 @@ BEGIN
 			cd_TarjetasCreditoAirPlus = ISNULL(F.Item.value('cd_tarjetascreditoairplus[1]','VARCHAR(25)'),''),
 			ds_numerotarjetaAirPlus = ISNULL(F.Item.value('ds_numerotarjetaairplus[1]','VARCHAR(50)'),''),
 			id_reserva = F.Item.value('id_reserva[1]','INT'),	
-			OrdenGrabacion = ROW_NUMBER() OVER (ORDER BY id_item ASC)
+			OrdenGrabacion = ROW_NUMBER() OVER (ORDER BY id_item ASC),
+			in_edad = ISNULL(F.Item.value('in_edad[1]','INT'), 0),
+			cd_acomodacion = LTRIM(RTRIM(ISNULL(F.Item.value('cd_acomodacion[1]','VARCHAR(100)'), ''))),
+			cd_tipoplan = LTRIM(RTRIM(ISNULL(F.Item.value('cd_tipoplan[1]','VARCHAR(100)'), ''))),
+			cd_tipohabitacion = LTRIM(RTRIM(ISNULL(F.Item.value('cd_tipohabitacion[1]','VARCHAR(100)'), '')))
 		FROM @xmlData.nodes('/Facturaciones/Facturacion/Item') F(Item)
 		LEFT JOIN #Facturacion FF ON FF.id_factura = F.Item.value('id_factura[1]','INT')
 		LEFT JOIN dbo.Monedas_IATA M WITH (NOLOCK) ON M.cd_codigo = F.Item.value('cd_monedas_iata[1]','VARCHAR(25)')
@@ -2346,7 +2355,7 @@ BEGIN
 
 						-- Build pax adicionales SQL (pasajeros orden > 1)
 						SET @SrvPaxSqlStmt = '';
-						DECLARE @ad_paxname VARCHAR(50), @ad_paxape VARCHAR(50), @ad_paxprefix VARCHAR(10), @ad_voucher VARCHAR(50), @ad_ident VARCHAR(50);
+						DECLARE @ad_paxname VARCHAR(50), @ad_paxape VARCHAR(50), @ad_paxprefix VARCHAR(10), @ad_voucher VARCHAR(50), @ad_ident VARCHAR(50), @ad_edad INT;
 						DECLARE curExtraPax CURSOR LOCAL FAST_FORWARD FOR
 						SELECT 
 							CASE 
@@ -2365,7 +2374,8 @@ BEGIN
 							END AS ds_paxape,
 							ISNULL(NULLIF(ds_paxprefix, ''), 'SR') AS ds_paxprefix,
 							cd_voucherpax,
-							cd_paxidentificacion
+							cd_paxidentificacion,
+							ISNULL(in_edad, 0) AS in_edad
 						FROM (
 							SELECT *, ROW_NUMBER() OVER (ORDER BY id ASC) AS rn
 							FROM #Pasajeros
@@ -2374,14 +2384,14 @@ BEGIN
 						WHERE p_numbered.rn > 1;
 
 						OPEN curExtraPax;
-						FETCH NEXT FROM curExtraPax INTO @ad_paxname, @ad_paxape, @ad_paxprefix, @ad_voucher, @ad_ident;
+						FETCH NEXT FROM curExtraPax INTO @ad_paxname, @ad_paxape, @ad_paxprefix, @ad_voucher, @ad_ident, @ad_edad;
 						WHILE @@FETCH_STATUS = 0
 						BEGIN
 							SET @SrvPaxSqlStmt = @SrvPaxSqlStmt + CHAR(13) + CHAR(10) + 
 								' EXECUTE dbo.spza_ServicioPaxAdicional_insertar @FacId = @NewFacId, @RemId = @NewRemId, @id_Fac_Servicios = @NewSrvId, @ds_paxname = ''' + 
 								SUBSTRING(REPLACE(@ad_paxname, '''', ''''''), 1, 30) + ''', @ds_paxape = ''' + SUBSTRING(REPLACE(@ad_paxape, '''', ''''''), 1, 30) + 
-								''', @in_edad = NULL, @ds_paxprefix= ''' + SUBSTRING(@ad_paxprefix, 1, 3) + ''', @ds_paxClasificacion = NULL, @cd_voucherpax=NULL, @cd_tiquete=NULL;';
-							FETCH NEXT FROM curExtraPax INTO @ad_paxname, @ad_paxape, @ad_paxprefix, @ad_voucher, @ad_ident;
+								''', @in_edad = ' + CASE WHEN ISNULL(@ad_edad, 0) > 0 THEN CAST(@ad_edad AS VARCHAR) ELSE 'NULL' END + ', @ds_paxprefix= ''' + SUBSTRING(@ad_paxprefix, 1, 3) + ''', @ds_paxClasificacion = NULL, @cd_voucherpax=NULL, @cd_tiquete=NULL;';
+							FETCH NEXT FROM curExtraPax INTO @ad_paxname, @ad_paxape, @ad_paxprefix, @ad_voucher, @ad_ident, @ad_edad;
 						END;
 						CLOSE curExtraPax;
 						DEALLOCATE curExtraPax;
@@ -2434,6 +2444,56 @@ BEGIN
 						DEALLOCATE curItemSrvHtl;
 
 						SET @SrvSqlStmt = @SrvVarsSqlStmt + @SrvCargSqlStmt + @SrvFpSqlStmt + @SrvProvSqlStmt + @SrvHtlSqlStmt;
+
+						DECLARE @srv_paxidentificacion VARCHAR(25) = NULLIF(LTRIM(RTRIM(ISNULL(@gen_cd_pax_CC, ''))), '');
+						IF @srv_paxidentificacion IS NULL
+						BEGIN
+							SELECT TOP 1 @srv_paxidentificacion = NULLIF(LTRIM(RTRIM(cd_paxidentificacion)), '')
+							FROM #Pasajeros
+							WHERE id_item = @gen_id_item
+							  AND NULLIF(LTRIM(RTRIM(cd_paxidentificacion)), '') IS NOT NULL
+							ORDER BY id ASC;
+						END;
+						
+						DECLARE @srv_in_edad INT = 0, @srv_cd_acomodacion VARCHAR(100) = '', @srv_cd_tipoplan VARCHAR(100) = '', @srv_cd_tipohabitacion VARCHAR(100) = '';
+						SELECT TOP 1
+							@srv_in_edad = ISNULL(in_edad, 0),
+							@srv_cd_acomodacion = ISNULL(cd_acomodacion, ''),
+							@srv_cd_tipoplan = ISNULL(cd_tipoplan, ''),
+							@srv_cd_tipohabitacion = ISNULL(cd_tipohabitacion, '')
+						FROM #TmpFacturaItems
+						WHERE id_factura = @id_facturacion AND id_item = @gen_id_item;
+
+						IF ISNULL(@srv_in_edad, 0) = 0
+						BEGIN
+							SELECT TOP 1 @srv_in_edad = ISNULL(in_edad, 0)
+							FROM #Pasajeros
+							WHERE id_item = @gen_id_item AND ISNULL(in_edad, 0) > 0
+							ORDER BY id ASC;
+						END;
+
+						DECLARE @srv_id_acomodacion INT = NULL, @srv_id_tipoplan INT = NULL, @srv_id_tipohabitacion INT = NULL;
+						IF LTRIM(RTRIM(@srv_cd_acomodacion)) <> ''
+						BEGIN
+							SELECT TOP 1 @srv_id_acomodacion = id
+							FROM dbo.Acomodacion WITH (NOLOCK)
+							WHERE UPPER(LTRIM(RTRIM(cd_codigo))) = UPPER(LTRIM(RTRIM(@srv_cd_acomodacion)))
+							   OR UPPER(LTRIM(RTRIM(ds_nombre))) = UPPER(LTRIM(RTRIM(@srv_cd_acomodacion)));
+						END;
+						IF LTRIM(RTRIM(@srv_cd_tipoplan)) <> ''
+						BEGIN
+							SELECT TOP 1 @srv_id_tipoplan = id
+							FROM dbo.TipoPlan WITH (NOLOCK)
+							WHERE UPPER(LTRIM(RTRIM(cd_codigo))) = UPPER(LTRIM(RTRIM(@srv_cd_tipoplan)))
+							   OR UPPER(LTRIM(RTRIM(ds_nombre))) = UPPER(LTRIM(RTRIM(@srv_cd_tipoplan)));
+						END;
+						IF LTRIM(RTRIM(@srv_cd_tipohabitacion)) <> ''
+						BEGIN
+							SELECT TOP 1 @srv_id_tipohabitacion = id
+							FROM dbo.TipoHabitacion WITH (NOLOCK)
+							WHERE UPPER(LTRIM(RTRIM(cd_codigo))) = UPPER(LTRIM(RTRIM(@srv_cd_tipohabitacion)))
+							   OR UPPER(LTRIM(RTRIM(ds_nombre))) = UPPER(LTRIM(RTRIM(@srv_cd_tipohabitacion)));
+						END;
 						
 						SET @SqlStmt = @SqlStmt + CHAR(13) + CHAR(10) + '
 						DECLARE @NewSrvId_' + CAST(@ItemIndex AS VARCHAR) + ' INT;
@@ -2443,7 +2503,7 @@ BEGIN
 							@id_fac_remision = @NewRmId,
 							@id_CotizacionServicios = NULL,
 							@in_nacionalidad = ' + CAST(ISNULL(@gen_in_nacionalidad,1) AS VARCHAR) + ',
-							@cd_cencosto = ' + CASE WHEN ISNULL(@gen_cd_cencosto, '')='' THEN 'NULL' ELSE '' + ISNULL(@gen_cd_cencosto, '') + '' END + ',
+							@cd_cencosto = ' + CASE WHEN LTRIM(RTRIM(ISNULL(@gen_cd_cencosto, '')))='' THEN 'NULL' ELSE '''' + REPLACE(LTRIM(RTRIM(@gen_cd_cencosto)), '''', '''''') + '''' END + ',
 							@cd_auxiliar = ''' + ISNULL(@gen_cd_auxiliar, '') + ''',
 							@cd_item = ''' + ISNULL(@gen_cd_item, '') + ''',
 							@id_tiposconceptfac = ' + ISNULL(CAST(@gen_id_tiposconceptfac AS VARCHAR), 'NULL') + ',
@@ -2464,9 +2524,9 @@ BEGIN
 							@ds_paxname = ''' + SUBSTRING(ISNULL(@gen_ds_paxname, ''), 1, 20) + ''',
 							@ds_paxape = ''' + SUBSTRING(ISNULL(@gen_ds_paxape, ''), 1, 20) + ''',
 							@cd_paxtype = ''' + SUBSTRING(ISNULL(@gen_ds_paxprefix, ''), 1, 3) + ''',
-							@in_edad = NULL,
+							@in_edad = ' + CASE WHEN ISNULL(@srv_in_edad, 0) > 0 THEN CAST(@srv_in_edad AS VARCHAR) ELSE 'NULL' END + ',
 							@cd_voucher = NULL,
-							@in_cantpax = 1,
+							@in_cantpax = ' + CAST(CASE WHEN ISNULL(@gen_in_cantpax, 0) > 0 THEN @gen_in_cantpax ELSE 1 END AS VARCHAR) + ',
 							-- En Zeus ERP (dbo.Fac_Servicios):
 							-- dt_salida = Check In (Fecha Inicial)
 							-- dt_llegada = Check Out (Fecha Final)
@@ -2478,8 +2538,8 @@ BEGIN
 							@id_gds = '+ CAST(ISNULL(@gen_id_gds,1) AS VARCHAR) + ',
 							@am_basecomisionable = ' + CAST(ISNULL(@gen_am_basecomisionable,0) AS VARCHAR) + ',
 							@am_porcomision = 0,
-							@id_tipoplan = NULL,
-							@id_acomodacion = NULL,
+							@id_tipoplan = ' + ISNULL(CAST(@srv_id_tipoplan AS VARCHAR), 'NULL') + ',
+							@id_acomodacion = ' + ISNULL(CAST(@srv_id_acomodacion AS VARCHAR), 'NULL') + ',
 							@ds_paxClasificacion = NULL,
 							@in_dias = ' + CAST(@calc_dias AS VARCHAR) + ',
 							@in_noches = ' + CAST(@calc_noches AS VARCHAR) + ',
@@ -2507,18 +2567,18 @@ BEGIN
 							@am_porcomisionprov = 0,
 							@cd_NumeFac = ' + ISNULL('''' + @gen_cd_facturaproveedor + '''', 'NULL') + ',
 							@dt_VenceFac = ' + ISNULL('''' + CONVERT(VARCHAR, ISNULL(@gen_dt_fechavencimientoproveedor, ISNULL(@gen_dt_fechaexped, GETDATE())), 120) + '''', 'NULL') + ',
-							@Id_AcomodacionSrv = NULL,
-							@Id_TipoPlanSrv = NULL,
+							@Id_AcomodacionSrv = ' + ISNULL(CAST(@srv_id_acomodacion AS VARCHAR), 'NULL') + ',
+							@Id_TipoPlanSrv = ' + ISNULL(CAST(@srv_id_tipoplan AS VARCHAR), 'NULL') + ',
 							@in_habitaciones = 1,
 							@in_habitacionesSrv = 1,
 							@SqlStmt = ''' + REPLACE(@SrvSqlStmt, '''', '''''') + ''',
 							@cd_Consecutivo_variablesadicionales = ' + ISNULL('''' + @gen_cd_Consecutivo_variablesadicionales + '''', 'NULL') + ',
 							@cd_confirmacion = NULL,
 							@ds_confirmadopor = NULL,
-							@cd_paxidentificacion = NULL,
+							@cd_paxidentificacion = ' + ISNULL('''' + REPLACE(SUBSTRING(@srv_paxidentificacion, 1, 25), '''', '''''') + '''', 'NULL') + ',
 							@bl_politicaCancelacion = 0,
 							@dt_politicaCancelacion = NULL,
-							@id_tipoHabitacion = NULL,
+							@id_tipoHabitacion = ' + ISNULL(CAST(@srv_id_tipohabitacion AS VARCHAR), 'NULL') + ',
 							@cd_Consecutivo_depende = ' + ISNULL('''' + @gen_cd_Consecutivo_depende + '''', 'NULL') + ',
 							@id_TarjetaAsistencia = NULL,
 							@id_Regiones = NULL,
@@ -2968,12 +3028,13 @@ BEGIN
 								NULL, 
 								SUBSTRING(LTRIM(RTRIM(TI.cd_facturaproveedor)), 1, 25), 
 								SUBSTRING(LTRIM(RTRIM(TI.cd_facturaproveedor)), 1, 25), 
-								SUBSTRING(ISNULL(TI.cd_proveedores, '890100577'), 1, 10), 
+								SUBSTRING(LTRIM(RTRIM(TI.cd_proveedores)), 1, 10), 
 								GETDATE(), 
 								ISNULL(TI.dt_fechavencimientoproveedor, GETDATE())
 							FROM #TmpFacturaItems TI
 							WHERE TI.id_factura = @id_facturacion
 							  AND LTRIM(RTRIM(ISNULL(TI.cd_facturaproveedor, ''))) <> ''
+							  AND LTRIM(RTRIM(ISNULL(TI.cd_proveedores, ''))) <> ''
 							  AND NOT EXISTS (
 								  SELECT 1 FROM dbo.FacturaProveedor FP WITH (NOLOCK)
 								  WHERE FP.id_fac_factura = @NewZeusFacId 

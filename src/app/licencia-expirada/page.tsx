@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { ShieldAlert, KeyRound, CheckCircle2, AlertCircle, RefreshCw, Building, FileText } from 'lucide-react';
 
 export default function LicenciaExpiradaPage() {
+    const [destination, setDestination] = useState<{ id: string; provider: string; database: string } | null>(null);
     const [licenseKey, setLicenseKey] = useState('');
     const [clientName, setClientName] = useState('');
     const [nit, setNit] = useState('');
@@ -16,6 +17,8 @@ export default function LicenciaExpiradaPage() {
         fetch('/api/config/license')
             .then(res => res.json())
             .then(data => {
+                if (data.destination) setDestination(data.destination);
+                else if (data.message) setStatusMessage({type: 'error', text: data.message});
                 if (data.clientName) setClientName(data.clientName);
                 if (data.nit) setNit(data.nit);
 
@@ -33,6 +36,10 @@ export default function LicenciaExpiradaPage() {
 
     const handleActivate = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!destination) {
+            setStatusMessage({type: 'error', text: 'Destino no disponible. Revise la conexión y recargue la pantalla.'});
+            return;
+        }
         if (!licenseKey.trim()) {
             setStatusMessage({ type: 'error', text: 'Por favor ingrese la clave de licencia entregada por el proveedor.' });
             return;
@@ -47,6 +54,7 @@ export default function LicenciaExpiradaPage() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     licenseKey: licenseKey.trim(),
+                    destinationId: destination?.id,
                     clientName: clientName.trim(),
                     nit: nit.trim()
                 })
@@ -121,6 +129,7 @@ export default function LicenciaExpiradaPage() {
 
                 {/* Formulario de Activación */}
                 <form onSubmit={handleActivate} className="space-y-4">
+                    <p className="text-sm text-slate-300">Destino de la licencia · {destination ? destination.provider + " / " + destination.database : "No disponible"}</p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div className="space-y-1.5">
                             <label className="text-xs font-semibold text-slate-300 flex items-center gap-2">

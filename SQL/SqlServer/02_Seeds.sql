@@ -250,20 +250,12 @@ IF NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE [email] = N'ebarrera@zagencias.com
 BEGIN
     INSERT INTO dbo.[User] ([name], [email], [passwordHash], [roleId], [isActive])
     VALUES (N'Eduardo Barrera', N'ebarrera@zagencias.com', N'$2b$10$AVrdrbg93Vxi1zrUw4EZguaJZzV4BiVmYk/kiGM8CesmbzyfIcbG2', @SuperAdminRoleId, 1);
-END
-ELSE
-BEGIN
-    UPDATE dbo.[User] SET [passwordHash] = N'$2b$10$AVrdrbg93Vxi1zrUw4EZguaJZzV4BiVmYk/kiGM8CesmbzyfIcbG2', [roleId] = @SuperAdminRoleId, [isActive] = 1 WHERE [email] = N'ebarrera@zagencias.com';
 END;
 
 IF NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE [email] = N'ebarrrera@zagencias.com')
 BEGIN
     INSERT INTO dbo.[User] ([name], [email], [passwordHash], [roleId], [isActive])
     VALUES (N'Eduardo Barrera', N'ebarrrera@zagencias.com', N'$2b$10$AVrdrbg93Vxi1zrUw4EZguaJZzV4BiVmYk/kiGM8CesmbzyfIcbG2', @SuperAdminRoleId, 1);
-END
-ELSE
-BEGIN
-    UPDATE dbo.[User] SET [passwordHash] = N'$2b$10$AVrdrbg93Vxi1zrUw4EZguaJZzV4BiVmYk/kiGM8CesmbzyfIcbG2', [roleId] = @SuperAdminRoleId, [isActive] = 1 WHERE [email] = N'ebarrrera@zagencias.com';
 END;
 
 IF NOT EXISTS (SELECT 1 FROM dbo.[User] WHERE [email] = N'rubiel1985@msn.com')

@@ -43,9 +43,30 @@ BEGIN
           OR (cr.priorityLevel = 4 AND cr.classificationId = @p_classification_id)
           OR (cr.priorityLevel = 5 AND cr.sellerId IS NULL AND cr.classificationId IS NULL)
       )
-      AND (cr.airlineCode IS NULL OR LTRIM(RTRIM(cr.airlineCode)) = '' OR ',' + UPPER(REPLACE(cr.airlineCode, ' ', '')) + ',' LIKE '%,' + UPPER(LTRIM(RTRIM(ISNULL(@p_airline_code, '')))) + ',%')
+      AND (
+          cr.airlineCode IS NULL OR LTRIM(RTRIM(cr.airlineCode)) = ''
+          OR (
+              UPPER(LTRIM(RTRIM(cr.airlineCode))) = 'TODAS'
+              AND (
+                  (@p_airline_code IS NOT NULL AND LTRIM(RTRIM(@p_airline_code)) <> '')
+                  OR UPPER(LTRIM(RTRIM(ISNULL(@p_service_category, '')))) = 'TIQUETE'
+              )
+          )
+          OR ',' + UPPER(REPLACE(cr.airlineCode, ' ', '')) + ',' LIKE '%,' + UPPER(LTRIM(RTRIM(ISNULL(@p_airline_code, '')))) + ',%'
+      )
       AND (cr.airlineNationality IS NULL OR LTRIM(RTRIM(cr.airlineNationality)) = '' OR UPPER(LTRIM(RTRIM(cr.airlineNationality))) = 'TODAS' OR UPPER(LTRIM(RTRIM(cr.airlineNationality))) = UPPER(LTRIM(RTRIM(ISNULL(@p_airline_nationality, '')))))
-      AND (cr.zeusConceptCode IS NULL OR LTRIM(RTRIM(cr.zeusConceptCode)) = '' OR ',' + UPPER(REPLACE(cr.zeusConceptCode, ' ', '')) + ',' LIKE '%,' + UPPER(LTRIM(RTRIM(ISNULL(@p_zeus_concept_code, '')))) + ',%')
+      AND (
+          cr.zeusConceptCode IS NULL OR LTRIM(RTRIM(cr.zeusConceptCode)) = ''
+          OR ',' + UPPER(REPLACE(cr.zeusConceptCode, ' ', '')) + ',' LIKE '%,' + UPPER(LTRIM(RTRIM(ISNULL(@p_zeus_concept_code, '')))) + ',%'
+          OR (
+              UPPER(LTRIM(RTRIM(ISNULL(@p_zeus_concept_code, '')))) = 'TAO'
+              AND (
+                  ',' + UPPER(REPLACE(cr.zeusConceptCode, ' ', '')) + ',' LIKE '%,TAD,%'
+                  OR (UPPER(LTRIM(RTRIM(ISNULL(@p_airline_nationality, '')))) = 'NACIONAL' AND ',' + UPPER(REPLACE(cr.zeusConceptCode, ' ', '')) + ',' LIKE '%,CAN,%')
+                  OR (UPPER(LTRIM(RTRIM(ISNULL(@p_airline_nationality, '')))) = 'INTERNACIONAL' AND ',' + UPPER(REPLACE(cr.zeusConceptCode, ' ', '')) + ',' LIKE '%,CAI,%')
+              )
+          )
+      )
       AND (cr.korexProductId IS NULL OR cr.korexProductId = @p_korex_product_id)
       AND (cr.serviceCategory IS NULL OR LTRIM(RTRIM(cr.serviceCategory)) = '' OR UPPER(LTRIM(RTRIM(cr.serviceCategory))) = 'TODAS' OR UPPER(LTRIM(RTRIM(cr.serviceCategory))) = UPPER(LTRIM(RTRIM(ISNULL(@p_service_category, '')))))
       AND (cr.originCountry IS NULL OR LTRIM(RTRIM(cr.originCountry)) = '' OR UPPER(LTRIM(RTRIM(cr.originCountry))) = UPPER(LTRIM(RTRIM(ISNULL(@p_origin_country, '')))))
@@ -56,7 +77,7 @@ BEGIN
     ORDER BY
         cr.priorityLevel ASC,
         (
-            (CASE WHEN cr.airlineCode IS NOT NULL AND LTRIM(RTRIM(cr.airlineCode)) <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr.airlineCode IS NOT NULL AND LTRIM(RTRIM(cr.airlineCode)) <> '' THEN (CASE WHEN UPPER(LTRIM(RTRIM(cr.airlineCode))) = 'TODAS' THEN 1 ELSE 2 END) ELSE 0 END) +
             (CASE WHEN cr.routePattern IS NOT NULL AND LTRIM(RTRIM(cr.routePattern)) <> '' THEN 1 ELSE 0 END) +
             (CASE WHEN cr.originCity IS NOT NULL AND LTRIM(RTRIM(cr.originCity)) <> '' THEN 1 ELSE 0 END) +
             (CASE WHEN cr.destinationCity IS NOT NULL AND LTRIM(RTRIM(cr.destinationCity)) <> '' THEN 1 ELSE 0 END) +

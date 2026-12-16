@@ -8,24 +8,37 @@ export async function getUserPermissionsContext(userId: number) {
     if (isSQLServerMode()) {
         const pool = await getSQLServerConnection();
         try {
-            const res = await pool.request()
-                .input('uid', mssql.Int, userId)
-                .query(`
-                    SELECT u.id, u.name, u.email, r.name AS roleName, r.permissions AS rolePermissions
-                    FROM dbo.[User] u
-                    LEFT JOIN dbo.[Role] r ON r.id = u.roleId
-                    WHERE u.id = @uid
-                `);
+            const [res, menuRes] = await Promise.all([
+                pool.request()
+                    .input('uid', mssql.Int, userId)
+                    .query(`
+                        SELECT u.id, u.name, u.email, ISNULL(u.canAccessCommissions, 0) AS canAccessCommissions,
+                               r.name AS roleName, r.permissions AS rolePermissions
+                        FROM dbo.[User] u
+                        LEFT JOIN dbo.[Role] r ON r.id = u.roleId
+                        WHERE u.id = @uid
+                    `),
+                pool.request().query(`
+                    SELECT TOP 1 ISNULL([activo], 0) AS activo
+                    FROM dbo.[Menu]
+                    WHERE UPPER(LTRIM(RTRIM([code]))) = 'COMISIONES'
+                `)
+            ]);
             const row = res.recordset?.[0];
+            const menuRow = menuRes.recordset?.[0];
             let perms: any = {};
             try {
                 perms = row?.rolePermissions ? (typeof row.rolePermissions === 'string' ? JSON.parse(row.rolePermissions) : row.rolePermissions) : {};
             } catch { perms = {}; }
             const isSuper = isSuperAdminRole(row?.roleName);
+            const isCommissionsModuleActive = menuRow ? (menuRow.activo === true || menuRow.activo === 1) : true;
+            const canAccessCommissions = Boolean(row?.canAccessCommissions);
             return {
                 user: row,
                 perms,
                 isSuper,
+                isCommissionsModuleActive,
+                canAccessCommissions,
                 canViewAll: isSuper || perms?.actions?.['commissions.viewAllSellers'] !== false,
                 canEditPercent: isSuper || perms?.actions?.['commissions.editPercent'] === true
             };
@@ -34,13 +47,20 @@ export async function getUserPermissionsContext(userId: number) {
         }
     }
 
-    const userWithRole = await prisma.user.findUnique({ where: { id: userId }, include: { role: true } });
+    const [userWithRole, menuItem] = await Promise.all([
+        prisma.user.findUnique({ where: { id: userId }, include: { role: true } }),
+        prisma.menu.findFirst({ where: { code: 'COMISIONES' } })
+    ]);
     const perms = (userWithRole?.role?.permissions as any) || {};
     const isSuper = isSuperAdminRole(userWithRole?.role?.name);
+    const isCommissionsModuleActive = menuItem ? Boolean(menuItem.activo) : true;
+    const canAccessCommissions = Boolean((userWithRole as any)?.canAccessCommissions);
     return {
         user: userWithRole,
         perms,
         isSuper,
+        isCommissionsModuleActive,
+        canAccessCommissions,
         canViewAll: isSuper || perms?.actions?.['commissions.viewAllSellers'] !== false,
         canEditPercent: isSuper || perms?.actions?.['commissions.editPercent'] === true
     };
@@ -552,7 +572,7 @@ export async function listCommissionOperations(filters: any) {
             if (filters.liquidationStatus) { clauses.push('liquidationStatus = @liquidationStatus'); req.input('liquidationStatus', mssql.NVarChar(30), filters.liquidationStatus); }
             if (filters.liquidationPeriod) { clauses.push('liquidationPeriod LIKE @liquidationPeriod'); req.input('liquidationPeriod', mssql.NVarChar(120), `%${filters.liquidationPeriod}%`); }
 
-            const res = await req.query(`SELECT TOP 1000 * FROM dbo.[CommissionOperation] WHERE ${clauses.join(' AND ')} ORDER BY invoiceDate DESC, id DESC`);
+            const res = await req.query(`SELECT TOP 5000 * FROM dbo.[CommissionOperation] WHERE ${clauses.join(' AND ')} ORDER BY invoiceDate DESC, invoiceNumber DESC, id ASC`);
             return res.recordset || [];
         } finally {
             await pool.close();
@@ -597,7 +617,7 @@ export async function listCommissionOperations(filters: any) {
     if (filters.liquidationStatus) where.liquidationStatus = filters.liquidationStatus;
     if (filters.liquidationPeriod) where.liquidationPeriod = { contains: filters.liquidationPeriod, mode: 'insensitive' };
 
-    return prisma.commissionOperation.findMany({ where, orderBy: [{ invoiceDate: 'desc' }, { id: 'desc' }], take: 1000 });
+    return prisma.commissionOperation.findMany({ where, orderBy: [{ invoiceDate: 'desc' }, { invoiceNumber: 'desc' }, { id: 'asc' }], take: 5000 });
 }
 
 export async function listCommissionLiquidations(filters: { status?: string | null; paymentStatus?: string | null; sellerId?: number | null }) {
@@ -822,6 +842,9 @@ export async function getCommissionDynamicCatalogs() {
                     `).catch(() => ({ recordset: [] as any[] }))
                 ]);
                 concepts = cfRes.recordset || [];
+                if (!concepts.some((c: any) => String(c.code || '').trim().toUpperCase() === 'TAO')) {
+                    concepts.push({ code: 'TAO', name: 'TARIFA ADMINISTRATIVA OBLIGATORIA (fac_TAO)' });
+                }
                 const entRows = airRes.recordset || [];
                 const sourceAirRows = entRows.length > 0 ? entRows : (gaRes.recordset || []);
                 const mergedMap = new Map<string, { code: string; name: string; searchExtra?: string }>();

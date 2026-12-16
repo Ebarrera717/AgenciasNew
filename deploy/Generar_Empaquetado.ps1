@@ -176,6 +176,7 @@ if (Test-Path ".\deploy\Update_Korex_SQLServer_BD.ps1") { Copy-Item ".\deploy\Up
 
 if (!(Test-Path "$ReleaseDir\scripts")) { New-Item -ItemType Directory -Path "$ReleaseDir\scripts" | Out-Null }
 if (Test-Path ".\scripts\activar-licencia.js") { Copy-Item ".\scripts\activar-licencia.js" -Destination "$ReleaseDir\scripts" -Force }
+Copy-Item ".\scripts\license-store.js" -Destination "$ReleaseDir\scripts\license-store.js" -Force -ErrorAction Stop
 if (Test-Path ".\scripts\korex_diagnostic_engine.js") { Copy-Item ".\scripts\korex_diagnostic_engine.js" -Destination "$ReleaseDir\scripts" -Force }
 if (Test-Path ".\scripts\korex_performance_engine.js") { Copy-Item ".\scripts\korex_performance_engine.js" -Destination "$ReleaseDir\scripts" -Force }
 if (Test-Path ".\scripts\korex_updater_guardian.js") { Copy-Item ".\scripts\korex_updater_guardian.js" -Destination "$ReleaseDir\scripts" -Force }

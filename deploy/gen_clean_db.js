@@ -12,7 +12,11 @@ async function generateCleanDatabase() {
     console.log("  GENERADOR DE BASE DE DATOS LIMPIA - AGENCIASNEW (KOREX)");
     console.log("================================================================");
 
-    const baseConnStr = process.env.DATABASE_URL || 'postgresql://postgres:zzeusagencias@localhost:5432/postgres';
+    const baseConnStr =
+        process.env.DATABASE_URL_POSTGRES ||
+        (process.env.DATABASE_URL && process.env.DATABASE_URL.startsWith('postgresql://')
+            ? process.env.DATABASE_URL
+            : 'postgresql://postgres:zzeusagencias@192.168.80.26:5432/Korex_colaereo');
     
     // Parse connection string for params
     const dbUrlObj = new URL(baseConnStr);
@@ -54,6 +58,7 @@ async function generateCleanDatabase() {
 
     // 2. Ejecutar el validador pre-compilación sobre Korex_BaseLimpia para desplegar DDL, SPs, Funciones y Semillas
     console.log("\n[PASO 2/5] Desplegando DDL, Tablas, Funciones y Procedimientos sobre " + cleanDbName + "...");
+    if (!process.argv.includes('--force')) process.argv.push('--force');
     await validateAndPrepareSchema(targetConnStr);
 
     const cleanClient = new Client({ connectionString: targetConnStr });
@@ -159,14 +164,23 @@ async function generateCleanDatabase() {
         execSync(dumpExecStr, { env: { ...process.env, PGPASSWORD: password } });
         console.log("  [OK] Dump ejecutable generado con pg_dump en: " + targetDumpPath);
 
-        // Copy dump to SQL/ and RELEASE_KOREX/SQL/
+        // Copy dump to SQL/, SQL/PostgreSQL/, and RELEASE_KOREX/SQL/
         outputDirs.forEach(dir => {
             const dest = path.join(dir, dumpFileName);
             if (dest !== targetDumpPath) {
                 fs.copyFileSync(targetDumpPath, dest);
             }
         });
-        console.log("  [OK] Dump copiado exitosamente a carpetas de despliegue.");
+        const pgDedicatedDirs = [
+            path.join(rootDir, 'deploy', 'BaseLimpia'),
+            path.join(rootDir, 'SQL', 'PostgreSQL'),
+            path.join(rootDir, 'RELEASE_KOREX', 'SQL')
+        ];
+        pgDedicatedDirs.forEach(dir => {
+            if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+            fs.copyFileSync(targetDumpPath, path.join(dir, 'Korex_Limpia_PostgreSQL.sql'));
+        });
+        console.log("  [OK] Dump copiado exitosamente a carpetas de despliegue (incluyendo Korex_Limpia_PostgreSQL.sql).");
     } catch (err) {
         console.warn("  [WARN] Advertencia con pg_dump: " + err.message + ". Generando Dump SQL unificado independiente...");
 

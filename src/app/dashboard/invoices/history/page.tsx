@@ -146,6 +146,9 @@ export default function InvoicesHistoryPage() {
                     >
                         <Download className="w-5 h-5 text-emerald-600" /> Exportar
                     </motion.button>
+                    <Link href="/dashboard/reservas" className="inline-flex items-center gap-2 rounded-xl border border-blue-200 px-4 py-2 text-sm font-bold text-blue-700 hover:bg-blue-50 dark:text-blue-300">
+                        <Search className="h-4 w-4"/> Reservas
+                    </Link>
                     <Link href="/dashboard/invoices/new">
                         <motion.button
                             whileHover={{ scale: 1.02 }}

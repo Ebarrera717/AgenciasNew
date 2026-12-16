@@ -3606,6 +3606,15 @@ BEGIN
     IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'InvoicesProduct') THEN
         ALTER TABLE public."InvoicesProduct" ADD COLUMN IF NOT EXISTS "providerDueDate" timestamp without time zone;
         ALTER TABLE public."InvoicesProduct" ADD COLUMN IF NOT EXISTS "providerInvoice" character varying(100);
+        ALTER TABLE public."InvoicesProduct" ADD COLUMN IF NOT EXISTS "accommodation" character varying(100);
+        ALTER TABLE public."InvoicesProduct" ADD COLUMN IF NOT EXISTS "planType" character varying(100);
+        ALTER TABLE public."InvoicesProduct" ADD COLUMN IF NOT EXISTS "roomType" character varying(100);
+        ALTER TABLE public."InvoicesProduct" ADD COLUMN IF NOT EXISTS "costCenter" character varying(50);
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'InvoicesProductPasenger') THEN
+        ALTER TABLE public."InvoicesProductPasenger" ADD COLUMN IF NOT EXISTS "prefix" character varying(10);
+        ALTER TABLE public."InvoicesProductPasenger" ADD COLUMN IF NOT EXISTS "age" integer;
     END IF;
 
     -- Nullable foreign keys for Cities and Airports
@@ -4084,6 +4093,9 @@ BEGIN
             INSERT INTO public."Menu" ("code", "name", "parent", "action", "activo")
             VALUES ('COMISIONES', 'Comisiones', NULL, '/dashboard/commissions', true);
         END IF;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'User' AND column_name = 'canAccessCommissions') THEN
+        ALTER TABLE public."User" ADD COLUMN "canAccessCommissions" boolean DEFAULT false;
     END IF;
 END $$;
 

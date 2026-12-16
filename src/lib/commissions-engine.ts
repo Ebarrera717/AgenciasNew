@@ -221,6 +221,19 @@ async function fetchZeusOperations(dateFrom?: string | null, dateTo?: string | n
                     INNER JOIN dbo.Fac_TaoImpuestos ti WITH (NOLOCK) ON ti.id_FacTaoCargos = tc.id
                     WHERE t.id_fac_factura IN (${idList}) AND ISNULL(t.bl_anulado, 0) = 0
                     GROUP BY t.id_fac_factura
+                    UNION ALL
+                    SELECT tk.id_fac_factura AS invId, SUM(ISNULL(tkc.am_valor, 0)) AS val
+                    FROM dbo.Tiquetes tk WITH (NOLOCK)
+                    INNER JOIN dbo.TiqueteCargos tkc WITH (NOLOCK) ON tkc.id_tiquetes = tk.id
+                    WHERE tk.id_fac_factura IN (${idList}) AND ISNULL(tk.bl_anulado, 0) = 0
+                    GROUP BY tk.id_fac_factura
+                    UNION ALL
+                    SELECT tk.id_fac_factura AS invId, SUM(ISNULL(tki.am_valor, 0)) AS val
+                    FROM dbo.Tiquetes tk WITH (NOLOCK)
+                    INNER JOIN dbo.TiqueteCargos tkc WITH (NOLOCK) ON tkc.id_tiquetes = tk.id
+                    INNER JOIN dbo.TiqueteImpuestos tki WITH (NOLOCK) ON tki.id_TiqueteCargos = tkc.id
+                    WHERE tk.id_fac_factura IN (${idList}) AND ISNULL(tk.bl_anulado, 0) = 0
+                    GROUP BY tk.id_fac_factura
                 ) T
                 GROUP BY invId
             `);
@@ -382,7 +395,7 @@ async function fetchZeusOperations(dateFrom?: string | null, dateTo?: string | n
                     LTRIM(RTRIM(ISNULL(t.cd_tiquete, ''))) AS ticketNumber,
                     LTRIM(RTRIM(ISNULL(t.ds_descrip, ''))) AS taoDesc,
                     CASE WHEN ISNULL(t.in_nacionalidad, 1) = 1 THEN 'NACIONAL' ELSE 'INTERNACIONAL' END AS airlineNation,
-                    CASE WHEN ISNULL(t.in_nacionalidad, 1) = 1 THEN 'COLOMBIA' ELSE 'EXTERIOR' END AS originCountry,
+                    'COLOMBIA' AS originCountry,
                     ISNULL((
                         SELECT SUM(ISNULL(tc.am_valor, 0))
                         FROM dbo.Fac_TaoCargos tc WITH (NOLOCK)
@@ -417,7 +430,7 @@ async function fetchZeusOperations(dateFrom?: string | null, dateTo?: string | n
                 airlineNation: r.airlineNation || null,
                 originCity: null,
                 destinationCity: null,
-                originCountry: r.originCountry || 'COLOMBIA',
+                originCountry: 'COLOMBIA',
                 routeDescription: r.taoDesc || 'Tarifa Administrativa',
                 fareClass: null,
                 serviceCategory: isQee ? 'QEE' : 'TARIFA_ADMIN',
@@ -431,6 +444,128 @@ async function fetchZeusOperations(dateFrom?: string | null, dateTo?: string | n
                 pendingBalance: pending,
                 portfolioStatus: pending <= 0.01 ? 'PAGADA' : 'EN_CARTERA'
             });
+        }
+
+        // 3. Tiquetes aéreos desde dbo.Tiquetes + dbo.TiqueteCargos (incluye tiquetes facturados por remisión o factura directa)
+        const tktRes = await zeusPool.request()
+            .input('fromDate', fromDate)
+            .input('toDate', toDate)
+            .query(`
+                SELECT
+                    f.id AS invoiceId,
+                    LTRIM(RTRIM(f.numero)) AS invoiceNumber,
+                    f.dt_fecha AS invoiceDate,
+                    LTRIM(RTRIM(ISNULL(f.cd_vendedor, ''))) AS sellerCode,
+                    LTRIM(RTRIM(ISNULL(v.NOMBVENDE, ''))) AS sellerName,
+                    tk.id AS lineId,
+                    LTRIM(RTRIM(ISNULL(tk.cd_tiquete, ''))) AS ticketNumber,
+                    LTRIM(RTRIM(CONCAT(ISNULL(tk.ds_paxname, ''), ' ', ISNULL(tk.ds_paxape, '')))) AS passengerName,
+                    LTRIM(RTRIM(COALESCE(NULLIF(LTRIM(RTRIM(e.ds_Alias)), ''), NULLIF(LTRIM(RTRIM(p.RAZONCIAL)), ''), LTRIM(RTRIM(e.cd_siglas)), ''))) AS providerName,
+                    LTRIM(RTRIM(COALESCE(NULLIF(LTRIM(RTRIM(e.cd_proveedor)), ''), LTRIM(RTRIM(e.cd_siglas)), ''))) AS airlineCode,
+                    ISNULL(tk.in_nacionalidad, 1) AS inNacionalidad,
+                    CASE WHEN ISNULL(tk.in_nacionalidad, 1) = 1 THEN 'NACIONAL' ELSE 'INTERNACIONAL' END AS airlineNation,
+                    LTRIM(RTRIM(ISNULL(tk.ds_itinerario, ''))) AS routeDescription,
+                    LTRIM(RTRIM(ISNULL(tk.ds_clases, ''))) AS fareClass,
+                    ISNULL((
+                        SELECT SUM(ISNULL(tc.am_valor, 0))
+                        FROM dbo.TiqueteCargos tc WITH (NOLOCK)
+                        INNER JOIN dbo.CargosDesc cd WITH (NOLOCK) ON cd.id = tc.id_cargosdesc
+                        WHERE tc.id_tiquetes = tk.id
+                          AND (cd.bl_representaTarifa = 1 OR LTRIM(RTRIM(cd.cd_codigo)) = 'TAR')
+                    ), CASE WHEN ISNULL(tk.am_basecomisionable, 0) > 0 THEN tk.am_basecomisionable ELSE ISNULL(tk.am_tarifa, 0) END) AS fareAmount,
+                    ISNULL((
+                        SELECT SUM(ISNULL(tc.am_valor, 0))
+                        FROM dbo.TiqueteCargos tc WITH (NOLOCK)
+                        INNER JOIN dbo.CargosDesc cd WITH (NOLOCK) ON cd.id = tc.id_cargosdesc
+                        WHERE tc.id_tiquetes = tk.id
+                          AND (UPPER(LTRIM(RTRIM(cd.cd_codigo))) = 'QEE' OR UPPER(ISNULL(tc.ds_cargonm, '')) LIKE '%QEE%')
+                    ), 0) AS qeeAmount
+                FROM dbo.fac_factura f WITH (NOLOCK)
+                INNER JOIN dbo.Tiquetes tk WITH (NOLOCK) ON tk.id_fac_factura = f.id
+                LEFT JOIN dbo.MAEVENDE v WITH (NOLOCK) ON LTRIM(RTRIM(v.IDVENDE)) = LTRIM(RTRIM(f.cd_vendedor))
+                LEFT JOIN dbo.Entidades e WITH (NOLOCK) ON e.id = COALESCE(tk.id_entvend, tk.id_entdist)
+                LEFT JOIN dbo.PROVEEDORES p WITH (NOLOCK) ON LTRIM(RTRIM(p.IDPROVE)) = LTRIM(RTRIM(e.cd_proveedor))
+                WHERE f.dt_fecha >= @fromDate
+                  AND f.dt_fecha <= @toDate
+                  AND (f.cd_fuente_anul IS NULL OR LTRIM(RTRIM(f.cd_fuente_anul)) = '')
+                  AND ISNULL(tk.bl_anulado, 0) = 0
+                  AND f.numero IS NOT NULL AND LTRIM(RTRIM(f.numero)) <> ''
+            `);
+
+        const colombianAirports = new Set(['BOG', 'MDE', 'CLO', 'CTG', 'BAQ', 'BGA', 'PEI', 'SMR', 'CUC', 'ADZ', 'VVC', 'MTR', 'LET', 'NVA', 'IBE', 'AXM', 'EOH', 'RCH', 'UIB', 'APO', 'EYP', 'PPN', 'PSO', 'TCO', 'VLH', 'MZL', 'SJE', 'AUC', 'PCR', 'MVP', 'PUU', 'GPI', 'TME', 'VUP']);
+
+        for (const r of tktRes.recordset || []) {
+            const cartera = carteraByInvoiceId.get(Number(r.invoiceId)) || { pendingBalance: 0, totalInvoice: 0 };
+            const pending = cartera.pendingBalance;
+            const totalInv = cartera.totalInvoice;
+            const portfolioStatus: 'PAGADA' | 'EN_CARTERA' = pending <= 0.01 ? 'PAGADA' : 'EN_CARTERA';
+            const routeStr = String(r.routeDescription || '').trim();
+            const routeParts = routeStr.split(/[\/\-]/).map(s => s.trim().toUpperCase()).filter(Boolean);
+            const originCity = routeParts[0] || null;
+            const destinationCity = routeParts.length > 1 ? routeParts[routeParts.length - 1] : null;
+            const isColombiaOrigin = Number(r.inNacionalidad) === 1 || (originCity !== null && colombianAirports.has(originCity));
+            const fare = Number(r.fareAmount || 0);
+            const qee = Number(r.qeeAmount || 0);
+
+            lines.push({
+                operationKey: `ZEUS:TKT:${r.invoiceId}:${r.lineId}`,
+                sourceSystem: 'ZEUS',
+                sourceInvoiceId: String(r.invoiceId),
+                sourceLineId: String(r.lineId),
+                invoiceNumber: String(r.invoiceNumber || '').trim(),
+                invoiceDate: new Date(r.invoiceDate),
+                ticketOrService: r.ticketNumber || `TKT-${r.lineId}`,
+                passengerName: r.passengerName || null,
+                providerName: r.providerName || null,
+                airlineCode: r.airlineCode || null,
+                airlineNation: r.airlineNation || null,
+                originCity,
+                destinationCity,
+                originCountry: isColombiaOrigin ? 'COLOMBIA' : 'EXTERIOR',
+                routeDescription: routeStr || null,
+                fareClass: r.fareClass || null,
+                serviceCategory: 'TIQUETE',
+                serviceTypeName: 'Tiquetes',
+                zeusConceptCode: Number(r.inNacionalidad) === 1 ? 'TAN' : 'TAI',
+                korexProductId: null,
+                sellerCode: r.sellerCode || null,
+                sellerName: r.sellerName || null,
+                fareAmount: fare,
+                totalInvoice: totalInv,
+                pendingBalance: pending,
+                portfolioStatus
+            });
+
+            if (qee > 0) {
+                lines.push({
+                    operationKey: `ZEUS:QEE_TKT:${r.invoiceId}:${r.lineId}`,
+                    sourceSystem: 'ZEUS',
+                    sourceInvoiceId: String(r.invoiceId),
+                    sourceLineId: `QEE-TKT-${r.lineId}`,
+                    invoiceNumber: String(r.invoiceNumber || '').trim(),
+                    invoiceDate: new Date(r.invoiceDate),
+                    ticketOrService: `QEE ${r.ticketNumber || r.lineId}`.trim(),
+                    passengerName: r.passengerName || null,
+                    providerName: r.providerName || null,
+                    airlineCode: r.airlineCode || null,
+                    airlineNation: r.airlineNation || null,
+                    originCity,
+                    destinationCity,
+                    originCountry: isColombiaOrigin ? 'COLOMBIA' : 'EXTERIOR',
+                    routeDescription: routeStr || null,
+                    fareClass: r.fareClass || null,
+                    serviceCategory: 'QEE',
+                    serviceTypeName: 'QEE',
+                    zeusConceptCode: 'QEE',
+                    korexProductId: null,
+                    sellerCode: r.sellerCode || null,
+                    sellerName: r.sellerName || null,
+                    fareAmount: qee,
+                    totalInvoice: totalInv,
+                    pendingBalance: pending,
+                    portfolioStatus
+                });
+            }
         }
     } finally {
         await zeusPool.close();
@@ -578,197 +713,394 @@ export async function syncAndEvaluateOperations(dateFrom?: string | null, dateTo
     }
 
     const sellerByCode = new Map(sellers.filter((s: any) => s.code).map((s: any) => [String(s.code).trim().toUpperCase(), s]));
+    const manualEditedIds = new Set<number>();
 
     try {
-        for (const line of rawLines) {
+        // 1. Cargar ediciones manuales y operaciones existentes en lote (evita N queries findUnique)
+        const allKeys = Array.from(new Set(rawLines.map(l => l.operationKey)));
+        const existingByKey = new Map<string, any>();
+
+        if (sqlMode) {
+            const manRes = await mssqlPool.request().query(`
+                SELECT DISTINCT TRY_CAST(entityId AS INT) AS opId
+                FROM dbo.[CommissionAuditLog]
+                WHERE entityType = 'CommissionOperation' AND operation = 'EDIT_PERCENT_MANUAL' AND TRY_CAST(entityId AS INT) IS NOT NULL
+            `);
+            for (const mr of manRes.recordset || []) manualEditedIds.add(Number(mr.opId));
+
+            for (let i = 0; i < allKeys.length; i += 400) {
+                const batch = allKeys.slice(i, i + 400);
+                const req = mssqlPool.request();
+                const params = batch.map((k, idx) => {
+                    const p = `k${idx}`;
+                    req.input(p, k);
+                    return `@${p}`;
+                });
+                const exRes = await req.query(`SELECT * FROM dbo.[CommissionOperation] WHERE operationKey IN (${params.join(',')})`);
+                for (const row of exRes.recordset || []) existingByKey.set(row.operationKey, row);
+            }
+        } else {
+            const manRows = await executePostgresQuery(
+                `SELECT DISTINCT CAST("entityId" AS INTEGER) AS "opId" FROM public."CommissionAuditLog" WHERE "entityType" = 'CommissionOperation' AND "operation" = 'EDIT_PERCENT_MANUAL' AND "entityId" ~ '^[0-9]+$'`,
+                []
+            );
+            for (const mr of manRows || []) manualEditedIds.add(Number(mr.opId));
+
+            for (let i = 0; i < allKeys.length; i += 1000) {
+                const batch = allKeys.slice(i, i + 1000);
+                const rows = await prisma.commissionOperation.findMany({
+                    where: { operationKey: { in: batch } }
+                });
+                for (const row of rows) existingByKey.set(row.operationKey, row);
+            }
+        }
+
+        // 2. Deduplicar combinaciones de parámetros de regla y resolverlas en paralelo (lotes de 20)
+        interface RuleEvalReq {
+            cacheKey: string;
+            invoiceDate: Date;
+            sellerId: number | null;
+            classificationId: number | null;
+            airlineCode: string | null;
+            airlineNation: string | null;
+            zeusConceptCode: string | null;
+            korexProductId: number | null;
+            serviceCategory: string | null;
+            originCountry: string | null;
+            originCity: string | null;
+            destinationCity: string | null;
+            routeDescription: string | null;
+            fareClass: string | null;
+        }
+        const uniqueRuleReqs = new Map<string, RuleEvalReq>();
+        const lineMeta = rawLines.map(line => {
             const matchedSeller = line.sellerCode ? sellerByCode.get(line.sellerCode.trim().toUpperCase()) : undefined;
             const sellerId = matchedSeller?.id || null;
             const classificationId = matchedSeller?.classificationId || null;
+            const existing = existingByKey.get(line.operationKey) || null;
+            const isLiquidated = Boolean(existing && (existing.liquidationStatus === 'LIQUIDADA_VALOR' || existing.liquidationStatus === 'LIQUIDADA_CERO'));
+            const isManualEdited = Boolean(existing && manualEditedIds.has(Number(existing.id)));
 
-            let existing: any = null;
-            if (sqlMode) {
-                const exRes = await mssqlPool.request()
-                    .input('opKey', line.operationKey)
-                    .query(`SELECT TOP 1 * FROM dbo.[CommissionOperation] WHERE operationKey = @opKey`);
-                existing = exRes.recordset?.[0] || null;
-            } else {
-                existing = await prisma.commissionOperation.findUnique({ where: { operationKey: line.operationKey } });
+            let cacheKey = '';
+            if (!isLiquidated && !isManualEdited) {
+                const dateDay = line.invoiceDate instanceof Date && !isNaN(line.invoiceDate.getTime())
+                    ? line.invoiceDate.toISOString().slice(0, 10)
+                    : '';
+                cacheKey = [
+                    dateDay, sellerId ?? '', classificationId ?? '', line.airlineCode || '',
+                    line.airlineNation || '', line.zeusConceptCode || '', line.korexProductId ?? '',
+                    line.serviceCategory || '', line.originCountry || '', line.originCity || '',
+                    line.destinationCity || '', line.routeDescription || '', line.fareClass || ''
+                ].join('|');
+                if (!uniqueRuleReqs.has(cacheKey)) {
+                    uniqueRuleReqs.set(cacheKey, {
+                        cacheKey,
+                        invoiceDate: line.invoiceDate,
+                        sellerId,
+                        classificationId,
+                        airlineCode: line.airlineCode,
+                        airlineNation: line.airlineNation,
+                        zeusConceptCode: line.zeusConceptCode,
+                        korexProductId: line.korexProductId,
+                        serviceCategory: line.serviceCategory,
+                        originCountry: line.originCountry,
+                        originCity: line.originCity,
+                        destinationCity: line.destinationCity,
+                        routeDescription: line.routeDescription,
+                        fareClass: line.fareClass
+                    });
+                }
             }
+            return { line, matchedSeller, sellerId, classificationId, existing, isLiquidated, isManualEdited, cacheKey };
+        });
 
-            if (existing && (existing.liquidationStatus === 'LIQUIDADA_VALOR' || existing.liquidationStatus === 'LIQUIDADA_CERO')) {
+        const ruleResultByKey = new Map<string, { ruleId: number | null; appliedPercent: number }>();
+        const evalList = Array.from(uniqueRuleReqs.values());
+        const RULE_CHUNK = 20;
+        for (let i = 0; i < evalList.length; i += RULE_CHUNK) {
+            const chunk = evalList.slice(i, i + RULE_CHUNK);
+            await Promise.all(chunk.map(async (item) => {
+                let ruleId: number | null = null;
+                let appliedPercent = 0;
+                if (sqlMode) {
+                    const res = await mssqlPool.request()
+                        .input('p_sale_date', item.invoiceDate)
+                        .input('p_seller_id', item.sellerId)
+                        .input('p_classification_id', item.classificationId)
+                        .input('p_airline_code', item.airlineCode)
+                        .input('p_airline_nationality', item.airlineNation)
+                        .input('p_zeus_concept_code', item.zeusConceptCode)
+                        .input('p_korex_product_id', item.korexProductId)
+                        .input('p_service_category', item.serviceCategory)
+                        .input('p_origin_country', item.originCountry)
+                        .input('p_origin_city', item.originCity)
+                        .input('p_destination_city', item.destinationCity)
+                        .input('p_route_pattern', item.routeDescription)
+                        .input('p_fare_class', item.fareClass)
+                        .execute('dbo.spComisionResolverRegla');
+                    const row = res.recordset?.[0];
+                    if (row) {
+                        ruleId = row.rule_id ?? null;
+                        appliedPercent = Number(row.commission_percent || 0);
+                    }
+                } else {
+                    const rows = await executePostgresQuery(
+                        `SELECT * FROM public.fnComisionResolverRegla($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+                        [
+                            item.invoiceDate, item.sellerId, item.classificationId, item.airlineCode, item.airlineNation,
+                            item.zeusConceptCode, item.korexProductId, item.serviceCategory, item.originCountry,
+                            item.originCity, item.destinationCity, item.routeDescription, item.fareClass
+                        ]
+                    );
+                    const row = rows?.[0];
+                    if (row) {
+                        ruleId = row.rule_id ?? null;
+                        appliedPercent = Number(row.commission_percent || 0);
+                    }
+                }
+                ruleResultByKey.set(item.cacheKey, { ruleId, appliedPercent });
+            }));
+        }
+
+        // 3. Clasificar cambios: solo actualizar si cambió algo, e insertar nuevos en lote
+        const toUpdateLiquidated: { id: number; portfolioStatus: string; pendingBalance: number; totalInvoice: number }[] = [];
+        const toUpdatePending: any[] = [];
+        const toInsert: any[] = [];
+
+        for (const m of lineMeta) {
+            const { line, matchedSeller, sellerId, classificationId, existing, isLiquidated, isManualEdited, cacheKey } = m;
+
+            if (isLiquidated && existing) {
                 if (
                     existing.portfolioStatus !== line.portfolioStatus ||
                     Math.abs(Number(existing.pendingBalance || 0) - line.pendingBalance) > 0.01 ||
                     Math.abs(Number(existing.totalInvoice || 0) - line.totalInvoice) > 0.01
                 ) {
-                    if (sqlMode) {
-                        await mssqlPool.request()
-                            .input('id', existing.id)
-                            .input('ps', line.portfolioStatus)
-                            .input('pb', line.pendingBalance)
-                            .input('ti', line.totalInvoice)
-                            .query(`UPDATE dbo.[CommissionOperation] SET portfolioStatus = @ps, pendingBalance = @pb, totalInvoice = @ti, updatedAt = GETDATE() WHERE id = @id`);
-                    } else {
-                        await prisma.commissionOperation.update({
-                            where: { id: existing.id },
-                            data: { portfolioStatus: line.portfolioStatus, pendingBalance: line.pendingBalance, totalInvoice: line.totalInvoice, updatedAt: new Date() }
-                        });
-                    }
+                    toUpdateLiquidated.push({
+                        id: Number(existing.id),
+                        portfolioStatus: line.portfolioStatus,
+                        pendingBalance: line.pendingBalance,
+                        totalInvoice: line.totalInvoice
+                    });
                 }
                 continue;
             }
 
-            let ruleId: number | null = null;
-            let appliedPercent = 0;
-
-            if (sqlMode) {
-                const res = await mssqlPool.request()
-                    .input('p_sale_date', line.invoiceDate)
-                    .input('p_seller_id', sellerId)
-                    .input('p_classification_id', classificationId)
-                    .input('p_airline_code', line.airlineCode)
-                    .input('p_airline_nationality', line.airlineNation)
-                    .input('p_zeus_concept_code', line.zeusConceptCode)
-                    .input('p_korex_product_id', line.korexProductId)
-                    .input('p_service_category', line.serviceCategory)
-                    .input('p_origin_country', line.originCountry)
-                    .input('p_origin_city', line.originCity)
-                    .input('p_destination_city', line.destinationCity)
-                    .input('p_route_pattern', line.routeDescription)
-                    .input('p_fare_class', line.fareClass)
-                    .execute('dbo.spComisionResolverRegla');
-                const row = res.recordset?.[0];
-                if (row) {
-                    ruleId = row.rule_id ?? null;
-                    appliedPercent = Number(row.commission_percent || 0);
-                }
-            } else {
-                const rows = await executePostgresQuery(
-                    `SELECT * FROM public.fnComisionResolverRegla($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-                    [
-                        line.invoiceDate, sellerId, classificationId, line.airlineCode, line.airlineNation,
-                        line.zeusConceptCode, line.korexProductId, line.serviceCategory, line.originCountry,
-                        line.originCity, line.destinationCity, line.routeDescription, line.fareClass
-                    ]
-                );
-                const row = rows?.[0];
-                if (row) {
-                    ruleId = row.rule_id ?? null;
-                    appliedPercent = Number(row.commission_percent || 0);
-                }
-            }
-
-            const commissionAmount = Number(((line.fareAmount * appliedPercent) / 100).toFixed(2));
+            const resolved = cacheKey ? (ruleResultByKey.get(cacheKey) || { ruleId: null, appliedPercent: 0 }) : { ruleId: null, appliedPercent: 0 };
+            const effectivePercent = isManualEdited && existing ? Number(existing.appliedPercent || 0) : resolved.appliedPercent;
+            const effectiveRuleId = isManualEdited && existing ? (existing.appliedRuleId ?? null) : resolved.ruleId;
+            const commissionAmount = Number(((line.fareAmount * effectivePercent) / 100).toFixed(2));
             const sName = matchedSeller?.name || line.sellerName;
 
             if (existing) {
-                if (sqlMode) {
-                    await mssqlPool.request()
-                        .input('id', existing.id)
+                const changed =
+                    (existing.sellerId ?? null) !== sellerId ||
+                    (existing.classificationId ?? null) !== classificationId ||
+                    (existing.airlineCode || null) !== (line.airlineCode || null) ||
+                    (existing.zeusConceptCode || null) !== (line.zeusConceptCode || null) ||
+                    (existing.originCountry || null) !== (line.originCountry || null) ||
+                    (existing.routeDescription || null) !== (line.routeDescription || null) ||
+                    (existing.serviceCategory || null) !== (line.serviceCategory || null) ||
+                    (existing.ticketOrService || null) !== (line.ticketOrService || null) ||
+                    (existing.passengerName || null) !== (line.passengerName || null) ||
+                    (existing.providerName || null) !== (line.providerName || null) ||
+                    existing.portfolioStatus !== line.portfolioStatus ||
+                    (existing.appliedRuleId ?? null) !== effectiveRuleId ||
+                    Math.abs(Number(existing.fareAmount || 0) - line.fareAmount) > 0.01 ||
+                    Math.abs(Number(existing.totalInvoice || 0) - line.totalInvoice) > 0.01 ||
+                    Math.abs(Number(existing.pendingBalance || 0) - line.pendingBalance) > 0.01 ||
+                    Math.abs(Number(existing.appliedPercent || 0) - effectivePercent) > 0.0001 ||
+                    Math.abs(Number(existing.commissionAmount || 0) - commissionAmount) > 0.01;
+
+                if (changed) {
+                    toUpdatePending.push({
+                        id: Number(existing.id),
+                        line,
+                        sellerId,
+                        sName,
+                        classificationId,
+                        effectiveRuleId,
+                        effectivePercent,
+                        commissionAmount
+                    });
+                }
+            } else {
+                toInsert.push({
+                    operationKey: line.operationKey,
+                    sourceSystem: line.sourceSystem,
+                    sourceInvoiceId: line.sourceInvoiceId,
+                    sourceLineId: line.sourceLineId,
+                    invoiceNumber: line.invoiceNumber,
+                    invoiceDate: line.invoiceDate,
+                    ticketOrService: line.ticketOrService,
+                    passengerName: line.passengerName,
+                    providerName: line.providerName,
+                    airlineCode: line.airlineCode,
+                    airlineNation: line.airlineNation,
+                    originCity: line.originCity,
+                    destinationCity: line.destinationCity,
+                    originCountry: line.originCountry,
+                    routeDescription: line.routeDescription,
+                    fareClass: line.fareClass,
+                    serviceCategory: line.serviceCategory,
+                    serviceTypeName: line.serviceTypeName,
+                    zeusConceptCode: line.zeusConceptCode,
+                    korexProductId: line.korexProductId,
+                    sellerId,
+                    sellerCode: line.sellerCode,
+                    sellerName: sName,
+                    classificationId,
+                    fareAmount: line.fareAmount,
+                    totalInvoice: line.totalInvoice,
+                    pendingBalance: line.pendingBalance,
+                    portfolioStatus: line.portfolioStatus,
+                    appliedRuleId: effectiveRuleId,
+                    appliedPercent: effectivePercent,
+                    commissionAmount,
+                    liquidationStatus: 'PENDIENTE',
+                    paymentStatus: 'NO_APLICA'
+                });
+            }
+        }
+
+        const WRITE_CHUNK = 20;
+        for (let i = 0; i < toUpdateLiquidated.length; i += WRITE_CHUNK) {
+            const chunk = toUpdateLiquidated.slice(i, i + WRITE_CHUNK);
+            await Promise.all(chunk.map(item =>
+                sqlMode
+                    ? mssqlPool.request()
+                        .input('id', item.id)
+                        .input('ps', item.portfolioStatus)
+                        .input('pb', item.pendingBalance)
+                        .input('ti', item.totalInvoice)
+                        .query(`UPDATE dbo.[CommissionOperation] SET portfolioStatus = @ps, pendingBalance = @pb, totalInvoice = @ti, updatedAt = GETDATE() WHERE id = @id`)
+                    : prisma.commissionOperation.update({
+                        where: { id: item.id },
+                        data: { portfolioStatus: item.portfolioStatus, pendingBalance: item.pendingBalance, totalInvoice: item.totalInvoice, updatedAt: new Date() }
+                    })
+            ));
+        }
+
+        for (let i = 0; i < toUpdatePending.length; i += WRITE_CHUNK) {
+            const chunk = toUpdatePending.slice(i, i + WRITE_CHUNK);
+            await Promise.all(chunk.map(({ id, line, sellerId, sName, classificationId, effectiveRuleId, effectivePercent, commissionAmount }) =>
+                sqlMode
+                    ? mssqlPool.request()
+                        .input('id', id)
                         .input('sellerId', sellerId)
                         .input('sellerCode', line.sellerCode)
                         .input('sellerName', sName)
                         .input('classificationId', classificationId)
-                        .input('serviceTypeName', line.serviceTypeName)
-                        .input('fareAmount', line.fareAmount)
-                        .input('totalInvoice', line.totalInvoice)
-                        .input('pendingBalance', line.pendingBalance)
-                        .input('portfolioStatus', line.portfolioStatus)
-                        .input('appliedRuleId', ruleId)
-                        .input('serviceCategory', line.serviceCategory)
-                        .input('appliedPercent', appliedPercent)
-                        .input('commissionAmount', commissionAmount)
-                        .query(`
-                            UPDATE dbo.[CommissionOperation]
-                            SET sellerId=@sellerId, sellerCode=@sellerCode, sellerName=@sellerName, classificationId=@classificationId,
-                                serviceCategory=@serviceCategory, serviceTypeName=@serviceTypeName, fareAmount=@fareAmount, totalInvoice=@totalInvoice, pendingBalance=@pendingBalance,
-                                portfolioStatus=@portfolioStatus, appliedRuleId=@appliedRuleId, appliedPercent=@appliedPercent,
-                                commissionAmount=@commissionAmount, calculatedAt=GETDATE(), updatedAt=GETDATE()
-                            WHERE id=@id
-                        `);
-                } else {
-                    await prisma.commissionOperation.update({
-                        where: { id: existing.id },
-                        data: {
-                            sellerId, sellerCode: line.sellerCode, sellerName: sName, classificationId,
-                            serviceCategory: line.serviceCategory, serviceTypeName: line.serviceTypeName,
-                            fareAmount: line.fareAmount, totalInvoice: line.totalInvoice, pendingBalance: line.pendingBalance,
-                            portfolioStatus: line.portfolioStatus, appliedRuleId: ruleId, appliedPercent,
-                            commissionAmount, calculatedAt: new Date()
-                        }
-                    });
-                }
-            } else {
-                if (sqlMode) {
-                    await mssqlPool.request()
-                        .input('operationKey', line.operationKey)
-                        .input('sourceSystem', line.sourceSystem)
-                        .input('sourceInvoiceId', line.sourceInvoiceId)
-                        .input('sourceLineId', line.sourceLineId)
-                        .input('invoiceNumber', line.invoiceNumber)
-                        .input('invoiceDate', line.invoiceDate)
                         .input('ticketOrService', line.ticketOrService)
                         .input('passengerName', line.passengerName)
                         .input('providerName', line.providerName)
                         .input('airlineCode', line.airlineCode)
-                        .input('airlineNation', line.airlineNation)
                         .input('originCity', line.originCity)
                         .input('destinationCity', line.destinationCity)
-                        .input('originCountry', line.originCountry)
                         .input('routeDescription', line.routeDescription)
                         .input('fareClass', line.fareClass)
-                        .input('serviceCategory', line.serviceCategory)
                         .input('serviceTypeName', line.serviceTypeName)
                         .input('zeusConceptCode', line.zeusConceptCode)
-                        .input('korexProductId', line.korexProductId)
-                        .input('sellerId', sellerId)
-                        .input('sellerCode', line.sellerCode)
-                        .input('sellerName', sName)
-                        .input('classificationId', classificationId)
+                        .input('originCountry', line.originCountry)
+                        .input('airlineNation', line.airlineNation)
                         .input('fareAmount', line.fareAmount)
                         .input('totalInvoice', line.totalInvoice)
                         .input('pendingBalance', line.pendingBalance)
                         .input('portfolioStatus', line.portfolioStatus)
-                        .input('appliedRuleId', ruleId)
-                        .input('appliedPercent', appliedPercent)
+                        .input('appliedRuleId', effectiveRuleId)
+                        .input('serviceCategory', line.serviceCategory)
+                        .input('appliedPercent', effectivePercent)
                         .input('commissionAmount', commissionAmount)
                         .query(`
-                            INSERT INTO dbo.[CommissionOperation] (
-                                operationKey, sourceSystem, sourceInvoiceId, sourceLineId, invoiceNumber, invoiceDate,
-                                ticketOrService, passengerName, providerName, airlineCode, airlineNation, originCity,
-                                destinationCity, originCountry, routeDescription, fareClass, serviceCategory, serviceTypeName, zeusConceptCode,
-                                korexProductId, sellerId, sellerCode, sellerName, classificationId, fareAmount, totalInvoice,
-                                pendingBalance, portfolioStatus, appliedRuleId, appliedPercent, commissionAmount,
-                                liquidationStatus, paymentStatus, calculatedAt, createdAt, updatedAt
-                            ) VALUES (
-                                @operationKey, @sourceSystem, @sourceInvoiceId, @sourceLineId, @invoiceNumber, @invoiceDate,
-                                @ticketOrService, @passengerName, @providerName, @airlineCode, @airlineNation, @originCity,
-                                @destinationCity, @originCountry, @routeDescription, @fareClass, @serviceCategory, @serviceTypeName, @zeusConceptCode,
-                                @korexProductId, @sellerId, @sellerCode, @sellerName, @classificationId, @fareAmount, @totalInvoice,
-                                @pendingBalance, @portfolioStatus, @appliedRuleId, @appliedPercent, @commissionAmount,
-                                'PENDIENTE', 'NO_APLICA', GETDATE(), GETDATE(), GETDATE()
-                            )
-                        `);
-                } else {
-                    await prisma.commissionOperation.create({
+                            UPDATE dbo.[CommissionOperation]
+                            SET sellerId=@sellerId, sellerCode=@sellerCode, sellerName=@sellerName, classificationId=@classificationId,
+                                ticketOrService=@ticketOrService, passengerName=@passengerName, providerName=@providerName,
+                                airlineCode=@airlineCode, originCity=@originCity, destinationCity=@destinationCity,
+                                routeDescription=@routeDescription, fareClass=@fareClass,
+                                serviceCategory=@serviceCategory, serviceTypeName=@serviceTypeName, zeusConceptCode=@zeusConceptCode,
+                                originCountry=@originCountry, airlineNation=@airlineNation,
+                                fareAmount=@fareAmount, totalInvoice=@totalInvoice, pendingBalance=@pendingBalance,
+                                portfolioStatus=@portfolioStatus, appliedRuleId=@appliedRuleId, appliedPercent=@appliedPercent,
+                                commissionAmount=@commissionAmount, calculatedAt=GETDATE(), updatedAt=GETDATE()
+                            WHERE id=@id
+                        `)
+                    : prisma.commissionOperation.update({
+                        where: { id },
                         data: {
-                            operationKey: line.operationKey, sourceSystem: line.sourceSystem,
-                            sourceInvoiceId: line.sourceInvoiceId, sourceLineId: line.sourceLineId,
-                            invoiceNumber: line.invoiceNumber, invoiceDate: line.invoiceDate,
-                            ticketOrService: line.ticketOrService, passengerName: line.passengerName,
-                            providerName: line.providerName, airlineCode: line.airlineCode,
-                            airlineNation: line.airlineNation, originCity: line.originCity,
-                            destinationCity: line.destinationCity, originCountry: line.originCountry,
+                            sellerId, sellerCode: line.sellerCode, sellerName: sName, classificationId,
+                            ticketOrService: line.ticketOrService, passengerName: line.passengerName, providerName: line.providerName,
+                            airlineCode: line.airlineCode, originCity: line.originCity, destinationCity: line.destinationCity,
                             routeDescription: line.routeDescription, fareClass: line.fareClass,
                             serviceCategory: line.serviceCategory, serviceTypeName: line.serviceTypeName,
-                            zeusConceptCode: line.zeusConceptCode,
-                            korexProductId: line.korexProductId, sellerId, sellerCode: line.sellerCode,
-                            sellerName: sName, classificationId, fareAmount: line.fareAmount,
-                            totalInvoice: line.totalInvoice, pendingBalance: line.pendingBalance,
-                            portfolioStatus: line.portfolioStatus, appliedRuleId: ruleId, appliedPercent,
-                            commissionAmount, liquidationStatus: 'PENDIENTE', paymentStatus: 'NO_APLICA'
+                            zeusConceptCode: line.zeusConceptCode, originCountry: line.originCountry, airlineNation: line.airlineNation,
+                            fareAmount: line.fareAmount, totalInvoice: line.totalInvoice, pendingBalance: line.pendingBalance,
+                            portfolioStatus: line.portfolioStatus, appliedRuleId: effectiveRuleId, appliedPercent: effectivePercent,
+                            commissionAmount, calculatedAt: new Date()
                         }
-                    });
+                    })
+            ));
+        }
+
+        if (toInsert.length > 0) {
+            if (!sqlMode) {
+                for (let i = 0; i < toInsert.length; i += 200) {
+                    const chunk = toInsert.slice(i, i + 200);
+                    await prisma.commissionOperation.createMany({ data: chunk, skipDuplicates: true });
+                }
+            } else {
+                for (let i = 0; i < toInsert.length; i += WRITE_CHUNK) {
+                    const chunk = toInsert.slice(i, i + WRITE_CHUNK);
+                    await Promise.all(chunk.map(row =>
+                        mssqlPool.request()
+                            .input('operationKey', row.operationKey)
+                            .input('sourceSystem', row.sourceSystem)
+                            .input('sourceInvoiceId', row.sourceInvoiceId)
+                            .input('sourceLineId', row.sourceLineId)
+                            .input('invoiceNumber', row.invoiceNumber)
+                            .input('invoiceDate', row.invoiceDate)
+                            .input('ticketOrService', row.ticketOrService)
+                            .input('passengerName', row.passengerName)
+                            .input('providerName', row.providerName)
+                            .input('airlineCode', row.airlineCode)
+                            .input('airlineNation', row.airlineNation)
+                            .input('originCity', row.originCity)
+                            .input('destinationCity', row.destinationCity)
+                            .input('originCountry', row.originCountry)
+                            .input('routeDescription', row.routeDescription)
+                            .input('fareClass', row.fareClass)
+                            .input('serviceCategory', row.serviceCategory)
+                            .input('serviceTypeName', row.serviceTypeName)
+                            .input('zeusConceptCode', row.zeusConceptCode)
+                            .input('korexProductId', row.korexProductId)
+                            .input('sellerId', row.sellerId)
+                            .input('sellerCode', row.sellerCode)
+                            .input('sellerName', row.sellerName)
+                            .input('classificationId', row.classificationId)
+                            .input('fareAmount', row.fareAmount)
+                            .input('totalInvoice', row.totalInvoice)
+                            .input('pendingBalance', row.pendingBalance)
+                            .input('portfolioStatus', row.portfolioStatus)
+                            .input('appliedRuleId', row.appliedRuleId)
+                            .input('appliedPercent', row.appliedPercent)
+                            .input('commissionAmount', row.commissionAmount)
+                            .query(`
+                                INSERT INTO dbo.[CommissionOperation] (
+                                    operationKey, sourceSystem, sourceInvoiceId, sourceLineId, invoiceNumber, invoiceDate,
+                                    ticketOrService, passengerName, providerName, airlineCode, airlineNation, originCity,
+                                    destinationCity, originCountry, routeDescription, fareClass, serviceCategory, serviceTypeName, zeusConceptCode,
+                                    korexProductId, sellerId, sellerCode, sellerName, classificationId, fareAmount, totalInvoice,
+                                    pendingBalance, portfolioStatus, appliedRuleId, appliedPercent, commissionAmount,
+                                    liquidationStatus, paymentStatus, calculatedAt, createdAt, updatedAt
+                                ) VALUES (
+                                    @operationKey, @sourceSystem, @sourceInvoiceId, @sourceLineId, @invoiceNumber, @invoiceDate,
+                                    @ticketOrService, @passengerName, @providerName, @airlineCode, @airlineNation, @originCity,
+                                    @destinationCity, @originCountry, @routeDescription, @fareClass, @serviceCategory, @serviceTypeName, @zeusConceptCode,
+                                    @korexProductId, @sellerId, @sellerCode, @sellerName, @classificationId, @fareAmount, @totalInvoice,
+                                    @pendingBalance, @portfolioStatus, @appliedRuleId, @appliedPercent, @commissionAmount,
+                                    'PENDIENTE', 'NO_APLICA', GETDATE(), GETDATE(), GETDATE()
+                                )
+                            `)
+                    ));
                 }
             }
         }
@@ -782,3 +1114,177 @@ export async function syncAndEvaluateOperations(dateFrom?: string | null, dateTo
         synced: rawLines.length
     };
 }
+
+/**
+ * Re-evalúa las operaciones en estado PENDIENTE contra las reglas de comisión vigentes
+ * (respetando ediciones manuales registradas en CommissionAuditLog), para que en pantalla
+ * siempre se muestre el % y el valor de comisión calculados antes de liquidar.
+ */
+export async function reevaluatePendingOperations(filters?: {
+    dateFrom?: string | null;
+    dateTo?: string | null;
+    sellerId?: string | number | null;
+    classificationId?: string | number | null;
+}): Promise<number> {
+    const sqlMode = isSQLServerMode();
+    let updatedCount = 0;
+
+    if (sqlMode) {
+        const pool = await getSQLServerConnection();
+        try {
+            const req = pool.request();
+            let where = `WHERE liquidationStatus = 'PENDIENTE'`;
+            if (filters?.dateFrom) {
+                req.input('dateFrom', new Date(`${String(filters.dateFrom).slice(0, 10)}T00:00:00`));
+                where += ` AND invoiceDate >= @dateFrom`;
+            }
+            if (filters?.dateTo) {
+                req.input('dateTo', new Date(`${String(filters.dateTo).slice(0, 10)}T23:59:59`));
+                where += ` AND invoiceDate <= @dateTo`;
+            }
+            if (filters?.sellerId) {
+                req.input('sellerId', Number(filters.sellerId));
+                where += ` AND sellerId = @sellerId`;
+            }
+            if (filters?.classificationId) {
+                req.input('classificationId', Number(filters.classificationId));
+                where += ` AND classificationId = @classificationId`;
+            }
+
+            const [opsRes, manRes] = await Promise.all([
+                req.query(`SELECT * FROM dbo.[CommissionOperation] ${where}`),
+                pool.request().query(`
+                    SELECT DISTINCT TRY_CAST(entityId AS INT) AS opId
+                    FROM dbo.[CommissionAuditLog]
+                    WHERE entityType = 'CommissionOperation' AND operation = 'EDIT_PERCENT_MANUAL' AND TRY_CAST(entityId AS INT) IS NOT NULL
+                `)
+            ]);
+
+            const manualEditedIds = new Set<number>((manRes.recordset || []).map((r: any) => Number(r.opId)));
+            const pendingOps = (opsRes.recordset || []).filter((op: any) => !manualEditedIds.has(Number(op.id)));
+            const CHUNK_SIZE = 15;
+            for (let i = 0; i < pendingOps.length; i += CHUNK_SIZE) {
+                const chunk = pendingOps.slice(i, i + CHUNK_SIZE);
+                const results = await Promise.all(chunk.map(async (op: any) => {
+                    const effectiveOriginCountry =
+                        op.serviceCategory === 'TARIFA_ADMIN' && String(op.zeusConceptCode || '').toUpperCase() === 'TAO'
+                            ? 'COLOMBIA'
+                            : (op.originCountry || null);
+
+                    const res = await pool.request()
+                        .input('p_sale_date', op.invoiceDate)
+                        .input('p_seller_id', op.sellerId ?? null)
+                        .input('p_classification_id', op.classificationId ?? null)
+                        .input('p_airline_code', op.airlineCode || null)
+                        .input('p_airline_nationality', op.airlineNation || null)
+                        .input('p_zeus_concept_code', op.zeusConceptCode || null)
+                        .input('p_korex_product_id', op.korexProductId ?? null)
+                        .input('p_service_category', op.serviceCategory || null)
+                        .input('p_origin_country', effectiveOriginCountry)
+                        .input('p_origin_city', op.originCity || null)
+                        .input('p_destination_city', op.destinationCity || null)
+                        .input('p_route_pattern', op.routeDescription || null)
+                        .input('p_fare_class', op.fareClass || null)
+                        .execute('dbo.spComisionResolverRegla');
+
+                    const row = res.recordset?.[0];
+                    const newRuleId = row?.rule_id ?? null;
+                    const newPercent = Number(row?.commission_percent || 0);
+                    const newAmount = Number(((Number(op.fareAmount || 0) * newPercent) / 100).toFixed(2));
+
+                    if (
+                        (op.appliedRuleId ?? null) !== newRuleId ||
+                        Math.abs(Number(op.appliedPercent || 0) - newPercent) > 0.0001 ||
+                        Math.abs(Number(op.commissionAmount || 0) - newAmount) > 0.01 ||
+                        (op.originCountry || null) !== effectiveOriginCountry
+                    ) {
+                        await pool.request()
+                            .input('id', op.id)
+                            .input('ruleId', newRuleId)
+                            .input('pct', newPercent)
+                            .input('amt', newAmount)
+                            .input('originCountry', effectiveOriginCountry)
+                            .query(`
+                                UPDATE dbo.[CommissionOperation]
+                                SET appliedRuleId = @ruleId,
+                                    appliedPercent = @pct,
+                                    commissionAmount = @amt,
+                                    originCountry = @originCountry,
+                                    calculatedAt = GETDATE(),
+                                    updatedAt = GETDATE()
+                                WHERE id = @id
+                            `);
+                        return 1;
+                    }
+                    return 0;
+                }));
+                updatedCount += results.reduce((acc: number, v: number) => acc + v, 0);
+            }
+        } finally {
+            await pool.close();
+        }
+    } else {
+        const where: any = { liquidationStatus: 'PENDIENTE' };
+        if (filters?.dateFrom || filters?.dateTo) {
+            where.invoiceDate = {};
+            if (filters.dateFrom) where.invoiceDate.gte = new Date(`${String(filters.dateFrom).slice(0, 10)}T00:00:00`);
+            if (filters.dateTo) where.invoiceDate.lte = new Date(`${String(filters.dateTo).slice(0, 10)}T23:59:59`);
+        }
+        if (filters?.sellerId) where.sellerId = Number(filters.sellerId);
+        if (filters?.classificationId) where.classificationId = Number(filters.classificationId);
+
+        const [ops, manRows] = await Promise.all([
+            prisma.commissionOperation.findMany({ where }),
+            executePostgresQuery(
+                `SELECT DISTINCT CAST("entityId" AS INTEGER) AS "opId" FROM public."CommissionAuditLog" WHERE "entityType" = 'CommissionOperation' AND "operation" = 'EDIT_PERCENT_MANUAL' AND "entityId" ~ '^[0-9]+$'`,
+                []
+            )
+        ]);
+
+        const manualEditedIds = new Set<number>((manRows || []).map((r: any) => Number(r.opId)));
+        for (const op of ops) {
+            if (manualEditedIds.has(Number(op.id))) continue;
+
+            const effectiveOriginCountry =
+                op.serviceCategory === 'TARIFA_ADMIN' && String(op.zeusConceptCode || '').toUpperCase() === 'TAO'
+                    ? 'COLOMBIA'
+                    : (op.originCountry || null);
+
+            const rows = await executePostgresQuery(
+                `SELECT * FROM public.fnComisionResolverRegla($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+                [
+                    op.invoiceDate, op.sellerId ?? null, op.classificationId ?? null, op.airlineCode || null,
+                    op.airlineNation || null, op.zeusConceptCode || null, op.korexProductId ?? null,
+                    op.serviceCategory || null, effectiveOriginCountry, op.originCity || null,
+                    op.destinationCity || null, op.routeDescription || null, op.fareClass || null
+                ]
+            );
+            const row = rows?.[0];
+            const newRuleId = row?.rule_id ?? null;
+            const newPercent = Number(row?.commission_percent || 0);
+            const newAmount = Number(((Number(op.fareAmount || 0) * newPercent) / 100).toFixed(2));
+
+            if (
+                (op.appliedRuleId ?? null) !== newRuleId ||
+                Math.abs(Number(op.appliedPercent || 0) - newPercent) > 0.0001 ||
+                Math.abs(Number(op.commissionAmount || 0) - newAmount) > 0.01 ||
+                (op.originCountry || null) !== effectiveOriginCountry
+            ) {
+                await prisma.commissionOperation.update({
+                    where: { id: op.id },
+                    data: {
+                        appliedRuleId: newRuleId,
+                        appliedPercent: newPercent,
+                        commissionAmount: newAmount,
+                        originCountry: effectiveOriginCountry,
+                        calculatedAt: new Date()
+                    }
+                });
+                updatedCount++;
+            }
+        }
+    }
+
+    return updatedCount;
+}
+

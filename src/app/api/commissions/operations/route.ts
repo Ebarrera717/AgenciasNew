@@ -24,7 +24,14 @@ export async function GET(req: NextRequest) {
         }
 
         const config = await getCommissionSourceConfig();
-        const { user, canViewAll, canEditPercent } = await getUserPermissionsContext(userId);
+        const { user, canViewAll, canEditPercent, isCommissionsModuleActive, canAccessCommissions } = await getUserPermissionsContext(userId);
+
+        if (!isCommissionsModuleActive) {
+            return NextResponse.json({ message: 'El módulo de Comisiones se encuentra desactivado en la configuración general del sistema.' }, { status: 403 });
+        }
+        if (!canAccessCommissions) {
+            return NextResponse.json({ message: 'Su usuario no tiene habilitado el acceso al módulo de Comisiones.' }, { status: 403 });
+        }
 
         let effectiveSellerId: string | null = searchParams.get('sellerId') || null;
         if (!canViewAll) {

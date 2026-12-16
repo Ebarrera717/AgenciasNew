@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireActingUserId, MissingActingUserError } from '@/lib/acting-user';
 import { listSellersWithClassification, updateSellerClassification } from '@/lib/commissions-db';
+import { reevaluatePendingOperations } from '@/lib/commissions-engine';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,13 @@ export async function PATCH(req: NextRequest) {
         if (!body.id) {
             return NextResponse.json({ message: 'ID de vendedor requerido.' }, { status: 400 });
         }
-        return NextResponse.json(await updateSellerClassification(userId, body));
+        const updated = await updateSellerClassification(userId, body);
+        try {
+            await reevaluatePendingOperations({ sellerId: Number(body.id) });
+        } catch (reevalErr: any) {
+            console.warn('[COMMISSIONS_SELLER_REEVAL] Advertencia re-evaluando pendientes:', reevalErr?.message || reevalErr);
+        }
+        return NextResponse.json(updated);
     } catch (error: any) {
         if (error instanceof MissingActingUserError) return NextResponse.json({ message: error.message }, { status: 401 });
         return NextResponse.json({ message: error.message || 'Error actualizando vendedor' }, { status: 500 });

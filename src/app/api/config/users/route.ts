@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
             try {
                 pool = await getSQLServerConnection();
                 const res = await pool.request().query(`
-                    SELECT u.[id], u.[name], u.[email], u.[passwordHash], u.[roleId], u.[branchId], u.[implantId], u.[ticketPrinterId], u.[canEditReports], u.[isActive],
+                    SELECT u.[id], u.[name], u.[email], u.[passwordHash], u.[roleId], u.[branchId], u.[implantId], u.[ticketPrinterId], u.[canEditReports], ISNULL(u.[canAccessCommissions], 0) AS [canAccessCommissions], u.[isActive],
                            CASE WHEN u.[isActive] = 1 THEN 0 ELSE 1 END AS [inactive],
                            r.[name] AS role_name, b.[name] AS branch_name
                     FROM dbo.[User] u
@@ -24,6 +24,7 @@ export async function GET(req: NextRequest) {
                 await pool.close();
                 const users = res.recordset.map((u: any) => ({
                     ...u,
+                    canAccessCommissions: Boolean(u.canAccessCommissions),
                     role: u.role_name ? { name: u.role_name } : null,
                     branch: u.branch_name ? { name: u.branch_name } : null
                 }));
@@ -137,13 +138,14 @@ export async function POST(req: NextRequest) {
                     .input('implantId', body.implantId ? parseInt(body.implantId) : null)
                     .input('ticketPrinterId', body.ticketPrinterId ? parseInt(body.ticketPrinterId) : null)
                     .input('canEditReports', body.canEditReports ? 1 : 0)
+                    .input('canAccessCommissions', body.canAccessCommissions ? 1 : 0)
                     .query(`
-                        INSERT INTO dbo.[User] ([name], [email], [passwordHash], [roleId], [branchId], [implantId], [ticketPrinterId], [canEditReports], [isActive])
+                        INSERT INTO dbo.[User] ([name], [email], [passwordHash], [roleId], [branchId], [implantId], [ticketPrinterId], [canEditReports], [canAccessCommissions], [isActive])
                         OUTPUT INSERTED.id
-                        VALUES (@name, @email, @passwordHash, @roleId, @branchId, @implantId, @ticketPrinterId, @canEditReports, 1)
+                        VALUES (@name, @email, @passwordHash, @roleId, @branchId, @implantId, @ticketPrinterId, @canEditReports, @canAccessCommissions, 1)
                     `);
                 await pool.close();
-                const user = { id: res.recordset[0]?.id, name: body.name, email: body.email, roleId: body.roleId };
+                const user = { id: res.recordset[0]?.id, name: body.name, email: body.email, roleId: body.roleId, canAccessCommissions: Boolean(body.canAccessCommissions) };
                 return NextResponse.json(user);
             } catch (err: any) {
                 if (pool) await pool.close();
@@ -163,7 +165,8 @@ export async function POST(req: NextRequest) {
                 branchId: body.branchId ? parseInt(body.branchId) : undefined,
                 implantId: body.implantId ? parseInt(body.implantId) : undefined,
                 ticketPrinterId: body.ticketPrinterId ? parseInt(body.ticketPrinterId) : undefined,
-                canEditReports: Boolean(body.canEditReports)
+                canEditReports: Boolean(body.canEditReports),
+                canAccessCommissions: Boolean(body.canAccessCommissions)
             }
         }) as any)
 
@@ -221,6 +224,7 @@ export async function PUT(req: NextRequest) {
                     .input('implantId', body.implantId ? parseInt(body.implantId) : null)
                     .input('ticketPrinterId', body.ticketPrinterId ? parseInt(body.ticketPrinterId) : null)
                     .input('canEditReports', body.canEditReports !== undefined ? (body.canEditReports ? 1 : 0) : 0)
+                    .input('canAccessCommissions', body.canAccessCommissions !== undefined ? (body.canAccessCommissions ? 1 : 0) : 0)
                     .input('isActive', isAct !== undefined ? (isAct ? 1 : 0) : 1);
 
                 if (pwdHash) {
@@ -229,7 +233,7 @@ export async function PUT(req: NextRequest) {
                         UPDATE dbo.[User]
                         SET [name] = @name, [email] = @email, [passwordHash] = @passwordHash, [roleId] = @roleId,
                             [branchId] = @branchId, [implantId] = @implantId, [ticketPrinterId] = @ticketPrinterId,
-                            [canEditReports] = @canEditReports, [isActive] = @isActive
+                            [canEditReports] = @canEditReports, [canAccessCommissions] = @canAccessCommissions, [isActive] = @isActive
                         WHERE [id] = @id
                     `);
                 } else {
@@ -237,12 +241,12 @@ export async function PUT(req: NextRequest) {
                         UPDATE dbo.[User]
                         SET [name] = @name, [email] = @email, [roleId] = @roleId,
                             [branchId] = @branchId, [implantId] = @implantId, [ticketPrinterId] = @ticketPrinterId,
-                            [canEditReports] = @canEditReports, [isActive] = @isActive
+                            [canEditReports] = @canEditReports, [canAccessCommissions] = @canAccessCommissions, [isActive] = @isActive
                         WHERE [id] = @id
                     `);
                 }
                 await pool.close();
-                const user = { id: body.id, name: body.name, email: body.email, roleId: body.roleId };
+                const user = { id: body.id, name: body.name, email: body.email, roleId: body.roleId, canAccessCommissions: Boolean(body.canAccessCommissions) };
                 return NextResponse.json(user);
             } catch (err: any) {
                 if (pool) await pool.close();
@@ -261,6 +265,7 @@ export async function PUT(req: NextRequest) {
             implantId: body.implantId ? parseInt(body.implantId) : null,
             ticketPrinterId: body.ticketPrinterId ? parseInt(body.ticketPrinterId) : null,
             canEditReports: body.canEditReports !== undefined ? Boolean(body.canEditReports) : undefined,
+            canAccessCommissions: body.canAccessCommissions !== undefined ? Boolean(body.canAccessCommissions) : undefined,
             isActive: isAct
         }
 

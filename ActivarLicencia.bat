@@ -7,6 +7,7 @@ echo ================================================================
 echo.
 
 node "%~dp0scripts\activar-licencia.js" %*
-
+set "LIC_RESULT=%ERRORLEVEL%"
 echo.
-pause
+if "%~1"=="" pause
+exit /b %LIC_RESULT

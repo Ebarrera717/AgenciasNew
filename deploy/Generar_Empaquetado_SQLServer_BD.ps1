@@ -46,6 +46,7 @@ if (Test-Path ".\scripts\generate_release_manifest.js") {
 }
 if (Test-Path ".\scripts\activar-licencia.js") {
     Copy-Item ".\scripts\activar-licencia.js" -Destination "$ReleaseDbDir\scripts\activar-licencia.js" -Force
+    Copy-Item ".\scripts\license-store.js" -Destination "$ReleaseDbDir\scripts\license-store.js" -Force -ErrorAction Stop
 }
 if (Test-Path ".\ActivarLicencia.bat") {
     Copy-Item ".\ActivarLicencia.bat" -Destination "$ReleaseDbDir\ActivarLicencia.bat" -Force

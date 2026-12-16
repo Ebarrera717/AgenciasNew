@@ -285,7 +285,11 @@ BEGIN
 		cd_TarjetasCreditoAirPlus VARCHAR(4),
 		ds_numerotarjetaAirPlus VARCHAR(25),
 		id_reserva INTEGER,
-		OrdenGrabacion INTEGER
+		OrdenGrabacion INTEGER,
+		in_edad INTEGER,
+		cd_acomodacion VARCHAR(100),
+		cd_tipoplan VARCHAR(100),
+		cd_tipohabitacion VARCHAR(100)
     ) ON COMMIT DROP;
 
 	CREATE TEMP TABLE IF NOT EXISTS itinerarios(
@@ -541,7 +545,8 @@ BEGIN
 		cd_Consecutivo_variablesadicionales, am_valor_total, ds_proveedores, 
 		id_FormasPagoAirPlus, cd_FormasPagoAirPlus, ds_FormasPagoAirPlus, 
 		id_TarjetasCreditoAirPlus, cd_TarjetasCreditoAirPlus, 
-		ds_numerotarjetaAirPlus, id_reserva, OrdenGrabacion
+		ds_numerotarjetaAirPlus, id_reserva, OrdenGrabacion,
+		in_edad, cd_acomodacion, cd_tipoplan, cd_tipohabitacion
     )
     SELECT
 		e.id AS id_factura,
@@ -562,7 +567,7 @@ BEGIN
         CASE WHEN pr.type='Tiquete' THEN pr.code ELSE '' END AS cd_tiquete,
         SUBSTRING(COALESCE(ep.descripcion, ''), 1, 500) AS ds_descrip,
         COALESCE(ep."inNationality", 1) AS in_nacionalidad,
-        '' AS cd_cencosto,
+        SUBSTRING(COALESCE(TRIM(ep."costCenter"), ''), 1, 16) AS cd_cencosto,
         '' AS cd_auxiliar,
         '' AS cd_item,
         COALESCE((
@@ -577,7 +582,7 @@ BEGIN
                       target_ct.type = 'PRINCIPAL' OR target_ct."isEditable" = false OR target_ct.code = 'TAR' OR target_ct.name ILIKE '%TARIFA%' OR target_ct.id = ep."mainTaxId"
                   ))
               )
-        ), 0) AS am_tarifa,
+        ), COALESCE(ep.price, 0) * COALESCE(NULLIF(ep.quantity, 0), 1)) AS am_tarifa,
         COALESCE((SELECT SUM(ipt."explicitAmount") FROM public."InvoicesProductTax" ipt JOIN public."ChargeAndTax" ct ON ct.id = ipt."chargeAndTaxId" WHERE ipt."invoiceProductId" = ep.id AND ct.code = 'IVA'), 0) AS am_iva,
         COALESCE((SELECT SUM(ipt."explicitAmount") FROM public."InvoicesProductTax" ipt JOIN public."ChargeAndTax" ct ON ct.id = ipt."chargeAndTaxId" WHERE ipt."invoiceProductId" = ep.id AND ct.code = 'TUA'), 0) AS am_tua,
         COALESCE((SELECT SUM(ipt."explicitAmount") FROM public."InvoicesProductTax" ipt JOIN public."ChargeAndTax" ct ON ct.id = ipt."chargeAndTaxId" WHERE ipt."invoiceProductId" = ep.id AND ct.code = 'CMB'), 0) AS am_comb,
@@ -591,7 +596,7 @@ BEGIN
             NULLIF(TRIM(epp."lastName"), ''),
             CASE WHEN epp.name IS NULL OR TRIM(epp.name) = '' THEN '' WHEN TRIM(epp.name) NOT LIKE '% %' THEN '' ELSE COALESCE(arr[2], '') END
         ), 1, 20) AS ds_paxape,
-		CASE WHEN TRIM(epp.name) LIKE '% %' THEN SUBSTRING(COALESCE(arr[3], ''), 1, 3)::char(3) ELSE ''::char(3) END AS ds_paxprefix,
+		COALESCE(NULLIF(SUBSTRING(TRIM(epp.prefix), 1, 3), ''), CASE WHEN TRIM(epp.name) LIKE '% %' THEN SUBSTRING(COALESCE(arr[3], ''), 1, 3) ELSE '' END, 'SR')::char(3) AS ds_paxprefix,
         '' AS cd_tourcode,
         0 AS NumTktConj,
         COALESCE(tt.code,'') AS cd_TipoTiquete,
@@ -606,9 +611,9 @@ BEGIN
         '' AS ds_lapsoviaje,
         '' AS cd_tktrevisado,
         '' AS cd_PasaportePax,
-        '' AS cd_pax_CC,
+        SUBSTRING(COALESCE(NULLIF(TRIM(epp.document), ''), ''), 1, 20) AS cd_pax_CC,
         0 AS am_PorFacParcial,
-        COALESCE(cardinality(arr), 1) AS in_cantpax,
+        CASE WHEN (COALESCE(ep."paxAdults", 0) + COALESCE(ep."paxChildren", 0)) > 0 THEN (COALESCE(ep."paxAdults", 0) + COALESCE(ep."paxChildren", 0)) ELSE 1 END AS in_cantpax,
         NULL AS Id_Precompra,
         '' AS cd_FormaPagoTAO,
         '' AS cd_TarjetaCreditoTAO,
@@ -620,7 +625,7 @@ BEGIN
         0 AS in_cuotasTarjetaTAO,
         COALESCE((SELECT pp.code FROM public."InvoicesProductPayment" ipp JOIN public."Payment" pp ON LOWER(pp."name") = LOWER(ipp."paymentMethod") WHERE ipp."invoiceProductId" = ep.id LIMIT 1), '') AS cd_FormasPago,
         COALESCE((SELECT cc.code FROM public."InvoicesProductPayment" ipp JOIN public."CreditCard" cc ON cc.id = ipp."creditCardId" WHERE ipp."invoiceProductId" = ep.id AND UPPER(ipp."paymentMethod") = 'TARJETA' LIMIT 1), '') AS cd_TarjetasCredito,
-        (ep.price * ep.quantity) AS am_fp1,
+        (COALESCE(ep.price, 0) * COALESCE(NULLIF(ep.quantity, 0), 1)) AS am_fp1,
 		COALESCE((SELECT cc.code FROM public."InvoicesProductPayment" ipp JOIN public."CreditCard" cc ON cc.id = ipp."creditCardId" WHERE ipp."invoiceProductId" = ep.id AND UPPER(ipp."paymentMethod") = 'TARJETA' LIMIT 1), '') AS ds_cc_code,
 		COALESCE((SELECT ipp."cardNumber" FROM public."InvoicesProductPayment" ipp WHERE ipp."invoiceProductId" = ep.id AND UPPER(ipp."paymentMethod") = 'TARJETA' LIMIT 1), '') AS ds_cc_number,
 		COALESCE((SELECT ipp."expirationDate" FROM public."InvoicesProductPayment" ipp WHERE ipp."invoiceProductId" = ep.id AND ipp."paymentMethod" = 'TARJETA' LIMIT 1), '') AS ds_cc_vence,
@@ -643,7 +648,13 @@ BEGIN
         COALESCE(tt.code,'') AS cd_TiposDocumento,
         CASE WHEN COALESCE(pre."nogds",'')<>'' THEN COALESCE(pre.code,'') ELSE 'BSP' END AS cd_entdist,
         COALESCE(pre.code,'') AS cd_entvend,
-        SUBSTRING(COALESCE(ep.destination, ''), 1, 3) AS cd_destino,
+        COALESCE((
+            SELECT SUBSTRING(TRIM(cty.code), 1, 3)
+            FROM public."Cities" cty
+            WHERE UPPER(TRIM(cty.code)) = UPPER(TRIM(COALESCE(ep.destination, '')))
+               OR UPPER(TRIM(cty.name)) = UPPER(TRIM(COALESCE(ep.destination, '')))
+            LIMIT 1
+        ), '') AS cd_destino,
         COALESCE(ep."checkInDate", e.date) AS dt_fechaexped,
         COALESCE(tp.code, '') AS cd_tiqueteadores,
         NULL AS id_gds,
@@ -652,7 +663,7 @@ BEGIN
         COALESCE(ep."reservationCode", '') AS ds_records,
         B'0' AS bl_NoCalcComision,
         B'0' AS bl_NoCalcIvaComision,
-        0 AS am_basecomisionable,
+        COALESCE((SELECT SUM(ipt."explicitAmount") FROM public."InvoicesProductTax" ipt WHERE ipt."invoiceProductId" = ep.id AND ipt."isMain" = true), COALESCE(ep.price, 0) * COALESCE(NULLIF(ep.quantity, 0), 1)) AS am_basecomisionable,
         0 AS am_porcomision,
         '' AS cd_tiposconceptfac,
         COALESCE(NULLIF(TRIM(pr."billingConcept"), ''), NULLIF(TRIM(pr.code), ''), '') AS cd_conceptofacturacion,
@@ -660,12 +671,11 @@ BEGIN
         SUBSTRING(COALESCE(
             NULLIF(TRIM(prov.code), ''),
             NULLIF(TRIM(prov."airlineCode"), ''),
-            (SELECT p_fb.code FROM public."Provider" p_fb WHERE p_fb.code IS NOT NULL AND TRIM(p_fb.code) <> '' ORDER BY p_fb.id ASC LIMIT 1),
-            '890100577'
+            ''
         ), 1, 25) AS cd_proveedores,
         SUBSTRING(COALESCE(NULLIF(TRIM(ep."servicios"), ''), NULLIF(TRIM(ep."descripcion"), ''), NULLIF(TRIM(pr.description), ''), ''), 1, 250) AS ds_servicio,
         (
-            COALESCE(ep.price, 0) +
+            (COALESCE(ep.price, 0) * COALESCE(NULLIF(ep.quantity, 0), 1)) +
             COALESCE((
                 SELECT SUM(ipt2."explicitAmount")
                 FROM public."InvoicesProductTax" ipt2
@@ -701,7 +711,11 @@ BEGIN
         '' AS cd_TarjetasCreditoAirPlus,
         '' AS ds_numerotarjetaAirPlus,
         NULL AS id_reserva,
-        NULL AS OrdenGrabacion
+        NULL AS OrdenGrabacion,
+        COALESCE(epp.age, 0) AS in_edad,
+        COALESCE(TRIM(ep.accommodation), '') AS cd_acomodacion,
+        COALESCE(TRIM(ep."planType"), '') AS cd_tipoplan,
+        COALESCE(TRIM(ep."roomType"), '') AS cd_tipohabitacion
     FROM public."InvoicesProduct" ep
 	JOIN public."Invoices" e ON ep."invoiceId" = e.id
 	JOIN public."Branch" b ON e."branchId" = b.id
@@ -771,11 +785,11 @@ BEGIN
             NULLIF(TRIM(p."firstName"), ''),
             CASE WHEN p.name IS NULL OR TRIM(p.name) = '' THEN '' WHEN TRIM(p.name) NOT LIKE '% %' THEN TRIM(p.name) ELSE COALESCE(arr[1], '') END
         ), 1, 30) AS ds_paxname,
-	    CASE WHEN TRIM(p.name) LIKE '% %' THEN SUBSTRING(COALESCE(arr[3], ''), 1, 3)::char(3) ELSE ''::char(3) END AS ds_paxprefix,
+	    COALESCE(NULLIF(SUBSTRING(TRIM(p.prefix), 1, 3), ''), CASE WHEN TRIM(p.name) LIKE '% %' THEN SUBSTRING(COALESCE(arr[3], ''), 1, 3) ELSE '' END, 'SR')::char(3) AS ds_paxprefix,
         '' AS ds_paxClasificacion,
         '' AS cd_voucherpax,
         COALESCE(p.document,'') AS cd_paxidentificacion, 
-        0 AS in_edad, 
+        COALESCE(p.age, 0) AS in_edad, 
         '' AS cd_tiquete
 	FROM (
 	    SELECT 
@@ -1010,19 +1024,19 @@ BEGIN
             3 AS in_tipoitem,
             'NCH' AS cd_TiposFacturacionHoteles,
             'Noches' AS ds_TiposFacturacionHoteles,
-            nh.calc_nights AS in_cantidad,
-            ROUND((nh.total_val / NULLIF(nh.calc_nights, 0))::numeric, 2) AS am_valor,
+            nh.eff_qty AS in_cantidad,
+            nh.unit_val AS am_valor,
             CASE 
                 WHEN NOT EXISTS (
                     SELECT 1 FROM public."InvoicesProductPayment" ipp 
                     WHERE ipp."invoiceProductId" = ep.id AND (LOWER(ipp."paymentMethod") LIKE '%tarjeta%' OR LOWER(ipp."paymentMethod") LIKE '%credito%')
-                ) THEN nh.total_val
+                ) THEN nh.unit_val
                 WHEN NOT EXISTS (
                     SELECT 1 FROM public."InvoicesProductPayment" ipp 
                     WHERE ipp."invoiceProductId" = ep.id AND (LOWER(ipp."paymentMethod") NOT LIKE '%tarjeta%' AND LOWER(ipp."paymentMethod") NOT LIKE '%credito%')
                 ) THEN 0
                 ELSE ROUND(
-                    (nh.total_val * 
+                    (nh.unit_val * 
                     COALESCE((SELECT SUM(amount) FROM public."InvoicesProductPayment" WHERE "invoiceProductId" = ep.id AND LOWER("paymentMethod") NOT LIKE '%tarjeta%' AND LOWER("paymentMethod") NOT LIKE '%credito%'), 0) / 
                     NULLIF((SELECT SUM(amount) FROM public."InvoicesProductPayment" WHERE "invoiceProductId" = ep.id), 0))::numeric, 2
                 )
@@ -1035,11 +1049,11 @@ BEGIN
                 WHEN NOT EXISTS (
                     SELECT 1 FROM public."InvoicesProductPayment" ipp 
                     WHERE ipp."invoiceProductId" = ep.id AND (LOWER(ipp."paymentMethod") NOT LIKE '%tarjeta%' AND LOWER(ipp."paymentMethod") NOT LIKE '%credito%')
-                ) THEN nh.total_val
+                ) THEN nh.unit_val
                 ELSE (
-                    nh.total_val - 
+                    nh.unit_val - 
                     ROUND(
-                        (nh.total_val * 
+                        (nh.unit_val * 
                         COALESCE((SELECT SUM(amount) FROM public."InvoicesProductPayment" WHERE "invoiceProductId" = ep.id AND LOWER("paymentMethod") NOT LIKE '%tarjeta%' AND LOWER("paymentMethod") NOT LIKE '%credito%'), 0) / 
                         NULLIF((SELECT SUM(amount) FROM public."InvoicesProductPayment" WHERE "invoiceProductId" = ep.id), 0))::numeric, 2
                     )
@@ -1055,16 +1069,40 @@ BEGIN
         CROSS JOIN LATERAL (
             SELECT
                 CASE
+                    WHEN COALESCE(ep.quantity, 0) > 1 AND COALESCE(ep.price, 0) > 0 THEN ep.quantity
                     WHEN ep.nights IS NOT NULL AND ep.nights > 0 THEN ep.nights
                     WHEN ep."checkInDate" IS NOT NULL AND ep."checkOutDate" IS NOT NULL
                          AND (DATE(ep."checkOutDate") - DATE(ep."checkInDate")) > 0
                     THEN (DATE(ep."checkOutDate") - DATE(ep."checkInDate"))::int
                     ELSE 0
-                END AS calc_nights,
+                END AS eff_qty,
+                CASE
+                    WHEN COALESCE(ep.quantity, 0) > 1 AND COALESCE(ep.price, 0) > 0 THEN ROUND(ep.price::numeric, 2)
+                    ELSE ROUND(
+                        (ROUND((COALESCE(ep.price, 0) * COALESCE(NULLIF(ep.quantity, 0), 1))::numeric, 2) /
+                        NULLIF(
+                            CASE
+                                WHEN ep.nights IS NOT NULL AND ep.nights > 0 THEN ep.nights
+                                WHEN ep."checkInDate" IS NOT NULL AND ep."checkOutDate" IS NOT NULL
+                                     AND (DATE(ep."checkOutDate") - DATE(ep."checkInDate")) > 0
+                                THEN (DATE(ep."checkOutDate") - DATE(ep."checkInDate"))::int
+                                ELSE 0
+                            END, 0))::numeric, 2)
+                END AS unit_val,
                 ROUND((COALESCE(ep.price, 0) * COALESCE(NULLIF(ep.quantity, 0), 1))::numeric, 2) AS total_val
         ) nh
-        WHERE nh.calc_nights > 0
+        WHERE nh.eff_qty > 0
           AND nh.total_val > 0;
+    END IF;
+
+    -- 10.2. Validación estricta de Proveedor (no permitir exportar ítems sin proveedor creado en Korex)
+    IF EXISTS (SELECT 1 FROM Item WHERE COALESCE(TRIM(cd_proveedores), '') = '') THEN
+        SELECT 'ERROR: La factura contiene ítems sin proveedor válido creado en Korex (ítem: ' || COALESCE(NULLIF(TRIM(ds_servicio), ''), NULLIF(TRIM(ds_descrip), ''), id_item::text) || ').'
+        INTO mensaje_resultado
+        FROM Item
+        WHERE COALESCE(TRIM(cd_proveedores), '') = ''
+        LIMIT 1;
+        RETURN;
     END IF;
 
     -- 11. Generar XML
@@ -1124,7 +1162,8 @@ BEGIN
 									s.cd_Consecutivo_variablesadicionales, s.am_valor_total, s.ds_proveedores, 
 									s.id_FormasPagoAirPlus, s.cd_FormasPagoAirPlus, s.ds_FormasPagoAirPlus, 
 									s.id_TarjetasCreditoAirPlus, s.cd_TarjetasCreditoAirPlus, 
-									s.ds_numerotarjetaAirPlus, s.id_reserva, s.OrdenGrabacion
+									s.ds_numerotarjetaAirPlus, s.id_reserva, s.OrdenGrabacion,
+									s.in_edad, s.cd_acomodacion, s.cd_tipoplan, s.cd_tipohabitacion
                                 ),
                                 (
                                     SELECT xmlagg(

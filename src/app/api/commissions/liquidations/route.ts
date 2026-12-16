@@ -14,7 +14,13 @@ export async function GET(req: NextRequest) {
         const status = searchParams.get('status');
         const paymentStatus = searchParams.get('paymentStatus');
 
-        const { user, canViewAll } = await getUserPermissionsContext(userId);
+        const { user, canViewAll, isCommissionsModuleActive, canAccessCommissions } = await getUserPermissionsContext(userId);
+        if (!isCommissionsModuleActive) {
+            return NextResponse.json({ message: 'El módulo de Comisiones se encuentra desactivado en la configuración general del sistema.' }, { status: 403 });
+        }
+        if (!canAccessCommissions) {
+            return NextResponse.json({ message: 'Su usuario no tiene habilitado el acceso al módulo de Comisiones.' }, { status: 403 });
+        }
         let effectiveSellerId: number | null = searchParams.get('sellerId') ? Number(searchParams.get('sellerId')) : null;
         if (!canViewAll) {
             const matchedSeller = await findMatchedSellerForUser(user);
@@ -39,7 +45,14 @@ export async function POST(req: NextRequest) {
             operationIds, isZero, zeroReason, observations, parentLiquidationId
         } = body;
 
-        const { perms, isSuper } = await getUserPermissionsContext(userId);
+        const { perms, isSuper, isCommissionsModuleActive, canAccessCommissions } = await getUserPermissionsContext(userId);
+
+        if (!isCommissionsModuleActive) {
+            return NextResponse.json({ message: 'El módulo de Comisiones se encuentra desactivado en la configuración general del sistema.' }, { status: 403 });
+        }
+        if (!canAccessCommissions) {
+            return NextResponse.json({ message: 'Su usuario no tiene habilitado el acceso al módulo de Comisiones.' }, { status: 403 });
+        }
 
         if (!isSuper && perms?.actions?.['commissions.liquidate'] === false) {
             return NextResponse.json({ message: 'No tiene permiso para liquidar comisiones.' }, { status: 403 });

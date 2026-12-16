@@ -510,6 +510,9 @@ export default function InvoicesListPage() {
                         <Printer className="w-4 h-4" /> Imprimir Reporte
                     </button>
 
+                    <Link href="/dashboard/reservas" className="inline-flex items-center gap-2 rounded-xl border border-blue-200 px-4 py-2 text-sm font-bold text-blue-700 hover:bg-blue-50 dark:text-blue-300">
+                        <Search className="h-4 w-4"/> Reservas
+                    </Link>
                     <Link href="/dashboard/invoices/new">
                         <button className="px-4 h-10 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-md font-bold transition-all flex items-center gap-2 text-xs cursor-pointer active:scale-95">
                             <Plus className="w-4 h-4" /> Nueva Factura

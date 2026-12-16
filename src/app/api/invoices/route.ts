@@ -1,3 +1,4 @@
+import {billBookings,withBookingDB,ReservationError} from '@/lib/booking-db'
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { isSQLServerMode } from '@/lib/sqlserver'
@@ -13,7 +14,7 @@ export async function POST(req: NextRequest) {
 
     try {
         const body = await req.json()
-        console.log("POST INVOICE BODY:", JSON.stringify(body, null, 2));
+
         actingUserId = await requireActingUserId(req, body)
 
         await recordTraceEvent({
@@ -33,7 +34,12 @@ export async function POST(req: NextRequest) {
         let dbInvoiceId: number | null = null;
         let message: string = '';
 
-        if (isSQLServerMode()) {
+        if (body.items?.some((i:any)=>i.bookingProductId || i.isGDS)) {
+            const saved=await withBookingDB(true,db=>billBookings(db,actingUserId!,body))
+            if(saved.retry) return NextResponse.json({message:saved.message,invoice:{id:saved.id}})
+            dbInvoiceId=saved.id
+            message=saved.message
+        } else if (isSQLServerMode()) {
             console.log('[INVOICE_POST] Modo SQL Server activo. Ejecutando spInvoicesCrear nativo T-SQL...');
             const { executeSQLServerProcedure } = await import('@/lib/sqlserver');
 
@@ -84,24 +90,6 @@ export async function POST(req: NextRequest) {
             dbInvoiceId = results[0]?.p_invoice_id;
             message = results[0]?.p_mensaje_resultado || '';
 
-            if (dbInvoiceId && Array.isArray(body.items)) {
-                for (const item of body.items) {
-                    const bProdId = item.bookingProductId || (item.isGDS ? item.id : null);
-                    if (bProdId && !isNaN(parseInt(bProdId))) {
-                        try {
-                            await prisma.$queryRawUnsafe(
-                                `UPDATE public."BookingProductGDS" 
-                                 SET "state" = 'FACTURADO', "invoiceId" = $1 
-                                 WHERE id = $2`,
-                                parseInt(dbInvoiceId.toString()),
-                                parseInt(bProdId)
-                            );
-                        } catch (e) {
-                            console.error(`Error actualizando estado FACTURADO en BookingProductGDS #${bProdId}:`, e);
-                        }
-                    }
-                }
-            }
         }
 
         if (dbInvoiceId === null || dbInvoiceId === undefined || message.startsWith('ERROR')) {
@@ -173,6 +161,7 @@ export async function POST(req: NextRequest) {
         }
         return NextResponse.json({ message: finalMessage, invoice, autoExportResult })
     } catch (error: any) {
+        if (error instanceof ReservationError) return NextResponse.json({message:error.message},{status:409})
         if (error instanceof MissingActingUserError) {
             return NextResponse.json({ message: error.message }, { status: error.statusCode })
         }

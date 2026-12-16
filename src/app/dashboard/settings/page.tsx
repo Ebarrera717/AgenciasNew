@@ -1228,7 +1228,7 @@ export default function SettingsPage() {
 
         } else {
             if (activeTab === 'usuarios') {
-                setFormData({ name: '', email: '', password: '', roleId: roles[0]?.id || '', branchId: '', implantId: '', ticketPrinterId: '', canEditReports: false })
+                setFormData({ name: '', email: '', password: '', roleId: roles[0]?.id || '', branchId: '', implantId: '', ticketPrinterId: '', canEditReports: false, canAccessCommissions: false })
             } else if (activeTab === 'impuestos') {
                 setFormData({ code: '', name: '', type: 'TAX', valueType: 'PERCENTAGE', value: '', isEditable: true, orden: 0 })
             } else if (activeTab === 'productos') {
@@ -1341,6 +1341,16 @@ export default function SettingsPage() {
 
             const resData = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(resData.error || resData.message || 'Error al guardar el registro');
+
+            if (activeTab === 'usuarios' && formData.id && String(formData.id) === String(loggedUser.id)) {
+                const updatedLoggedUser = {
+                    ...loggedUser,
+                    canAccessCommissions: Boolean(formData.canAccessCommissions),
+                    canEditReports: Boolean(formData.canEditReports)
+                };
+                localStorage.setItem('user', JSON.stringify(updatedLoggedUser));
+                window.dispatchEvent(new Event('menuUpdated'));
+            }
 
             clearGlobalUnsaved()
             await fetchData()
@@ -2252,13 +2262,22 @@ export default function SettingsPage() {
                                             </span>
                                         </td>
                                         <td className="px-8 py-6">
-                                            <span className={`px-3 py-1 text-[10px] font-black rounded-lg uppercase tracking-wider border ${
-                                                user.canEditReports 
-                                                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800' 
-                                                    : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 border-zinc-200 dark:border-zinc-700'
-                                            }`}>
-                                                {user.canEditReports ? 'Permitido' : 'No permitido'}
-                                            </span>
+                                            <div className="flex flex-col items-start gap-1.5">
+                                                <span className={`px-3 py-1 text-[10px] font-black rounded-lg uppercase tracking-wider border ${
+                                                    user.canEditReports 
+                                                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800' 
+                                                        : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 border-zinc-200 dark:border-zinc-700'
+                                                }`}>
+                                                    {user.canEditReports ? 'Permitido' : 'No permitido'}
+                                                </span>
+                                                <span className={`px-3 py-1 text-[10px] font-black rounded-lg uppercase tracking-wider border ${
+                                                    user.canAccessCommissions
+                                                        ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800'
+                                                        : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 border-zinc-200 dark:border-zinc-700'
+                                                }`}>
+                                                    Comisiones: {user.canAccessCommissions ? 'Permitido' : 'No permitido'}
+                                                </span>
+                                            </div>
                                         </td>
                                         {renderMasterStatusTd(user)}
                                         <td className="px-8 py-6 text-right">
@@ -2932,7 +2951,7 @@ export default function SettingsPage() {
                                                 />
                                             </div>
                                         </div>
-                                        <div className="pt-2">
+                                        <div className="pt-2 space-y-2.5">
                                             <label className="flex items-center gap-3 p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-2xl border border-zinc-200 dark:border-zinc-700 cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all">
                                                 <input
                                                     type="checkbox"
@@ -2946,6 +2965,22 @@ export default function SettingsPage() {
                                                     </span>
                                                     <span className="text-[11px] text-zinc-400 font-normal">
                                                         Habilita la capacidad de modificar visualmente celdas, estilos y márgenes en los reportes de impresión.
+                                                    </span>
+                                                </div>
+                                            </label>
+                                            <label className="flex items-center gap-3 p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-2xl border border-zinc-200 dark:border-zinc-700 cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={formData.canAccessCommissions || false}
+                                                    onChange={(e) => setFormData({ ...formData, canAccessCommissions: e.target.checked })}
+                                                    className="w-5 h-5 text-indigo-600 rounded-lg focus:ring-indigo-500 cursor-pointer"
+                                                />
+                                                <div>
+                                                    <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200 block">
+                                                        Permitir acceso al módulo de Comisiones
+                                                    </span>
+                                                    <span className="text-[11px] text-zinc-400 font-normal">
+                                                        Habilita la visibilidad y uso del módulo de Comisiones por Vendedores para este usuario (siempre que el módulo esté activo en Parámetros / Módulos del Sitio).
                                                     </span>
                                                 </div>
                                             </label>

@@ -43,14 +43,17 @@ function getExcelPrestadoraCode(row: any): string {
     return '';
 }
 
-export function parseExcelPassengers(row: any): { name: string; firstName: string; lastName: string; document: string }[] {
+export function parseExcelPassengers(row: any): { name: string; firstName: string; lastName: string; document: string; prefix: string; age: number | null }[] {
     if (!row || typeof row !== 'object') return [];
     const directFirstName = (row.Pasajero_Nombres || row.Pasajero_Nombre || row.passengerFirstName || row['Pasajero Nombres'] || '').toString().trim();
     const directLastName = (row.Pasajero_Apellidos || row.Pasajero_Apellido || row.passengerLastName || row['Pasajero Apellidos'] || '').toString().trim();
     const directDoc = (row.Pasajero_Documento || row.passengerDocument || row['Pasajero Documento'] || '').toString().trim();
+    const directPrefix = (row.Pasajero_Prefijo || row.Prefijo || row.passengerPrefix || '').toString().trim().substring(0, 10);
+    const directAgeRaw = (row.Pasajero_Edad || row.Edad || row.passengerAge || '').toString().trim();
+    const directAgeParsed = directAgeRaw !== '' && !isNaN(parseInt(directAgeRaw, 10)) ? parseInt(directAgeRaw, 10) : null;
 
     const paxStr = (row.Pasajeros || row.Pasajero || row.Pax || '').toString().trim();
-    const result: { name: string; firstName: string; lastName: string; document: string }[] = [];
+    const result: { name: string; firstName: string; lastName: string; document: string; prefix: string; age: number | null }[] = [];
 
     if (paxStr) {
         const items = paxStr.split('|');
@@ -62,12 +65,21 @@ export function parseExcelPassengers(row: any): { name: string; firstName: strin
             let ln = '';
             let doc = '';
             let full = '';
+            let prefix = '';
+            let age: number | null = null;
 
             if (parts.length >= 3) {
                 fn = parts[0];
                 ln = parts[1];
                 doc = parts[2] || '';
                 full = `${fn} ${ln}`.trim();
+                if (parts.length >= 4 && parts[3]) {
+                    prefix = parts[3].substring(0, 10);
+                }
+                if (parts.length >= 5 && parts[4] !== '') {
+                    const parsedAge = parseInt(parts[4], 10);
+                    if (!isNaN(parsedAge) && parsedAge >= 0) age = parsedAge;
+                }
             } else if (parts.length === 2) {
                 full = parts[0];
                 doc = parts[1];
@@ -90,16 +102,24 @@ export function parseExcelPassengers(row: any): { name: string; firstName: strin
                     ln = '';
                 }
             }
-            result.push({ name: full, firstName: fn, lastName: ln, document: doc });
+            result.push({ name: full, firstName: fn, lastName: ln, document: doc, prefix, age });
         }
     }
 
     if (result.length === 0 && (directFirstName || directLastName)) {
         const full = `${directFirstName} ${directLastName}`.trim();
-        result.push({ name: full, firstName: directFirstName, lastName: directLastName, document: directDoc });
-    } else if (result.length > 0 && directFirstName && directLastName && !result[0].firstName && !result[0].lastName) {
-        result[0].firstName = directFirstName;
-        result[0].lastName = directLastName;
+        result.push({ name: full, firstName: directFirstName, lastName: directLastName, document: directDoc, prefix: directPrefix, age: directAgeParsed });
+    } else if (result.length > 0) {
+        if (directFirstName && directLastName && !result[0].firstName && !result[0].lastName) {
+            result[0].firstName = directFirstName;
+            result[0].lastName = directLastName;
+        }
+        if (directPrefix && !result[0].prefix) {
+            result[0].prefix = directPrefix;
+        }
+        if (directAgeParsed !== null && result[0].age === null) {
+            result[0].age = directAgeParsed;
+        }
     }
 
     return result;
@@ -108,7 +128,7 @@ export function parseExcelPassengers(row: any): { name: string; firstName: strin
 export function buildExcelPassengersString(row: any): string {
     const parsed = parseExcelPassengers(row);
     if (parsed.length === 0) return '';
-    return parsed.map(p => `${p.firstName}:${p.lastName}:${p.document}`).join('|');
+    return parsed.map(p => `${p.firstName}:${p.lastName}:${p.document}:${p.prefix || ''}:${p.age !== null ? p.age : ''}`).join('|');
 }
 
 export async function POST(req: NextRequest) {

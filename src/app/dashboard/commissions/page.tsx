@@ -21,18 +21,21 @@ interface CatalogPickItem {
     code: string
     name: string
     searchExtra?: string
+    hideCode?: boolean
 }
 
 function SearchableMultiPicker({
     valueCsv,
     onChangeCsv,
     items,
-    emptyLabel = 'Buscar por código, sigla o nombre...'
+    emptyLabel = 'Buscar por código, sigla o nombre...',
+    includeAllSpecial = false
 }: {
     valueCsv: string
     onChangeCsv: (val: string) => void
     items: CatalogPickItem[]
     emptyLabel?: string
+    includeAllSpecial?: boolean
 }) {
     const [open, setOpen] = useState(false)
     const [query, setQuery] = useState('')
@@ -49,15 +52,29 @@ function SearchableMultiPicker({
     }, [])
 
     const selected = valueCsv ? valueCsv.split(',').map(s => s.trim()).filter(Boolean) : []
+    const isAllSelected = selected.some(c => c.toUpperCase() === 'TODAS')
+    const effectiveItems = includeAllSpecial
+        ? [
+            { code: 'TODAS', name: 'TODAS LAS AEROLÍNEAS (solo operaciones con aerolínea)', searchExtra: 'TODAS AEROLINEAS TIQUETES' },
+            ...items
+        ]
+        : items
+
     const toggle = (code: string) => {
-        if (selected.includes(code)) onChangeCsv(selected.filter(c => c !== code).join(','))
-        else onChangeCsv([...selected, code].join(','))
+        if (code.toUpperCase() === 'TODAS') {
+            if (isAllSelected) onChangeCsv('')
+            else onChangeCsv('TODAS')
+            return
+        }
+        const clean = selected.filter(c => c.toUpperCase() !== 'TODAS')
+        if (clean.includes(code)) onChangeCsv(clean.filter(c => c !== code).join(','))
+        else onChangeCsv([...clean, code].join(','))
     }
 
     const q = query.trim().toLowerCase()
     const filtered = !q
-        ? items
-        : items.filter(it =>
+        ? effectiveItems
+        : effectiveItems.filter(it =>
             it.code.toLowerCase().includes(q) ||
             it.name.toLowerCase().includes(q) ||
             (it.searchExtra || '').toLowerCase().includes(q)
@@ -71,7 +88,9 @@ function SearchableMultiPicker({
                 className="w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white flex items-center justify-between gap-2 text-left hover:border-slate-400"
             >
                 <span className="truncate text-slate-700">
-                    {selected.length > 0 ? `${selected.length} seleccionada(s)` : emptyLabel}
+                    {isAllSelected
+                        ? 'Todas las Aerolíneas (solo con aerolínea)'
+                        : (selected.length > 0 ? `${selected.length} seleccionada(s)` : emptyLabel)}
                 </span>
                 <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             </button>
@@ -103,7 +122,7 @@ function SearchableMultiPicker({
                                         isSelected ? 'bg-indigo-50/80 font-semibold text-indigo-800' : 'text-slate-700'
                                     }`}
                                 >
-                                    <span className="truncate">{item.code} - {item.name}</span>
+                                    <span className="truncate">{item.hideCode ? item.name : `${item.code} - ${item.name}`}</span>
                                     {isSelected && <span className="text-indigo-600 font-bold shrink-0">✓</span>}
                                 </button>
                             )
@@ -116,9 +135,12 @@ function SearchableMultiPicker({
                 <div className="flex flex-wrap gap-1">
                     {selected.map(code => {
                         const found = items.find(i => i.code === code)
+                        const chipLabel = found?.hideCode
+                            ? (found.name.split(' - ')[0] || found.name)
+                            : `${code}${found?.name ? ` (${found.name.split(' - ')[0]})` : ''}`
                         return (
                             <span key={code} className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[11px] font-medium" title={found?.name || code}>
-                                {code}{found?.name ? ` (${found.name.split(' - ')[0]})` : ''}
+                                {chipLabel}
                                 <button type="button" onClick={() => toggle(code)} className="hover:text-rose-600 font-bold">×</button>
                             </span>
                         )
@@ -133,6 +155,7 @@ export default function CommissionsPage() {
     const [activeTab, setActiveTab] = useState<TabKey>('consulta')
     const [loading, setLoading] = useState(false)
     const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+    const [accessDeniedMsg, setAccessDeniedMsg] = useState<string | null>(null)
 
     const [config, setConfig] = useState<{ sourceOrigin: 'ZEUS' | 'KOREX'; portfolioPolicy: 'ONLY_PAID' | 'ALLOW_PENDING' }>({
         sourceOrigin: 'ZEUS',
@@ -205,6 +228,7 @@ export default function CommissionsPage() {
     const [sellerEmailEdits, setSellerEmailEdits] = useState<Record<number, string>>({})
 
     const emptyRuleDraft = {
+        id: null as number | null,
         name: '',
         airlineCode: '',
         airlineNationality: 'TODAS',
@@ -218,8 +242,27 @@ export default function CommissionsPage() {
         commissionPercent: '0',
         liquidationPolicy: 'ONLY_PAID',
         validFrom: new Date().toISOString().slice(0, 10),
-        validTo: ''
+        validTo: '',
+        isActive: true
     }
+    const ruleToDraft = (r: any) => ({
+        id: Number(r.id),
+        name: r.name || '',
+        airlineCode: r.airlineCode || '',
+        airlineNationality: r.airlineNationality || 'TODAS',
+        zeusConceptCode: r.zeusConceptCode || '',
+        serviceCategory: r.serviceCategory || 'TODAS',
+        originCountry: r.originCountry ?? '',
+        originCity: r.originCity || '',
+        destinationCity: r.destinationCity || '',
+        routePattern: r.routePattern || '',
+        fareClass: r.fareClass || 'TODAS',
+        commissionPercent: String(r.commissionPercent ?? 0),
+        liquidationPolicy: r.liquidationPolicy || 'ONLY_PAID',
+        validFrom: r.validFrom ? new Date(r.validFrom).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
+        validTo: r.validTo ? new Date(r.validTo).toISOString().slice(0, 10) : '',
+        isActive: r.isActive !== undefined ? Boolean(r.isActive) : true
+    })
     const [generalRuleForm, setGeneralRuleForm] = useState({ ...emptyRuleDraft })
     const [scopedRuleForm, setScopedRuleForm] = useState({ ...emptyRuleDraft, isSpecificCombo: false })
     const [airlines, setAirlines] = useState<CatalogPickItem[]>([])
@@ -276,8 +319,23 @@ export default function CommissionsPage() {
             if (sync) qs.set('sync', 'true')
             Object.entries(filters).forEach(([k, v]) => { if (v) qs.set(k, v) })
             const res = await fetch(`/api/commissions/operations?${qs.toString()}`)
-            const data = await res.json()
+            const rawText = await res.text()
+            let data: any = {}
+            try {
+                data = rawText ? JSON.parse(rawText) : {}
+            } catch {
+                throw new Error(`Respuesta inesperada del servidor (HTTP ${res.status}).`)
+            }
+            if (res.status === 403) {
+                setAccessDeniedMsg(data.message || 'No tiene habilitado el acceso al módulo de Comisiones.')
+                setOperations([])
+                setPaidInvoices([])
+                setPortfolioInvoices([])
+                setDynamicTotals([])
+                return
+            }
             if (!res.ok) throw new Error(data.message || 'Error consultando comisiones')
+            setAccessDeniedMsg(null)
             setOperations(data.operations || [])
             setPaidInvoices(data.paidInvoices || [])
             setPortfolioInvoices(data.portfolioInvoices || [])
@@ -302,7 +360,12 @@ export default function CommissionsPage() {
                 notify('err', `Advertencia al sincronizar fuente: ${data.syncInfo.error}`)
             }
         } catch (e: any) {
-            notify('err', e.message)
+            const msg = String(e?.message || '')
+            if (msg.toLowerCase().includes('failed to fetch') || msg.toLowerCase().includes('networkerror')) {
+                notify('err', 'No se pudo conectar con el servidor o la operación excedió el tiempo de espera. Verifique que el servicio esté activo e intente nuevamente.')
+            } else {
+                notify('err', msg || 'Error consultando comisiones')
+            }
         } finally {
             setLoading(false)
         }
@@ -367,7 +430,7 @@ export default function CommissionsPage() {
             [`Vendedor: ${sellerHeader.code ? `${sellerHeader.code} - ` : ''}${sellerHeader.name}`],
             [`Fecha de Impresión: ${printDate}`],
             [],
-            ['Factura', 'Fecha', 'Tiquete / Servicio', 'Servicio / Concepto', 'Pasajero', 'Proveedor', 'Origen / Destino', 'Cód. Vendedor', 'Vendedor', 'Valor Tarifa', '% Com.', 'Valor Vendedor', 'Saldo Cartera', 'Estado Cartera', 'Estado Liq.', 'Período']
+            ['Factura', 'Fecha', 'Tiquete / Servicio', 'Servicio / Concepto', 'Pasajero', 'Proveedor', 'Ruta', 'Cód. Vendedor', 'Vendedor', 'Valor Tarifa', '% Com.', 'Valor Vendedor', 'Saldo Cartera', 'Estado Cartera', 'Estado Liq.', 'Período']
         ]
         const detailRows = rows.map(op => [
             op.invoiceNumber,
@@ -478,7 +541,10 @@ export default function CommissionsPage() {
         if (res.ok) setAuditData(await res.json())
     }, [])
 
+    const didInitRef = useRef(false)
     useEffect(() => {
+        if (didInitRef.current) return
+        didInitRef.current = true
         loadCatalogs()
         loadOperations(false)
         loadLiquidations()
@@ -653,6 +719,7 @@ export default function CommissionsPage() {
 
     const handleSaveGeneralRule = async (e: React.FormEvent) => {
         e.preventDefault()
+        const isEdit = Boolean(generalRuleForm.id)
         try {
             const res = await fetch('/api/commissions/rules', {
                 method: 'POST',
@@ -661,7 +728,7 @@ export default function CommissionsPage() {
             })
             const data = await res.json()
             if (!res.ok) throw new Error(data.message)
-            notify('ok', 'Regla general guardada exitosamente.')
+            notify('ok', isEdit ? 'Regla general actualizada exitosamente.' : 'Regla general guardada exitosamente.')
             setGeneralRuleForm({ ...emptyRuleDraft })
             loadCatalogs()
         } catch (e: any) {
@@ -671,7 +738,8 @@ export default function CommissionsPage() {
 
     const handleSaveScopedRule = async (e: React.FormEvent, scope: 'CLASSIFICATION' | 'SELLER') => {
         e.preventDefault()
-        const hasCombo = Boolean(scopedRuleForm.airlineCode || scopedRuleForm.routePattern || (scopedRuleForm.fareClass && scopedRuleForm.fareClass !== 'TODAS'))
+        const isEdit = Boolean(scopedRuleForm.id)
+        const hasCombo = Boolean((scopedRuleForm.airlineCode && scopedRuleForm.airlineCode !== 'TODAS') || scopedRuleForm.routePattern || (scopedRuleForm.fareClass && scopedRuleForm.fareClass !== 'TODAS'))
         const priorityLevel = scope === 'SELLER' ? (hasCombo ? 1 : 2) : (hasCombo ? 3 : 4)
         try {
             const res = await fetch('/api/commissions/rules', {
@@ -686,7 +754,7 @@ export default function CommissionsPage() {
             })
             const data = await res.json()
             if (!res.ok) throw new Error(data.message)
-            notify('ok', `Regla de ${scope === 'SELLER' ? 'vendedor' : 'clasificación'} guardada exitosamente.`)
+            notify('ok', `Regla de ${scope === 'SELLER' ? 'vendedor' : 'clasificación'} ${isEdit ? 'actualizada' : 'guardada'} exitosamente.`)
             setScopedRuleForm({ ...emptyRuleDraft, isSpecificCombo: false })
             loadCatalogs()
         } catch (e: any) {
@@ -735,6 +803,19 @@ export default function CommissionsPage() {
         const safePage = Math.min(currentPage, totalPages)
         const startIdx = (safePage - 1) * pageSize
         const paginatedRows = rows.slice(startIdx, startIdx + pageSize)
+        const selectableIds = rows
+            .filter(op => op.liquidationStatus !== 'LIQUIDADA_VALOR' && op.liquidationStatus !== 'LIQUIDADA_CERO')
+            .map(op => op.id)
+        const allSelected = selectableIds.length > 0 && selectableIds.every(id => selectedOps.includes(id))
+
+        const toggleAllTable = () => {
+            if (selectableIds.length === 0) return
+            setSelectedOps(prev =>
+                allSelected
+                    ? prev.filter(id => !selectableIds.includes(id))
+                    : Array.from(new Set([...prev, ...selectableIds]))
+            )
+        }
 
         return (
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
@@ -775,14 +856,23 @@ export default function CommissionsPage() {
                     <table className="w-full text-xs text-left">
                         <thead className="bg-slate-50/70 text-slate-600 uppercase border-b border-slate-200">
                             <tr>
-                                <th className="p-3 w-8">Sel</th>
+                                <th className="p-3 w-8">
+                                    <input
+                                        type="checkbox"
+                                        disabled={selectableIds.length === 0}
+                                        checked={allSelected}
+                                        onChange={toggleAllTable}
+                                        title={allSelected ? 'Desmarcar todos los pendientes' : 'Marcar todos los pendientes'}
+                                        className="rounded border-slate-300 cursor-pointer"
+                                    />
+                                </th>
                                 <th className="p-3">Factura</th>
                                 <th className="p-3">Fecha</th>
                                 <th className="p-3">Tiquete / Servicio</th>
                                 <th className="p-3">Servicio / Concepto</th>
                                 <th className="p-3">Pasajero</th>
                                 <th className="p-3">Proveedor</th>
-                                <th className="p-3">Origen / Destino</th>
+                                <th className="p-3">Ruta</th>
                                 <th className="p-3">Vendedor</th>
                                 <th className="p-3 text-right">Valor Tarifa</th>
                                 <th className="p-3 text-right">% Com.</th>
@@ -901,8 +991,8 @@ export default function CommissionsPage() {
         )
     }
 
-    const renderAirlineMultiPicker = (valueCsv: string, onChangeCsv: (val: string) => void, emptyLabel = 'Aerolínea(s) (Todas)...') => (
-        <SearchableMultiPicker valueCsv={valueCsv} onChangeCsv={onChangeCsv} items={airlines} emptyLabel={emptyLabel} />
+    const renderAirlineMultiPicker = (valueCsv: string, onChangeCsv: (val: string) => void, emptyLabel = 'Aerolínea(s) (Todas)...', includeAllSpecial = false) => (
+        <SearchableMultiPicker valueCsv={valueCsv} onChangeCsv={onChangeCsv} items={airlines} emptyLabel={emptyLabel} includeAllSpecial={includeAllSpecial} />
     )
 
     const renderConceptMultiPicker = (valueCsv: string, onChangeCsv: (val: string) => void, emptyLabel = '+ Agregar concepto...') =>
@@ -916,6 +1006,28 @@ export default function CommissionsPage() {
         (s.name || '').toLowerCase().includes(sellerSearch.toLowerCase()) ||
         (s.code || '').toLowerCase().includes(sellerSearch.toLowerCase())
     )
+
+    if (accessDeniedMsg) {
+        return (
+            <div className="p-6 max-w-2xl mx-auto mt-12">
+                <div className="bg-white border border-rose-200 rounded-2xl p-8 shadow-sm text-center space-y-4">
+                    <div className="w-14 h-14 mx-auto rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
+                        <AlertCircle className="w-7 h-7" />
+                    </div>
+                    <h2 className="text-xl font-bold text-slate-800">Acceso Restringido</h2>
+                    <p className="text-sm text-slate-600">{accessDeniedMsg}</p>
+                    <div className="pt-2">
+                        <a
+                            href="/dashboard"
+                            className="inline-flex items-center px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg transition"
+                        >
+                            Volver al Inicio
+                        </a>
+                    </div>
+                </div>
+            </div>
+        )
+    }
 
     return (
         <div className="p-6 max-w-[1600px] mx-auto space-y-6">
@@ -964,7 +1076,13 @@ export default function CommissionsPage() {
                     return (
                         <button
                             key={t.key}
-                            onClick={() => setActiveTab(t.key as TabKey)}
+                            onClick={() => {
+                                const nextTab = t.key as TabKey
+                                setActiveTab(nextTab)
+                                if (nextTab === 'consulta' && activeTab !== 'consulta') {
+                                    loadOperations(false)
+                                }
+                            }}
                             className={`px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition ${
                                 activeTab === t.key
                                     ? 'bg-indigo-600 text-white shadow-sm'
@@ -1007,13 +1125,17 @@ export default function CommissionsPage() {
                     <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
                         <input type="date" value={filters.dateFrom} onChange={e => setFilters({ ...filters, dateFrom: e.target.value })} className="border rounded-lg px-2.5 py-1.5 text-xs" title="Fecha inicial" />
                         <input type="date" value={filters.dateTo} onChange={e => setFilters({ ...filters, dateTo: e.target.value })} className="border rounded-lg px-2.5 py-1.5 text-xs" title="Fecha final" />
-                        {renderMultiPicker(
-                            filters.sellerId,
-                            val => setFilters({ ...filters, sellerId: val }),
-                            sellers.map(s => ({ code: String(s.id), name: s.name })),
-                            'Vendedor(es) (Todos)...',
-                            false
-                        )}
+                        <SearchableMultiPicker
+                            valueCsv={filters.sellerId}
+                            onChangeCsv={val => setFilters({ ...filters, sellerId: val })}
+                            items={sellers.map(s => ({
+                                code: String(s.id),
+                                name: s.code ? `${s.code} - ${s.name}` : s.name,
+                                searchExtra: `${s.code || ''} ${s.name || ''}`,
+                                hideCode: true
+                            }))}
+                            emptyLabel="Vendedor(es) (Todos)..."
+                        />
                         {renderMultiPicker(
                             filters.classificationId,
                             val => setFilters({ ...filters, classificationId: val }),
@@ -1304,9 +1426,18 @@ export default function CommissionsPage() {
                     </div>
 
                     <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
-                        <div>
-                            <h3 className="font-bold text-slate-800">Nueva Regla General del Sistema (Nivel 5)</h3>
-                            <p className="text-xs text-slate-500">Aplica por defecto a cualquier vendedor cuando no exista una regla específica de vendedor ni de clasificación.</p>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 className="font-bold text-slate-800">
+                                    {generalRuleForm.id ? `Editando Regla General: ${generalRuleForm.name}` : 'Nueva Regla General del Sistema (Nivel 5)'}
+                                </h3>
+                                <p className="text-xs text-slate-500">Aplica por defecto a cualquier vendedor cuando no exista una regla específica de vendedor ni de clasificación.</p>
+                            </div>
+                            {generalRuleForm.id && (
+                                <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+                                    Modo Edición (ID #{generalRuleForm.id})
+                                </span>
+                            )}
                         </div>
                         <form onSubmit={handleSaveGeneralRule} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                             <div className="sm:col-span-2">
@@ -1323,11 +1454,11 @@ export default function CommissionsPage() {
                             </div>
                             <div>
                                 <label className="block font-medium text-slate-600 mb-1">Aerolínea (Opcional)</label>
-                                {renderAirlineMultiPicker(generalRuleForm.airlineCode, val => setGeneralRuleForm({ ...generalRuleForm, airlineCode: val }))}
+                                {renderAirlineMultiPicker(generalRuleForm.airlineCode, val => setGeneralRuleForm({ ...generalRuleForm, airlineCode: val }), 'No filtrar por aerolínea', true)}
                             </div>
                             <div>
                                 <label className="block font-medium text-slate-600 mb-1">{config.sourceOrigin === 'ZEUS' ? 'Concepto(s) Zeus (Opcional, múltiples)' : 'Producto(s) Korex (Opcional)'}</label>
-                                {renderConceptMultiPicker(generalRuleForm.zeusConceptCode, val => setGeneralRuleForm({ ...generalRuleForm, zeusConceptCode: val }))}
+                                {renderConceptMultiPicker(generalRuleForm.zeusConceptCode, val => setGeneralRuleForm({ ...generalRuleForm, zeusConceptCode: val }), 'No filtrar por concepto')}
                             </div>
                             <div>
                                 <label className="block font-medium text-slate-600 mb-1">Ruta (Opcional)</label>
@@ -1352,10 +1483,15 @@ export default function CommissionsPage() {
                                 <label className="block font-medium text-slate-600 mb-1">Vigencia Hasta (Opcional)</label>
                                 <input type="date" value={generalRuleForm.validTo} onChange={e => setGeneralRuleForm({ ...generalRuleForm, validTo: e.target.value })} className="w-full border rounded-lg px-3 py-2" />
                             </div>
-                            <div className="flex items-end">
-                                <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-4 py-2 font-semibold">
-                                    Guardar Regla General
+                            <div className="flex items-end gap-2">
+                                <button type="submit" className={`flex-1 ${generalRuleForm.id ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white rounded-lg px-4 py-2 font-semibold`}>
+                                    {generalRuleForm.id ? 'Actualizar Regla' : 'Guardar Regla General'}
                                 </button>
+                                {generalRuleForm.id && (
+                                    <button type="button" onClick={() => setGeneralRuleForm({ ...emptyRuleDraft })} className="bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg px-3 py-2 font-semibold">
+                                        Cancelar
+                                    </button>
+                                )}
                             </div>
                         </form>
                     </div>
@@ -1371,13 +1507,14 @@ export default function CommissionsPage() {
                                     <th className="p-2.5 text-right">%</th>
                                     <th className="p-2.5">Vigencia</th>
                                     <th className="p-2.5">Estado</th>
+                                    <th className="p-2.5 text-center">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
                                 {generalRules.length === 0 ? (
-                                    <tr><td colSpan={6} className="p-4 text-center text-slate-400">No hay reglas generales configuradas.</td></tr>
+                                    <tr><td colSpan={7} className="p-4 text-center text-slate-400">No hay reglas generales configuradas.</td></tr>
                                 ) : generalRules.map(r => (
-                                    <tr key={r.id}>
+                                    <tr key={r.id} className={generalRuleForm.id === r.id ? 'bg-indigo-50/60' : ''}>
                                         <td className="p-2.5 font-medium">{r.name}</td>
                                         <td className="p-2.5">{r.zeusConceptCode || 'Todos'}</td>
                                         <td className="p-2.5">{[r.originCountry, r.airlineCode, r.routePattern, r.fareClass].filter(Boolean).join(' / ') || 'General'}</td>
@@ -1386,6 +1523,19 @@ export default function CommissionsPage() {
                                         <td className="p-2.5">
                                             <button onClick={() => handleToggleRuleActive(r)} className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${r.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
                                                 {r.isActive ? 'Activa' : 'Inactiva'}
+                                            </button>
+                                        </td>
+                                        <td className="p-2.5 text-center">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setGeneralRuleForm(ruleToDraft(r))
+                                                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                                                }}
+                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium"
+                                                title="Editar regla"
+                                            >
+                                                <Edit3 className="w-3.5 h-3.5" /> Editar
                                             </button>
                                         </td>
                                     </tr>
@@ -1514,11 +1664,11 @@ export default function CommissionsPage() {
                                         </div>
                                         <div>
                                             <label className="block font-medium text-slate-600 mb-1">{config.sourceOrigin === 'ZEUS' ? 'Concepto(s) Zeus (Opcional)' : 'Producto(s) Korex (Opcional)'}</label>
-                                            {renderConceptMultiPicker(scopedRuleForm.zeusConceptCode, val => setScopedRuleForm({ ...scopedRuleForm, zeusConceptCode: val }))}
+                                            {renderConceptMultiPicker(scopedRuleForm.zeusConceptCode, val => setScopedRuleForm({ ...scopedRuleForm, zeusConceptCode: val }), 'No filtrar por concepto')}
                                         </div>
                                         <div>
                                             <label className="block font-medium text-slate-600 mb-1">Aerolínea (Opcional)</label>
-                                            {renderAirlineMultiPicker(scopedRuleForm.airlineCode, val => setScopedRuleForm({ ...scopedRuleForm, airlineCode: val }))}
+                                            {renderAirlineMultiPicker(scopedRuleForm.airlineCode, val => setScopedRuleForm({ ...scopedRuleForm, airlineCode: val }), 'No filtrar por aerolínea', true)}
                                         </div>
                                         <div>
                                             <label className="block font-medium text-slate-600 mb-1">Ruta (Opcional)</label>
@@ -1543,8 +1693,15 @@ export default function CommissionsPage() {
                                             <label className="block font-medium text-slate-600 mb-1">Vigencia Hasta (Opcional)</label>
                                             <input type="date" value={scopedRuleForm.validTo} onChange={e => setScopedRuleForm({ ...scopedRuleForm, validTo: e.target.value })} className="w-full border rounded-lg px-2.5 py-1.5" />
                                         </div>
-                                        <div className="flex items-end">
-                                            <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-3 py-1.5 font-semibold">Agregar Regla</button>
+                                        <div className="flex items-end gap-2">
+                                            <button type="submit" className={`flex-1 ${scopedRuleForm.id ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white rounded-lg px-3 py-1.5 font-semibold`}>
+                                                {scopedRuleForm.id ? 'Actualizar Regla' : 'Agregar Regla'}
+                                            </button>
+                                            {scopedRuleForm.id && (
+                                                <button type="button" onClick={() => setScopedRuleForm({ ...emptyRuleDraft, isSpecificCombo: false })} className="bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg px-2.5 py-1.5 font-semibold">
+                                                    Cancelar
+                                                </button>
+                                            )}
                                         </div>
                                     </form>
 
@@ -1557,11 +1714,12 @@ export default function CommissionsPage() {
                                             <th className="p-2 text-right">%</th>
                                             <th className="p-2">Vigencia</th>
                                             <th className="p-2">Estado</th>
+                                            <th className="p-2 text-center">Acciones</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100">
                                         {classRules.map(r => (
-                                            <tr key={r.id}>
+                                            <tr key={r.id} className={scopedRuleForm.id === r.id ? 'bg-indigo-50/60' : ''}>
                                                 <td className="p-2">Nivel {r.priorityLevel}</td>
                                                 <td className="p-2 font-medium">{r.name}</td>
                                                 <td className="p-2">{[r.zeusConceptCode || r.serviceCategory, r.airlineCode, r.routePattern].filter(Boolean).join(' / ')}</td>
@@ -1570,6 +1728,16 @@ export default function CommissionsPage() {
                                                 <td className="p-2">
                                                     <button onClick={() => handleToggleRuleActive(r)} className={`px-2 py-0.5 rounded-full text-[11px] ${r.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
                                                         {r.isActive ? 'Activa' : 'Inactiva'}
+                                                    </button>
+                                                </td>
+                                                <td className="p-2 text-center">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setScopedRuleForm({ ...ruleToDraft(r), isSpecificCombo: false })}
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium"
+                                                        title="Editar regla"
+                                                    >
+                                                        <Edit3 className="w-3 h-3" /> Editar
                                                     </button>
                                                 </td>
                                             </tr>
@@ -1671,11 +1839,11 @@ export default function CommissionsPage() {
                                     </div>
                                     <div>
                                         <label className="block font-medium text-slate-600 mb-1">{config.sourceOrigin === 'ZEUS' ? 'Concepto(s) Zeus (Opcional)' : 'Producto(s) Korex (Opcional)'}</label>
-                                        {renderConceptMultiPicker(scopedRuleForm.zeusConceptCode, val => setScopedRuleForm({ ...scopedRuleForm, zeusConceptCode: val }))}
+                                        {renderConceptMultiPicker(scopedRuleForm.zeusConceptCode, val => setScopedRuleForm({ ...scopedRuleForm, zeusConceptCode: val }), 'No filtrar por concepto')}
                                     </div>
                                     <div>
                                         <label className="block font-medium text-slate-600 mb-1">Aerolínea (Opcional)</label>
-                                        {renderAirlineMultiPicker(scopedRuleForm.airlineCode, val => setScopedRuleForm({ ...scopedRuleForm, airlineCode: val }))}
+                                        {renderAirlineMultiPicker(scopedRuleForm.airlineCode, val => setScopedRuleForm({ ...scopedRuleForm, airlineCode: val }), 'No filtrar por aerolínea', true)}
                                     </div>
                                     <div>
                                         <label className="block font-medium text-slate-600 mb-1">Ruta (Opcional)</label>
@@ -1700,8 +1868,15 @@ export default function CommissionsPage() {
                                         <label className="block font-medium text-slate-600 mb-1">Vigencia Hasta (Opcional)</label>
                                         <input type="date" value={scopedRuleForm.validTo} onChange={e => setScopedRuleForm({ ...scopedRuleForm, validTo: e.target.value })} className="w-full border rounded-lg px-2.5 py-1.5" />
                                     </div>
-                                    <div className="flex items-end">
-                                        <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-3 py-1.5 font-semibold">Guardar Regla</button>
+                                    <div className="flex items-end gap-2">
+                                        <button type="submit" className={`flex-1 ${scopedRuleForm.id ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white rounded-lg px-3 py-1.5 font-semibold`}>
+                                            {scopedRuleForm.id ? 'Actualizar Regla' : 'Guardar Regla'}
+                                        </button>
+                                        {scopedRuleForm.id && (
+                                            <button type="button" onClick={() => setScopedRuleForm({ ...emptyRuleDraft, isSpecificCombo: false })} className="bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg px-2.5 py-1.5 font-semibold">
+                                                Cancelar
+                                            </button>
+                                        )}
                                     </div>
                                 </form>
 
@@ -1713,11 +1888,12 @@ export default function CommissionsPage() {
                                             <th className="p-2">Criterio</th>
                                             <th className="p-2 text-right">%</th>
                                             <th className="p-2">Estado</th>
+                                            <th className="p-2 text-center">Acciones</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100">
                                         {sellerRules.map(r => (
-                                            <tr key={r.id}>
+                                            <tr key={r.id} className={scopedRuleForm.id === r.id ? 'bg-indigo-50/60' : ''}>
                                                 <td className="p-2">Nivel {r.priorityLevel}</td>
                                                 <td className="p-2 font-medium">{r.name}</td>
                                                 <td className="p-2">{[r.zeusConceptCode || r.serviceCategory, r.airlineCode, r.routePattern].filter(Boolean).join(' / ')}</td>
@@ -1725,6 +1901,16 @@ export default function CommissionsPage() {
                                                 <td className="p-2">
                                                     <button onClick={() => handleToggleRuleActive(r)} className={`px-2 py-0.5 rounded-full text-[11px] ${r.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
                                                         {r.isActive ? 'Activa' : 'Inactiva'}
+                                                    </button>
+                                                </td>
+                                                <td className="p-2 text-center">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setScopedRuleForm({ ...ruleToDraft(r), isSpecificCombo: false })}
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium"
+                                                        title="Editar regla"
+                                                    >
+                                                        <Edit3 className="w-3 h-3" /> Editar
                                                     </button>
                                                 </td>
                                             </tr>

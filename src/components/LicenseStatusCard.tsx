@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { ShieldCheck, ShieldAlert, KeyRound, Calendar, Building2, RefreshCw } from 'lucide-react';
 
 interface LicenseInfo {
+    destination: { id: string; provider: string; database: string };
     isLicensed: boolean;
     isExpired: boolean;
     expirationDate: string | null;
@@ -25,11 +26,12 @@ export default function LicenseStatusCard() {
         setLoading(true);
         try {
             const res = await fetch('/api/config/license');
-            if (res.ok) {
-                const data = await res.json();
-                setInfo(data);
-            }
+            const data = await res.json();
+            if (!res.ok || !data.destination) throw new Error(data.message || 'No se pudo verificar el destino.');
+            setInfo(data);
         } catch (e) {
+            setInfo(null);
+            setMsg({ type: 'error', text: e instanceof Error ? e.message : 'Error de conexión' });
             console.error('Error fetching license status:', e);
         } finally {
             setLoading(false);
@@ -51,7 +53,7 @@ export default function LicenseStatusCard() {
             const res = await fetch('/api/config/license', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ licenseKey: newKey.trim() })
+                body: JSON.stringify({ licenseKey: newKey.trim(), destinationId: info?.destination.id })
             });
 
             const data = await res.json();
@@ -78,7 +80,10 @@ export default function LicenseStatusCard() {
         );
     }
 
-    if (!info) return null;
+    if (!info) return <div role="alert" className="rounded-xl border p-4 text-sm">
+        {msg?.text || 'Destino de licencia no disponible.'}
+        <button type="button" className="ml-3 underline" onClick={fetchStatus}>Reintentar</button>
+    </div>;
 
     const isWarn = info.status === 'WARNING';
     const isExp = info.isExpired || info.status === 'EXPIRED';
@@ -152,6 +157,7 @@ export default function LicenseStatusCard() {
             {/* Formulario desplegable para renovar clave */}
             {showKeyInput && (
                 <form onSubmit={handleUpdate} className="mt-4 pt-4 border-t border-slate-700/60 space-y-3">
+                    <p className="text-sm text-slate-200">Destino de la licencia · {info.destination.provider} / {info.destination.database}</p>
                     <div className="space-y-1">
                         <label className="text-xs font-medium text-slate-300">Pegar nueva clave de licencia (generada por el proveedor):</label>
                         <textarea

@@ -33,6 +33,8 @@ function generateTsqlFunctionsAndSps() {
         'TODOS_LOS_SPS_Y_FUNCIONES_SQLSERVER.sql',
         'ActualizadorSERVER.sql',
         'Actualizador.sql',
+        'Korex_Limpia_SQLServer.sql',
+        'Limpiar_Movimientos_Produccion_SQLServer.sql',
         'manifest-sps.json'
     ]);
 
@@ -415,6 +417,13 @@ BEGIN
 END;
 GO
 
+IF OBJECT_ID('dbo.User', 'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('dbo.User') AND name = 'canAccessCommissions')
+        ALTER TABLE dbo.[User] ADD [canAccessCommissions] BIT NULL CONSTRAINT DF_User_CanAccessCommissions DEFAULT 0;
+END;
+GO
+
 IF OBJECT_ID('dbo.CommissionLiquidation', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.[CommissionLiquidation] (
@@ -664,8 +673,8 @@ BEGIN
     IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('dbo.InvoicesProductTax') AND name = 'valueSnapshot') ALTER TABLE dbo.InvoicesProductTax ADD valueSnapshot FLOAT NULL DEFAULT 0;
     IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('dbo.InvoicesProductTax') AND name = 'valueTypeSnapshot') ALTER TABLE dbo.InvoicesProductTax ADD valueTypeSnapshot VARCHAR(50) NULL DEFAULT 'PERCENTAGE';
     IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('dbo.InvoicesProductTax') AND name = 'isMain') ALTER TABLE dbo.InvoicesProductTax ADD isMain BIT NULL DEFAULT 0;
-    ALTER TABLE dbo.InvoicesProductTax ALTER COLUMN valueSnapshot FLOAT NULL;
-    ALTER TABLE dbo.InvoicesProductTax ALTER COLUMN valueTypeSnapshot VARCHAR(50) NULL;
+    IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.InvoicesProductTax') AND name = 'valueSnapshot' AND is_nullable = 0) EXEC(N'ALTER TABLE dbo.InvoicesProductTax ALTER COLUMN valueSnapshot FLOAT NULL;');
+    IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.InvoicesProductTax') AND name = 'valueTypeSnapshot' AND is_nullable = 0) EXEC(N'ALTER TABLE dbo.InvoicesProductTax ALTER COLUMN valueTypeSnapshot VARCHAR(50) NULL;');
 END;
 GO
 IF OBJECT_ID('dbo.QuotationProductTax', 'U') IS NOT NULL
@@ -674,8 +683,8 @@ BEGIN
     IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('dbo.QuotationProductTax') AND name = 'valueSnapshot') ALTER TABLE dbo.QuotationProductTax ADD valueSnapshot FLOAT NULL DEFAULT 0;
     IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('dbo.QuotationProductTax') AND name = 'valueTypeSnapshot') ALTER TABLE dbo.QuotationProductTax ADD valueTypeSnapshot VARCHAR(50) NULL DEFAULT 'PERCENTAGE';
     IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('dbo.QuotationProductTax') AND name = 'isMain') ALTER TABLE dbo.QuotationProductTax ADD isMain BIT NULL DEFAULT 0;
-    ALTER TABLE dbo.QuotationProductTax ALTER COLUMN valueSnapshot FLOAT NULL;
-    ALTER TABLE dbo.QuotationProductTax ALTER COLUMN valueTypeSnapshot VARCHAR(50) NULL;
+    IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.QuotationProductTax') AND name = 'valueSnapshot' AND is_nullable = 0) EXEC(N'ALTER TABLE dbo.QuotationProductTax ALTER COLUMN valueSnapshot FLOAT NULL;');
+    IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.QuotationProductTax') AND name = 'valueTypeSnapshot' AND is_nullable = 0) EXEC(N'ALTER TABLE dbo.QuotationProductTax ALTER COLUMN valueTypeSnapshot VARCHAR(50) NULL;');
 END;
 GO
 IF OBJECT_ID('dbo.InvoicesProductVariable', 'U') IS NOT NULL
@@ -4830,9 +4839,30 @@ BEGIN
           OR (cr.priorityLevel = 4 AND cr.classificationId = @p_classification_id)
           OR (cr.priorityLevel = 5 AND cr.sellerId IS NULL AND cr.classificationId IS NULL)
       )
-      AND (cr.airlineCode IS NULL OR LTRIM(RTRIM(cr.airlineCode)) = '' OR ',' + UPPER(REPLACE(cr.airlineCode, ' ', '')) + ',' LIKE '%,' + UPPER(LTRIM(RTRIM(ISNULL(@p_airline_code, '')))) + ',%')
+      AND (
+          cr.airlineCode IS NULL OR LTRIM(RTRIM(cr.airlineCode)) = ''
+          OR (
+              UPPER(LTRIM(RTRIM(cr.airlineCode))) = 'TODAS'
+              AND (
+                  (@p_airline_code IS NOT NULL AND LTRIM(RTRIM(@p_airline_code)) <> '')
+                  OR UPPER(LTRIM(RTRIM(ISNULL(@p_service_category, '')))) = 'TIQUETE'
+              )
+          )
+          OR ',' + UPPER(REPLACE(cr.airlineCode, ' ', '')) + ',' LIKE '%,' + UPPER(LTRIM(RTRIM(ISNULL(@p_airline_code, '')))) + ',%'
+      )
       AND (cr.airlineNationality IS NULL OR LTRIM(RTRIM(cr.airlineNationality)) = '' OR UPPER(LTRIM(RTRIM(cr.airlineNationality))) = 'TODAS' OR UPPER(LTRIM(RTRIM(cr.airlineNationality))) = UPPER(LTRIM(RTRIM(ISNULL(@p_airline_nationality, '')))))
-      AND (cr.zeusConceptCode IS NULL OR LTRIM(RTRIM(cr.zeusConceptCode)) = '' OR ',' + UPPER(REPLACE(cr.zeusConceptCode, ' ', '')) + ',' LIKE '%,' + UPPER(LTRIM(RTRIM(ISNULL(@p_zeus_concept_code, '')))) + ',%')
+      AND (
+          cr.zeusConceptCode IS NULL OR LTRIM(RTRIM(cr.zeusConceptCode)) = ''
+          OR ',' + UPPER(REPLACE(cr.zeusConceptCode, ' ', '')) + ',' LIKE '%,' + UPPER(LTRIM(RTRIM(ISNULL(@p_zeus_concept_code, '')))) + ',%'
+          OR (
+              UPPER(LTRIM(RTRIM(ISNULL(@p_zeus_concept_code, '')))) = 'TAO'
+              AND (
+                  ',' + UPPER(REPLACE(cr.zeusConceptCode, ' ', '')) + ',' LIKE '%,TAD,%'
+                  OR (UPPER(LTRIM(RTRIM(ISNULL(@p_airline_nationality, '')))) = 'NACIONAL' AND ',' + UPPER(REPLACE(cr.zeusConceptCode, ' ', '')) + ',' LIKE '%,CAN,%')
+                  OR (UPPER(LTRIM(RTRIM(ISNULL(@p_airline_nationality, '')))) = 'INTERNACIONAL' AND ',' + UPPER(REPLACE(cr.zeusConceptCode, ' ', '')) + ',' LIKE '%,CAI,%')
+              )
+          )
+      )
       AND (cr.korexProductId IS NULL OR cr.korexProductId = @p_korex_product_id)
       AND (cr.serviceCategory IS NULL OR LTRIM(RTRIM(cr.serviceCategory)) = '' OR UPPER(LTRIM(RTRIM(cr.serviceCategory))) = 'TODAS' OR UPPER(LTRIM(RTRIM(cr.serviceCategory))) = UPPER(LTRIM(RTRIM(ISNULL(@p_service_category, '')))))
       AND (cr.originCountry IS NULL OR LTRIM(RTRIM(cr.originCountry)) = '' OR UPPER(LTRIM(RTRIM(cr.originCountry))) = UPPER(LTRIM(RTRIM(ISNULL(@p_origin_country, '')))))
@@ -4843,7 +4873,7 @@ BEGIN
     ORDER BY
         cr.priorityLevel ASC,
         (
-            (CASE WHEN cr.airlineCode IS NOT NULL AND LTRIM(RTRIM(cr.airlineCode)) <> '' THEN 1 ELSE 0 END) +
+            (CASE WHEN cr.airlineCode IS NOT NULL AND LTRIM(RTRIM(cr.airlineCode)) <> '' THEN (CASE WHEN UPPER(LTRIM(RTRIM(cr.airlineCode))) = 'TODAS' THEN 1 ELSE 2 END) ELSE 0 END) +
             (CASE WHEN cr.routePattern IS NOT NULL AND LTRIM(RTRIM(cr.routePattern)) <> '' THEN 1 ELSE 0 END) +
             (CASE WHEN cr.originCity IS NOT NULL AND LTRIM(RTRIM(cr.originCity)) <> '' THEN 1 ELSE 0 END) +
             (CASE WHEN cr.destinationCity IS NOT NULL AND LTRIM(RTRIM(cr.destinationCity)) <> '' THEN 1 ELSE 0 END) +

@@ -590,7 +590,7 @@ BEGIN
                     SELECT SUM(ipt."explicitAmount")
                     FROM public."InvoicesProductTax" ipt
                     JOIN public."InvoicesProduct" ip ON ipt."invoiceProductId" = ip.id
-                    WHERE ip."invoiceId" = v_invoice_id
+                    WHERE ip."invoiceId" = v_invoice_id AND NOT COALESCE(ipt."isMain", FALSE)
                 ), 0)
             )::numeric, v_decimals
         )::double precision

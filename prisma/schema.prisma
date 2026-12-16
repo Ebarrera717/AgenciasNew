@@ -29,6 +29,7 @@ model User {
   implantId                                       Int?
   ticketPrinterId                                 Int?
   canEditReports                                  Boolean?                   @default(false)
+  canAccessCommissions                            Boolean?                   @default(false)
   isActive                                        Boolean                    @default(true)
   PreQuotation_PreQuotation_convertedUserIdToUser PreQuotation[]             @relation("PreQuotation_convertedUserIdToUser")
   preQuotations                                   PreQuotation[]             @relation("PreQuotationUser")
@@ -518,6 +519,10 @@ model InvoicesProduct {
   ticketCode              String?
   providerDueDate         DateTime?                  @db.Timestamp(6)
   providerInvoice         String?                    @db.VarChar(100)
+  accommodation           String?                    @db.VarChar(100)
+  planType                String?                    @db.VarChar(100)
+  roomType                String?                    @db.VarChar(100)
+  costCenter              String?                    @db.VarChar(50)
   itineraries             InvoicesProductItinerary[]
 }
 
@@ -563,6 +568,8 @@ model InvoicesProductPasenger {
   lastName         String? @db.VarChar(150)
   name             String  @db.VarChar(255)
   document         String  @db.VarChar(255)
+  prefix           String? @db.VarChar(10)
+  age              Int?
 }
 
 model InvoicesProductVariable {

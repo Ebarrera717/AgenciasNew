@@ -12,7 +12,7 @@ import GlobalPaymentModal from './GlobalPaymentModal';
 import ItemPaymentModal from './ItemPaymentModal';
 import SearchBookingModal from './SearchBookingModal';
 import { CreditCard } from 'lucide-react';
-import { parseAndValidateCreditCard } from '@/lib/creditCardUtils';
+import { norm, validateSelection } from '@/lib/booking-rules';
 import { useUnsavedChanges, preventImplicitFormSubmit } from '@/context/UnsavedChangesContext';
 
 
@@ -27,6 +27,7 @@ interface InvoiceFormData {
     commissionPercentage: number;
     chargesAndTaxes: number;
     items: {
+        bookingSource?: any; bookingProductId?: number; bookingVersion?: string;
         productId: string;
         quantity: number;
         price: number;
@@ -114,7 +115,7 @@ export function computeItinerarySummaries(itineraryList: any[]) {
     };
 }
 
-export default function InvoiceForm({ invoiceId, quotationId, initialData, onCancel }: { invoiceId?: string; quotationId?: string; initialData?: any; onCancel?: () => void }) {
+export default function InvoiceForm({ invoiceId, quotationId, initialData, onCancel, bookingSelection }: { bookingSelection?: any; invoiceId?: string; quotationId?: string; initialData?: any; onCancel?: () => void }) {
     const router = useRouter()
     const isReadOnly = Boolean(invoiceId)
     const [invoiceNumberDisplay, setInvoiceNumberDisplay] = useState<string>('')
@@ -171,20 +172,29 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
         });
     };
 
+    const appliedBooking = useRef(false)
+    const [confirmDifferentPassengers,setConfirmDifferentPassengers]=useState(false)
+    const sources = formData.items.map(i=>i.bookingSource).filter(Boolean)
+    useEffect(()=>{
+        if(dataLoaded && data && bookingSelection && !appliedBooking.current){
+            appliedBooking.current=true
+            handleImportBooking(bookingSelection)
+        }
+    },[dataLoaded,data,bookingSelection])
+
     const handleImportBooking = (booking: any) => {
         if (!booking) return;
 
-        // 1. Matchear Cliente por código/nombre/documento/id
-        let matchedClientId = '';
-        if (booking.client) {
-            const searchClient = booking.client.toString().trim().toLowerCase();
-            const foundClient = data?.clients?.find((c: any) => 
-                c.id?.toString() === booking.client?.toString() ||
-                c.document?.toString().toLowerCase() === searchClient ||
-                c.code?.toString().toLowerCase() === searchClient ||
-                c.name?.toLowerCase()?.includes(searchClient)
-            );
-            if (foundClient) matchedClientId = foundClient.id.toString();
+        const problem=validateSelection([...sources,...booking.items],booking.confirm)
+        if(problem){alert(problem);return}
+        const candidates=(data?.clients||[]).filter((c:any)=>
+            [c.id,c.document,c.name].some(v=>norm(v)===norm(booking.client)))
+        const match=candidates.length===1?candidates[0]:candidates.find((c:any)=>String(c.id)===formData.clientId)
+        if(!match){alert('Seleccione el cliente exacto de la reserva en la factura y vuelva a cargarla.');return}
+        const matchedClientId=String(match.id)
+        if((formData.clientId && matchedClientId!==formData.clientId) ||
+            (formData.items.length && (norm(formData.currency)!==norm(booking.currency)||Number(formData.exchangeRate)!==Number(booking.exchangeRate)))){
+            alert('El cliente, moneda o tasa no coincide con la factura abierta.');return
         }
 
         // 2. Matchear Vendedor
@@ -223,12 +233,14 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
             const searchBranch = booking.blanch.toString().trim().toLowerCase();
             const foundBranch = data?.branches?.find((b: any) => 
                 b.id?.toString() === booking.blanch?.toString() ||
-                b.code?.toString().trim().toLowerCase() === searchBranch ||
-                b.name?.toLowerCase()?.includes(searchBranch)
+                b.code?.toString().trim().toLowerCase() === searchBranch
             );
             if (foundBranch) matchedBranchId = foundBranch.id.toString();
         }
 
+        if(!matchedBranchId || (formData.branchId && formData.branchId!==matchedBranchId)){
+            alert('Revise la sucursal de la factura y la reserva.');return
+        }
         let matchedImplantId = '';
         if (booking.implant) {
             const searchImplant = booking.implant.toString().trim().toLowerCase();
@@ -241,6 +253,9 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
         }
 
         // 5. Determinar Producto por Defecto (por Parámetro o fallback a Tiquetes/Aéreo)
+        if((booking.implant && !matchedImplantId) || (formData.implantId && matchedImplantId && String(formData.implantId)!==matchedImplantId)){
+            alert('Revise el implant de la reserva y la factura.');return
+        }
         const gdsParam = data?.parameters?.find((pm: any) => 
             pm.code === 'PRODUCTO_RESERVA_GDS' || pm.code === 'DEFAULT_GDS_PRODUCT_ID'
         );
@@ -254,7 +269,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                 p.description?.toString().trim().toUpperCase() === cleanVal
             );
         }
-        const defaultProduct = configuredGdsProduct || data?.products?.find((p: any) => 
+        const flightProduct = configuredGdsProduct || data?.products?.find((p: any) =>
             p.type === 'flight' || 
             p.serviceType === 'flight' || 
             p.code?.toUpperCase() === 'TIQUETE' || 
@@ -262,7 +277,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
             p.code?.toUpperCase() === 'TAN' ||
             p.description?.toUpperCase().includes('TIQUETE') || 
             p.description?.toUpperCase().includes('AEREO')
-        ) || data?.products?.[0];
+        );
 
         // 6. Mapear Productos
         const importedItems = (booking.items || []).map((bkItem: any) => {
@@ -353,7 +368,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
             });
 
             // Tarifa Base Neta = Precio Total del Tiquete - Suma de Impuestos (No TAR)
-            const netBaseFare = Math.max(0, totalTicketAmount - nonTarTaxTotal);
+            const netBaseFare = Math.max(0, totalTicketAmount - nonTarTaxTotal / bkItem.quantity);
 
             let mainTaxId: number | undefined = undefined;
             if (tarTaxMaster) {
@@ -363,7 +378,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                     id: tarId,
                     chargeAndTaxId: tarId,
                     name: tarTaxMaster.name,
-                    amount: netBaseFare
+                    amount: netBaseFare * bkItem.quantity
                 });
             }
 
@@ -394,49 +409,6 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
             if (!finalDate && bkItem.checkOutDate) {
                 finalDate = format(new Date(bkItem.checkOutDate), 'yyyy-MM-dd');
             }
-
-            const importedPayments = (bkItem.payments || []).map((pay: any) => {
-                const isCreditCard = (pay.code || '').toUpperCase().startsWith('CC') || 
-                                     (pay.code || '').toUpperCase().startsWith('FPCC') || 
-                                     (pay.code || '').toUpperCase() === 'TC' ||
-                                     Boolean(pay.numbercreditcard || pay.cardNumber);
-
-                const matchedPayMethod = data?.payments?.find((pm: any) => 
-                    pm.code?.toUpperCase() === pay.code?.toUpperCase() ||
-                    (isCreditCard && (pm.code?.toUpperCase() === 'TC' || pm.code?.toUpperCase() === 'CC' || pm.name?.toLowerCase().includes('tarjeta'))) ||
-                    (pay.name && pm.name?.toLowerCase()?.includes(pay.name?.toLowerCase()))
-                ) || (isCreditCard ? (data?.payments?.find((pm: any) => pm.name?.toLowerCase().includes('tarjeta')) || { name: 'Tarjeta de Crédito', code: 'CC' }) : data?.payments?.[0]);
-
-                const fullRefStr = (pay.numbercreditcard || pay.cardNumber || pay.reference || '').toString().trim();
-                const cardParseResult = parseAndValidateCreditCard(fullRefStr, data?.creditCards || []);
-                let matchedCreditCardId = cardParseResult.matchedCard?.id;
-
-                if (!matchedCreditCardId) {
-                    const rawCardType = (pay.typecreditcard || pay.typeCreditCard || fullRefStr.substring(0, 2) || '').toString().trim().toUpperCase();
-                    if (rawCardType && data?.creditCards) {
-                        const foundCard = data.creditCards.find((c: any) => 
-                            c.code?.toUpperCase() === rawCardType ||
-                            c.name?.toUpperCase()?.includes(rawCardType) ||
-                            (rawCardType === 'VI' && c.name?.toUpperCase()?.includes('VISA')) ||
-                            (rawCardType === 'MC' && c.name?.toUpperCase()?.includes('MASTER'))
-                        );
-                        if (foundCard) matchedCreditCardId = Number(foundCard.id);
-                    }
-                }
-
-                return {
-                    amount: Number(pay.amount || 0),
-                    paymentMethod: matchedPayMethod?.name || (isCreditCard ? 'Tarjeta de Crédito' : 'Efectivo'),
-                    date: format(new Date(), 'yyyy-MM-dd'),
-                    reference: fullRefStr || pay.authcreditcard || pay.vouchercreditcard || '',
-                    authorizationCode: pay.authcreditcard || pay.authorizationCode || '',
-                    voucher: pay.vouchercreditcard || pay.voucher || '',
-                    cardNumber: cardParseResult.cardNumber || pay.numbercreditcard || pay.cardNumber || '',
-                    expirationDate: pay.expiredcreditcard || pay.expirationDate || '',
-                    creditCardId: matchedCreditCardId
-                };
-
-            });
 
             const COLOMBIAN_AIRPORTS = new Set([
                 'BOG', 'MDE', 'EOH', 'CLO', 'CTG', 'BGA', 'CUC', 'PEI', 'MTR', 'SMR', 
@@ -496,8 +468,14 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                 }
             }
 
+            const kind=bkItem.serviceType || bkItem.type || 'flight'
+            const defaultProduct=data?.products?.find((p:any)=>bkItem.billingConcept &&
+                [p.billingConcept,p.code].some(v=>norm(v)===norm(bkItem.billingConcept))) ||
+                (['FLIGHT','TIQUETE','AEREO'].includes(norm(kind))?flightProduct:undefined)
             return {
                 bookingProductId: bkItem.id,
+                bookingVersion: bkItem.version,
+                bookingSource: bkItem,
                 productId: defaultProduct?.id?.toString() || '',
                 quantity: bkItem.quantity || 1,
                 price: netBaseFare,
@@ -506,7 +484,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                 prestadoraId: matchedPrestadoraId,
                 reservationCode: bkItem.reservationCode || booking.code || '',
                 ticketCode: bkItem.code || bkItem.ticketCode || bkItem.ticketNumber || '',
-                serviceType: 'Tiquete',
+                serviceType: norm(kind)==='FLIGHT'?'Tiquete':kind,
                 descripcion: bkItem.description || bkItem.service || 'flight',
                 checkIn: initialDate,
                 checkOut: finalDate,
@@ -521,7 +499,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                 })),
                 mainTaxId,
                 appliedTaxes,
-                payments: importedPayments,
+                payments: [],
                 itinerariesItineraryList: itineraryList,
                 itinerary: summaries.flightItinerary,
                 class: summaries.classItinerary,
@@ -534,13 +512,14 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
             };
         });
 
+        setConfirmDifferentPassengers(!!booking.confirm)
         setFormData(prev => ({
             ...prev,
             clientId: matchedClientId || prev.clientId,
-            sellerId: matchedSellerId || prev.sellerId,
-            ticketPrinterId: matchedTicketPrinterId || prev.ticketPrinterId,
+            sellerId: prev.sellerId || matchedSellerId,
+            ticketPrinterId: prev.ticketPrinterId || matchedTicketPrinterId,
             branchId: matchedBranchId || prev.branchId,
-            implantId: matchedImplantId || prev.implantId,
+            implantId: prev.implantId || matchedImplantId,
             currency: booking.currency || prev.currency,
             exchangeRate: booking.exchangeRate || prev.exchangeRate,
             items: [...prev.items, ...importedItems]
@@ -589,6 +568,10 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
         // Validar que en ningún ítem la Fecha Final (Check-Out) sea anterior a la Fecha Inicial (Check-In)
         for (let i = 0; i < (formData.items || []).length; i++) {
             const item = formData.items[i];
+            if (item.bookingProductId && (!item.productId || !item.providerId)) {
+                alert(`Complete producto y proveedor del servicio #${i + 1} de la reserva ${item.reservationCode}.`);
+                return false;
+            }
             if (item.checkIn && item.checkOut) {
                 const dIn = new Date(item.checkIn.includes('T') ? item.checkIn.split('T')[0] : item.checkIn);
                 const dOut = new Date(item.checkOut.includes('T') ? item.checkOut.split('T')[0] : item.checkOut);
@@ -642,6 +625,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
         try {
             const payload = {
                 ...formData,
+                confirmDifferentPassengers,
                 clientId: formData.clientId || null,
                 branchId: formData.branchId || null,
                 implantId: formData.implantId || null,
@@ -668,6 +652,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
 
                     return {
                         ...item,
+                        bookingSource: undefined,
                         productId: item.productId || null,
                         providerId: item.providerId || null,
                         prestadoraId: item.prestadoraId || null,
@@ -696,7 +681,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                 userId: Number(loggedUser.id),
                 userEmail: loggedUser?.email || null
             };
-            console.log("PAYLOAD BEING SENT TO SERVER:", JSON.stringify(fullPayload, null, 2));
+
 
             const res = await fetch(endpoint, {
                 method,
@@ -923,6 +908,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
     }
 
     useEffect(() => {
+        let active = true
         const loadInitialData = async () => {
             try {
                 const loggedUserCache = JSON.parse(localStorage.getItem('user') || '{}');
@@ -930,6 +916,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                     headers: { 'X-User-Id': loggedUserCache.id?.toString() || '' }
                 })
                 const baseData = await baseRes.json()
+                if (!active) return
                 if (baseRes.ok && baseData?.clients) {
                     setData(baseData)
                 } else {
@@ -1020,9 +1007,9 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                         const defaultUser = baseData?.currentUser || loggedUserCache;
                         setFormData((prev: any) => ({
                             ...prev,
-                            branchId: defaultUser.branchId?.toString() || '',
-                            implantId: defaultUser.implantId?.toString() || '',
-                            ticketPrinterId: defaultUser.ticketPrinterId?.toString() || ''
+                            branchId: prev.branchId || defaultUser.branchId?.toString() || '',
+                            implantId: prev.implantId || defaultUser.implantId?.toString() || '',
+                            ticketPrinterId: prev.ticketPrinterId || defaultUser.ticketPrinterId?.toString() || ''
                         }));
                     } catch (e) {
                         // Ignore parse error
@@ -1121,13 +1108,15 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                     }
                 }
             } catch (err) {
+                if (!active) return
                 console.error("Failed to load generic or invoice data", err);
                 setData({ clients: [], providers: [], prestadoras: [], branches: [], implants: [], products: [], taxes: [], sellers: [], ticketPrinters: [], variables: [], combos: [], currencies: [], creditCards: [], payments: [], ticketTypes: [] })
             } finally {
-                setDataLoaded(true)
+                if (active) setDataLoaded(true)
             }
         }
         loadInitialData()
+        return () => { active = false }
     }, [invoiceId])
 
     // Capturar snapshot inicial una sola vez cuando los datos base hayan cargado
@@ -1329,7 +1318,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                     <p className="text-zinc-500 text-sm mt-1">Completa los detalles para tu cliente</p>
                 </div>
                 <div className="flex gap-4 items-center">
-                    {!isReadOnly && (
+                    {!isReadOnly && !invoiceId && (
                         <button
                             type="button"
                             onClick={() => setIsSearchBookingOpen(true)}
@@ -1756,8 +1745,8 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                                                     newItems[index] = {
                                                         ...newItems[index],
                                                         productId: val,
-                                                        price: 0,
-                                                        cost: p?.cost || 0
+                                                        price: item.bookingProductId ? item.price : 0,
+                                                        cost: item.bookingProductId ? item.cost : p?.cost || 0
                                                     };
                                                     setFormData({ ...formData, items: newItems });
                                                 }}
@@ -2796,7 +2785,7 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
             </div>
         </form>
             <GlobalPaymentModal isOpen={isGlobalPaymentOpen} onClose={() => setIsGlobalPaymentOpen(false)} totalAmount={total} onApplyPayment={applyGlobalPayment} creditCards={data.creditCards || []} paymentsList={data.payments || []} />
-            <SearchBookingModal isOpen={isSearchBookingOpen} onClose={() => setIsSearchBookingOpen(false)} onSelectBooking={handleImportBooking} />
+            <SearchBookingModal existing={sources} isOpen={isSearchBookingOpen} onClose={() => setIsSearchBookingOpen(false)} onSelectBooking={handleImportBooking} />
             
             {/* Modal Popover de Validación de Resolución DIAN */}
             <AnimatePresence>

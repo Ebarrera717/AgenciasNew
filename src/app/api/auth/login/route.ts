@@ -87,7 +87,8 @@ export async function POST(req: NextRequest) {
                         branchId: dbUser.branchId,
                         implantId: dbUser.implantId,
                         ticketPrinterId: dbUser.ticketPrinterId,
-                        canEditReports: dbUser.canEditReports ?? false
+                        canEditReports: dbUser.canEditReports ?? false,
+                        canAccessCommissions: Boolean(dbUser.canAccessCommissions)
                     },
                 });
                 response.cookies.set('korex_user_id', String(dbUser.id), { path: '/', sameSite: 'lax', maxAge: 60 * 60 * 24 * 30 });
@@ -165,7 +166,8 @@ export async function POST(req: NextRequest) {
                 branchId: user.branchId,
                 implantId: user.implantId,
                 ticketPrinterId: user.ticketPrinterId,
-                canEditReports: user.canEditReports ?? false
+                canEditReports: user.canEditReports ?? false,
+                canAccessCommissions: Boolean((user as any).canAccessCommissions)
             },
         })
         response.cookies.set('korex_user_id', String(user.id), { path: '/', sameSite: 'lax', maxAge: 60 * 60 * 24 * 30 });

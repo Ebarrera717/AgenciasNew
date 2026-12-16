@@ -5,6 +5,51 @@ import { decryptPassword, decryptUrlPasswords } from './security'
 import fs from 'fs'
 import path from 'path'
 
+const globalForMssql = globalThis as unknown as {
+    __korexMssqlPools?: Map<string, Promise<mssql.ConnectionPool>>;
+    __korexSqlInstPorts?: Map<string, number | null>;
+};
+
+const mssqlPoolCache = globalForMssql.__korexMssqlPools ?? (globalForMssql.__korexMssqlPools = new Map());
+const sqlInstPortCache = globalForMssql.__korexSqlInstPorts ?? (globalForMssql.__korexSqlInstPorts = new Map());
+
+async function getOrCreateCachedPool(
+    cacheKey: string,
+    factory: () => Promise<mssql.ConnectionPool>
+): Promise<mssql.ConnectionPool> {
+    const existingPromise = mssqlPoolCache.get(cacheKey);
+    if (existingPromise) {
+        try {
+            const existingPool = await existingPromise;
+            if (existingPool && existingPool.connected) {
+                return existingPool;
+            }
+        } catch {
+            // Fall through and recreate
+        }
+        mssqlPoolCache.delete(cacheKey);
+    }
+
+    const createPromise = (async () => {
+        const pool = await factory();
+        const origClose = pool.close.bind(pool);
+        (pool as any).__realClose = origClose;
+        pool.close = (async () => {}) as any;
+        pool.on('error', () => {
+            mssqlPoolCache.delete(cacheKey);
+        });
+        return pool;
+    })();
+
+    mssqlPoolCache.set(cacheKey, createPromise);
+    try {
+        return await createPromise;
+    } catch (err) {
+        mssqlPoolCache.delete(cacheKey);
+        throw err;
+    }
+}
+
 export function isSQLServerMode(): boolean {
     try {
         const envPath = path.join(process.cwd(), '.env');
@@ -197,11 +242,16 @@ export async function getZeusSQLServerConnection(): Promise<mssql.ConnectionPool
         console.log(`[ZEUS_CONN] Conectando a Zeus ERP [${config.base_datos}] en: ${config.rawHost}:1433 con usuario '${config.usuario}'`);
     }
 
+    const cacheKey = `zeus|${config.rawHost}|${config.instanceName || ''}|${sqlConfig.port || ''}|${config.usuario}|${config.base_datos}`;
+    sqlConfig.pool = { max: 15, min: 0, idleTimeoutMillis: 60000 };
+
     try {
-        const pool = new mssql.ConnectionPool(sqlConfig);
-        await pool.connect();
-        console.log(`[ZEUS_CONN] ¡ÉXITO al conectar con BD [${config.base_datos}] de Zeus ERP en (${config.servidor})!`);
-        return pool;
+        return await getOrCreateCachedPool(cacheKey, async () => {
+            const pool = new mssql.ConnectionPool(sqlConfig);
+            await pool.connect();
+            console.log(`[ZEUS_CONN] ¡ÉXITO al conectar con BD [${config.base_datos}] de Zeus ERP en (${config.servidor})!`);
+            return pool;
+        });
     } catch (error: any) {
         console.error(`[ZEUS_CONN] Error conectando a Zeus ERP:`, error.message);
         const richMsg = `[Servidor Configurado: ${config.servidor}${config.puerto ? ':' + config.puerto : ''} | Host Intentado: ${config.rawHost} | Instancia: ${config.instanceName || 'Predeterminada'} | BD: ${config.base_datos} | Usuario: ${config.usuario}] - Error: ${error.message}${error.code ? ' [Código: ' + error.code + ']' : ''}`;
@@ -283,8 +333,12 @@ export async function getSQLServerConnection(overrideDbName?: string) {
     };
 
     if (instanceName) {
-        let resolvedInstPort: number | null = (portVal && portVal !== '' && portVal !== '1433') ? parseInt(portVal, 10) : null;
-        if (!resolvedInstPort) {
+        const instKey = `${host.toLowerCase()}|${instanceName.toLowerCase()}`;
+        let resolvedInstPort: number | null = (portVal && portVal !== '' && portVal !== '1433')
+            ? parseInt(portVal, 10)
+            : (sqlInstPortCache.has(instKey) ? (sqlInstPortCache.get(instKey) ?? null) : null);
+
+        if (!resolvedInstPort && !sqlInstPortCache.has(instKey)) {
             try {
                 const { execFileSync } = require('child_process');
                 const psRegCmd = `$p = Get-ItemProperty "HKLM:\\SOFTWARE\\Microsoft\\Microsoft SQL Server\\MSSQL*.${instanceName}\\MSSQLServer\\SuperSocketNetLib\\Tcp\\IPAll" -ErrorAction SilentlyContinue | Select-Object -First 1; if ($p) { if ($p.TcpPort) { Write-Output $p.TcpPort } elseif ($p.TcpDynamicPorts) { Write-Output $p.TcpDynamicPorts } }`;
@@ -296,29 +350,31 @@ export async function getSQLServerConnection(overrideDbName?: string) {
                 const pm = regOut.match(/(\d+)/);
                 if (pm) resolvedInstPort = parseInt(pm[1], 10);
             } catch (e) {}
+            sqlInstPortCache.set(instKey, resolvedInstPort);
         }
 
         if (resolvedInstPort) {
             sqlConfig.port = resolvedInstPort;
             delete sqlConfig.options.instanceName;
-            console.log(`[SQL_DEBUG] Conectando a [${dbVal}] en instancia ${host}\\${instanceName} por puerto TCP directo: ${resolvedInstPort}`);
         } else {
             sqlConfig.options.instanceName = instanceName;
-            console.log(`[SQL_DEBUG] Conectando a [${dbVal}] en: ${host}\\${instanceName} (Vía SQL Browser)`);
         }
     } else if (portVal && portVal !== '') {
         sqlConfig.port = parseInt(portVal, 10);
-        console.log(`[SQL_DEBUG] Conectando a [${dbVal}] en: ${host}:${sqlConfig.port}`);
     } else {
         sqlConfig.port = 1433;
-        console.log(`[SQL_DEBUG] Conectando a [${dbVal}] en: ${host}:1433`);
     }
 
+    const korexCacheKey = `korex|${host}|${instanceName || ''}|${sqlConfig.port || ''}|${userVal}|${dbVal}`;
+    sqlConfig.pool = { max: 15, min: 0, idleTimeoutMillis: 60000 };
+
     try {
-        const pool = new mssql.ConnectionPool(sqlConfig);
-        await pool.connect();
-        console.log(`[SQL_CONN] ¡ÉXITO al conectar con BD [${dbVal}] en SQL Server (${host}${instanceName ? '\\' + instanceName : ''})!`);
-        return pool;
+        return await getOrCreateCachedPool(korexCacheKey, async () => {
+            const pool = new mssql.ConnectionPool(sqlConfig);
+            await pool.connect();
+            console.log(`[SQL_CONN] ¡ÉXITO al conectar con BD [${dbVal}] en SQL Server (${host}${instanceName ? '\\' + instanceName : ''})!`);
+            return pool;
+        });
     } catch (error: any) {
         console.warn(`[SQL_CONN] Falló intento principal de conexión a '${dbVal}' en '${host}${instanceName ? '\\' + instanceName : ''}': ${error.message}`);
         
@@ -395,17 +451,11 @@ export async function executeSQLServerProcedure(spName: string, params: any, tar
             Object.keys(params).forEach(key => {
                 const val = params[key];
                 if (val === null || val === undefined) {
-                    request.input(key, mssql.VarChar(mssql.MAX), null);
-                } else if (typeof val === 'number') {
-                    if (Number.isInteger(val)) {
-                        request.input(key, mssql.Int, val);
-                    } else {
-                        request.input(key, mssql.Float, val);
-                    }
-                } else if (typeof val === 'boolean') {
-                    request.input(key, mssql.Bit, val);
+                    request.input(key, null);
+                } else if (typeof val === 'number' || typeof val === 'boolean') {
+                    request.input(key, val);
                 } else {
-                    request.input(key, mssql.VarChar(mssql.MAX), String(val));
+                    request.input(key, String(val));
                 }
             });
         }
