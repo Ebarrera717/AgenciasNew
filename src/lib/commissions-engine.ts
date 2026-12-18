@@ -755,6 +755,53 @@ export async function syncAndEvaluateOperations(dateFrom?: string | null, dateTo
             }
         }
 
+        const normalizeInvKey = (num: string | null | undefined) =>
+            String(num || '').trim().replace(/^(?:[A-Za-z]+\s*)?(?:\d+\s*-\s*)?/, '').trim().toUpperCase();
+
+        const korexQuotationCommissionByInv = new Map<string, { value: number; percent: number }>();
+        if (config.sourceOrigin === 'ZEUS') {
+            const quotRows: any[] = sqlMode
+                ? (await mssqlPool.request().query(`
+                    SELECT id, zeusInvoiceNumber, comisionFreelanceValue, comisionFreelancePercentage, valorBase
+                    FROM dbo.[Quotation]
+                    WHERE zeusInvoiceNumber IS NOT NULL
+                      AND LTRIM(RTRIM(zeusInvoiceNumber)) <> ''
+                      AND (ISNULL(comisionFreelanceValue, 0) > 0 OR ISNULL(comisionFreelancePercentage, 0) > 0)
+                `)).recordset || []
+                : await prisma.quotation.findMany({
+                    where: {
+                        zeusInvoiceNumber: { not: null },
+                        OR: [
+                            { comisionFreelanceValue: { gt: 0 } },
+                            { comisionFreelancePercentage: { gt: 0 } }
+                        ]
+                    },
+                    select: {
+                        id: true,
+                        zeusInvoiceNumber: true,
+                        comisionFreelanceValue: true,
+                        comisionFreelancePercentage: true,
+                        valorBase: true
+                    }
+                });
+
+            for (const q of quotRows) {
+                const rawZeusInv = String(q.zeusInvoiceNumber || '').trim().toUpperCase();
+                if (!rawZeusInv) continue;
+                const pct = Number(q.comisionFreelancePercentage || 0);
+                const rawVal = Number(q.comisionFreelanceValue || 0) > 0
+                    ? Number(q.comisionFreelanceValue)
+                    : ((pct / 100) * Number(q.valorBase || 0));
+                const roundedVal = Math.round(rawVal);
+                if (roundedVal <= 0) continue;
+
+                const entry = { value: roundedVal, percent: pct };
+                korexQuotationCommissionByInv.set(rawZeusInv, entry);
+                const strippedKey = normalizeInvKey(rawZeusInv);
+                if (strippedKey) korexQuotationCommissionByInv.set(strippedKey, entry);
+            }
+        }
+
         // 2. Deduplicar combinaciones de parámetros de regla y resolverlas en paralelo (lotes de 20)
         interface RuleEvalReq {
             cacheKey: string;
@@ -863,6 +910,48 @@ export async function syncAndEvaluateOperations(dateFrom?: string | null, dateTo
         }
 
         // 3. Clasificar cambios: solo actualizar si cambió algo, e insertar nuevos en lote
+        const korexTargetOpByInvoice = new Map<string, { targetOpKey: string | null; value: number; percent: number }>();
+        if (config.sourceOrigin === 'ZEUS' && korexQuotationCommissionByInv.size > 0) {
+            const groupedByInv = new Map<string, typeof lineMeta>();
+            for (const m of lineMeta) {
+                if (m.line.sourceSystem !== 'ZEUS') continue;
+                const rawInv = String(m.line.invoiceNumber || '').trim().toUpperCase();
+                const strippedInv = normalizeInvKey(rawInv);
+                const match = korexQuotationCommissionByInv.get(rawInv) || korexQuotationCommissionByInv.get(strippedInv);
+                if (!match) continue;
+                const invKey = strippedInv || rawInv;
+                const arr = groupedByInv.get(invKey) || [];
+                arr.push(m);
+                groupedByInv.set(invKey, arr);
+            }
+
+            for (const [invKey, group] of groupedByInv.entries()) {
+                const rawInv = String(group[0].line.invoiceNumber || '').trim().toUpperCase();
+                const match = korexQuotationCommissionByInv.get(rawInv) || korexQuotationCommissionByInv.get(invKey);
+                if (!match) continue;
+
+                const hasProtectedCommission = group.some(
+                    g => (g.isLiquidated || g.isManualEdited) && Number(g.existing?.commissionAmount || 0) > 0
+                );
+                if (hasProtectedCommission) {
+                    korexTargetOpByInvoice.set(invKey, { targetOpKey: null, ...match });
+                    continue;
+                }
+
+                const candidates = group.filter(g => !g.isLiquidated && !g.isManualEdited);
+                let best = candidates[0] || null;
+                for (const c of candidates) {
+                    if (best && Number(c.line.fareAmount || 0) > Number(best.line.fareAmount || 0)) {
+                        best = c;
+                    }
+                }
+                korexTargetOpByInvoice.set(invKey, {
+                    targetOpKey: best ? best.line.operationKey : null,
+                    ...match
+                });
+            }
+        }
+
         const toUpdateLiquidated: { id: number; portfolioStatus: string; pendingBalance: number; totalInvoice: number }[] = [];
         const toUpdatePending: any[] = [];
         const toInsert: any[] = [];
@@ -887,9 +976,24 @@ export async function syncAndEvaluateOperations(dateFrom?: string | null, dateTo
             }
 
             const resolved = cacheKey ? (ruleResultByKey.get(cacheKey) || { ruleId: null, appliedPercent: 0 }) : { ruleId: null, appliedPercent: 0 };
-            const effectivePercent = isManualEdited && existing ? Number(existing.appliedPercent || 0) : resolved.appliedPercent;
+            let effectivePercent = isManualEdited && existing ? Number(existing.appliedPercent || 0) : resolved.appliedPercent;
             const effectiveRuleId = isManualEdited && existing ? (existing.appliedRuleId ?? null) : resolved.ruleId;
-            const commissionAmount = Number(((line.fareAmount * effectivePercent) / 100).toFixed(2));
+            let commissionAmount = Number(((line.fareAmount * effectivePercent) / 100).toFixed(2));
+
+            if (!isManualEdited && line.sourceSystem === 'ZEUS') {
+                const invKey = normalizeInvKey(line.invoiceNumber) || String(line.invoiceNumber || '').trim().toUpperCase();
+                const korexAssign = korexTargetOpByInvoice.get(invKey);
+                if (korexAssign && korexAssign.targetOpKey) {
+                    if (line.operationKey === korexAssign.targetOpKey) {
+                        effectivePercent = korexAssign.percent > 0 ? korexAssign.percent : effectivePercent;
+                        commissionAmount = korexAssign.value;
+                    } else {
+                        effectivePercent = 0;
+                        commissionAmount = 0;
+                    }
+                }
+            }
+
             const sName = matchedSeller?.name || line.sellerName;
 
             if (existing) {

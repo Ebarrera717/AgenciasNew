@@ -539,7 +539,18 @@ export async function listCommissionOperations(filters: any) {
             }
             if (filters.dateFrom) { clauses.push('invoiceDate >= @dateFrom'); req.input('dateFrom', mssql.DateTime, new Date(filters.dateFrom)); }
             if (filters.dateTo) { clauses.push('invoiceDate <= @dateTo'); req.input('dateTo', mssql.DateTime, new Date(`${filters.dateTo.slice(0, 10)}T23:59:59`)); }
-            if (filters.invoiceNumber) { clauses.push('invoiceNumber LIKE @invoiceNumber'); req.input('invoiceNumber', mssql.NVarChar(120), `%${filters.invoiceNumber}%`); }
+            if (filters.invoiceNumber) {
+                const rawInv = String(filters.invoiceNumber).trim();
+                const strippedInv = rawInv.replace(/^(?:[A-Za-z]+\s*)?(?:\d+\s*-\s*)?/, '').trim();
+                if (strippedInv && strippedInv !== rawInv) {
+                    clauses.push('(invoiceNumber LIKE @invoiceNumber OR invoiceNumber LIKE @invoiceNumberStripped)');
+                    req.input('invoiceNumber', mssql.NVarChar(120), `%${rawInv}%`);
+                    req.input('invoiceNumberStripped', mssql.NVarChar(120), `%${strippedInv}%`);
+                } else {
+                    clauses.push('invoiceNumber LIKE @invoiceNumber');
+                    req.input('invoiceNumber', mssql.NVarChar(120), `%${rawInv}%`);
+                }
+            }
             if (filters.ticket) { clauses.push('ticketOrService LIKE @ticket'); req.input('ticket', mssql.NVarChar(255), `%${filters.ticket}%`); }
             if (filters.provider) { clauses.push('providerName LIKE @provider'); req.input('provider', mssql.NVarChar(255), `%${filters.provider}%`); }
             if (filters.airline) {
@@ -595,7 +606,18 @@ export async function listCommissionOperations(filters: any) {
         if (filters.dateFrom) where.invoiceDate.gte = new Date(filters.dateFrom);
         if (filters.dateTo) where.invoiceDate.lte = new Date(`${filters.dateTo.slice(0, 10)}T23:59:59`);
     }
-    if (filters.invoiceNumber) where.invoiceNumber = { contains: filters.invoiceNumber, mode: 'insensitive' };
+    if (filters.invoiceNumber) {
+        const rawInv = String(filters.invoiceNumber).trim();
+        const strippedInv = rawInv.replace(/^(?:[A-Za-z]+\s*)?(?:\d+\s*-\s*)?/, '').trim();
+        if (strippedInv && strippedInv !== rawInv) {
+            where.OR = [
+                { invoiceNumber: { contains: rawInv, mode: 'insensitive' } },
+                { invoiceNumber: { contains: strippedInv, mode: 'insensitive' } }
+            ];
+        } else {
+            where.invoiceNumber = { contains: rawInv, mode: 'insensitive' };
+        }
+    }
     if (filters.ticket) where.ticketOrService = { contains: filters.ticket, mode: 'insensitive' };
     if (filters.provider) where.providerName = { contains: filters.provider, mode: 'insensitive' };
     if (filters.airline) {

@@ -172,6 +172,7 @@ export default function CommissionsPage() {
     const [dynamicTotals, setDynamicTotals] = useState<DynamicTotalItem[]>([])
     const [canEditPercent, setCanEditPercent] = useState<boolean>(false)
     const [activeSellerTab, setActiveSellerTab] = useState<string>('ALL')
+    const [paidInvoiceSortDir, setPaidInvoiceSortDir] = useState<'asc' | 'desc'>('asc')
     const [selectedOps, setSelectedOps] = useState<number[]>([])
     const [filters, setFilters] = useState({
         sellerId: '',
@@ -797,7 +798,8 @@ export default function CommissionsPage() {
         rows: any[],
         badgeClass: string,
         currentPage: number,
-        setPage: React.Dispatch<React.SetStateAction<number>>
+        setPage: React.Dispatch<React.SetStateAction<number>>,
+        invoiceSort?: { dir: 'asc' | 'desc'; onToggle: () => void }
     ) => {
         const totalPages = Math.max(1, Math.ceil(rows.length / pageSize))
         const safePage = Math.min(currentPage, totalPages)
@@ -866,7 +868,18 @@ export default function CommissionsPage() {
                                         className="rounded border-slate-300 cursor-pointer"
                                     />
                                 </th>
-                                <th className="p-3">Factura</th>
+                                <th className="p-3">
+                                    {invoiceSort ? (
+                                        <button
+                                            type="button"
+                                            onClick={invoiceSort.onToggle}
+                                            className="inline-flex items-center gap-1 font-semibold hover:text-indigo-700 cursor-pointer"
+                                            title="Ordenar por número de factura"
+                                        >
+                                            Factura <span>{invoiceSort.dir === 'asc' ? '↑' : '↓'}</span>
+                                        </button>
+                                    ) : 'Factura'}
+                                </th>
                                 <th className="p-3">Fecha</th>
                                 <th className="p-3">Tiquete / Servicio</th>
                                 <th className="p-3">Servicio / Concepto</th>
@@ -1114,10 +1127,19 @@ export default function CommissionsPage() {
                     else cur.portfolio.push(op)
                     sellerMap.set(key, cur)
                 }
-                const sellerGroups = Array.from(sellerMap.values()).sort((a, b) => a.sellerName.localeCompare(b.sellerName))
+                const sortPaidByInvoice = (list: any[]) => [...list].sort((a, b) => {
+                    const cmp = String(a.invoiceNumber || '').localeCompare(String(b.invoiceNumber || ''), undefined, { numeric: true, sensitivity: 'base' })
+                    if (cmp !== 0) return paidInvoiceSortDir === 'asc' ? cmp : -cmp
+                    return Number(a.id || 0) - Number(b.id || 0)
+                })
+                const sellerGroups = Array.from(sellerMap.values())
+                    .map(g => ({ ...g, paid: sortPaidByInvoice(g.paid) }))
+                    .sort((a, b) => a.sellerName.localeCompare(b.sellerName))
                 const activeGroup = activeSellerTab === 'ALL'
-                    ? { key: 'ALL', sellerCode: 'TODOS', sellerName: 'Todos los Vendedores', paid: paidInvoices, portfolio: portfolioInvoices, all: operations }
-                    : (sellerMap.get(activeSellerTab) || sellerGroups[0] || { key: 'ALL', sellerCode: '-', sellerName: 'Sin resultados', paid: [], portfolio: [], all: [] })
+                    ? { key: 'ALL', sellerCode: 'TODOS', sellerName: 'Todos los Vendedores', paid: sortPaidByInvoice(paidInvoices), portfolio: portfolioInvoices, all: operations }
+                    : (sellerMap.get(activeSellerTab)
+                        ? { ...sellerMap.get(activeSellerTab)!, paid: sortPaidByInvoice(sellerMap.get(activeSellerTab)!.paid) }
+                        : (sellerGroups[0] || { key: 'ALL', sellerCode: '-', sellerName: 'Sin resultados', paid: [], portfolio: [], all: [] }))
 
                 return (
                 <div className="space-y-5">
@@ -1249,7 +1271,13 @@ export default function CommissionsPage() {
                     )}
 
                     {/* Grupos A y B del Vendedor Activo */}
-                    {renderOperationTable('A. Facturas Pagadas', activeGroup.paid, 'bg-emerald-100 text-emerald-800', paidPage, setPaidPage)}
+                    {renderOperationTable('A. Facturas Pagadas', activeGroup.paid, 'bg-emerald-100 text-emerald-800', paidPage, setPaidPage, {
+                        dir: paidInvoiceSortDir,
+                        onToggle: () => {
+                            setPaidInvoiceSortDir(prev => (prev === 'asc' ? 'desc' : 'asc'))
+                            setPaidPage(1)
+                        }
+                    })}
                     {renderOperationTable('B. Facturas en Cartera (Saldo Pendiente)', activeGroup.portfolio, 'bg-amber-100 text-amber-800', portfolioPage, setPortfolioPage)}
 
                     {/* Sección Integrada de Liquidaciones Generadas, Ajustes y Reversiones */}

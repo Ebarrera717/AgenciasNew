@@ -56,7 +56,13 @@ export async function GET(req: NextRequest) {
             liquidationPeriod: searchParams.get('liquidationPeriod')
         });
 
-        const paidInvoices = operations.filter((o: any) => o.portfolioStatus === 'PAGADA');
+        const paidInvoices = operations
+            .filter((o: any) => o.portfolioStatus === 'PAGADA')
+            .sort((a: any, b: any) => {
+                const cmp = String(a.invoiceNumber || '').localeCompare(String(b.invoiceNumber || ''), undefined, { numeric: true, sensitivity: 'base' });
+                if (cmp !== 0) return cmp;
+                return Number(a.id || 0) - Number(b.id || 0);
+            });
         const portfolioInvoices = operations.filter((o: any) => o.portfolioStatus !== 'PAGADA');
 
         const dynamicMap = new Map<string, { groupKey: string; label: string; count: number; fare: number; commission: number }>();
