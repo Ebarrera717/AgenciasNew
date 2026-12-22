@@ -25,7 +25,12 @@ export async function GET(req: NextRequest) {
                     return {
                         ...p,
                         taxIds: Array.isArray(parsedTaxIds) ? parsedTaxIds : [],
-                        mandatoryFields: Array.isArray(parsedMandatory) ? parsedMandatory : []
+                        mandatoryFields: Array.isArray(parsedMandatory) ? parsedMandatory : [],
+                        requiresProvider: p.requiresProvider === undefined || p.requiresProvider === null ? true : (p.requiresProvider === true || p.requiresProvider === 1),
+                        accountingTreatment: p.accountingTreatment || null,
+                        incomeAccount: p.incomeAccount || null,
+                        costAccount: p.costAccount || null,
+                        thirdPartyAccount: p.thirdPartyAccount || null
                     };
                 });
                 return NextResponse.json(paginateArray(req, products, (p: any) => [p.code, p.type, p.description, p.billingConcept, p.serviceType]));
@@ -46,11 +51,16 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
     try {
         const body = await req.json()
-        const { code, type, description, basePrice, cost, billingConcept, serviceType, flightItinerary, classItinerary, airlineItinerary, ticketTypeId, mandatoryFields, taxIds, isActive } = body
+        const { code, type, description, basePrice, cost, billingConcept, serviceType, flightItinerary, classItinerary, airlineItinerary, ticketTypeId, mandatoryFields, taxIds, requiresProvider, accountingTreatment, incomeAccount, costAccount, thirdPartyAccount, isActive } = body
         const { extractStrictActingUserId } = await import('@/lib/acting-user');
         const actingUserId = extractStrictActingUserId(req);const isAct = isActive !== undefined ? isActive : (body.inactive !== undefined ? !body.inactive : true);
 
         const parsedTaxIds = taxIds ? (Array.isArray(taxIds) ? taxIds : JSON.parse(taxIds)) : [];
+        const reqProvider = requiresProvider !== undefined ? (requiresProvider === true || requiresProvider === 1 || requiresProvider === "true") : true;
+        const normAccTreatment = ['OWN', 'INTERMEDIARY', 'MIXED'].includes(String(accountingTreatment || '').trim().toUpperCase()) ? String(accountingTreatment).trim().toUpperCase() : null;
+        const normIncomeAcc = incomeAccount ? String(incomeAccount).trim().slice(0, 30) : null;
+        const normCostAcc = costAccount ? String(costAccount).trim().slice(0, 30) : null;
+        const normThirdPartyAcc = thirdPartyAccount ? String(thirdPartyAccount).trim().slice(0, 30) : null;
 
         if (isSQLServerMode()) {
             let pool;
@@ -66,11 +76,16 @@ export async function POST(req: NextRequest) {
                     .input('billingConcept', billingConcept || null)
                     .input('serviceType', serviceType || null)
                     .input('taxIds', taxIdsStr)
+                    .input('requiresProvider', reqProvider ? 1 : 0)
+                    .input('accountingTreatment', normAccTreatment)
+                    .input('incomeAccount', normIncomeAcc)
+                    .input('costAccount', normCostAcc)
+                    .input('thirdPartyAccount', normThirdPartyAcc)
                     .input('isActive', isAct ? 1 : 0)
                     .query(`
-                        INSERT INTO dbo.[Product] ([code], [type], [description], [basePrice], [cost], [billingConcept], [serviceType], [taxIds], [isActive])
+                        INSERT INTO dbo.[Product] ([code], [type], [description], [basePrice], [cost], [billingConcept], [serviceType], [taxIds], [requiresProvider], [accountingTreatment], [incomeAccount], [costAccount], [thirdPartyAccount], [isActive])
                         OUTPUT INSERTED.id
-                        VALUES (@code, @type, @description, @basePrice, @cost, @billingConcept, @serviceType, @taxIds, @isActive)
+                        VALUES (@code, @type, @description, @basePrice, @cost, @billingConcept, @serviceType, @taxIds, @requiresProvider, @accountingTreatment, @incomeAccount, @costAccount, @thirdPartyAccount, @isActive)
                     `);
                 await pool.close();
                 const product = {
@@ -83,6 +98,11 @@ export async function POST(req: NextRequest) {
                     billingConcept: billingConcept || null,
                     serviceType: serviceType || null,
                     taxIds: parsedTaxIds,
+                    requiresProvider: reqProvider,
+                    accountingTreatment: normAccTreatment,
+                    incomeAccount: normIncomeAcc,
+                    costAccount: normCostAcc,
+                    thirdPartyAccount: normThirdPartyAcc,
                     isActive: isAct
                 };
                 return NextResponse.json({ message: 'Producto creado', product });
@@ -106,6 +126,11 @@ export async function POST(req: NextRequest) {
                 airlineItinerary: airlineItinerary || null,
                 ticketTypeId: ticketTypeId ? parseInt(ticketTypeId) : null,
                 taxIds: parsedTaxIds,
+                requiresProvider: reqProvider,
+                accountingTreatment: normAccTreatment,
+                incomeAccount: normIncomeAcc,
+                costAccount: normCostAcc,
+                thirdPartyAccount: normThirdPartyAcc,
                 isActive: isAct
             } as any
         });
@@ -124,11 +149,16 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
     try {
         const body = await req.json()
-        const { id, code, type, description, basePrice, cost, billingConcept, serviceType, flightItinerary, classItinerary, airlineItinerary, ticketTypeId, mandatoryFields, taxIds, isActive } = body
+        const { id, code, type, description, basePrice, cost, billingConcept, serviceType, flightItinerary, classItinerary, airlineItinerary, ticketTypeId, mandatoryFields, taxIds, requiresProvider, accountingTreatment, incomeAccount, costAccount, thirdPartyAccount, isActive } = body
         const { extractStrictActingUserId } = await import('@/lib/acting-user');
         const actingUserId = extractStrictActingUserId(req);const isAct = isActive !== undefined ? isActive : (body.inactive !== undefined ? !body.inactive : true);
 
         const parsedTaxIds = taxIds ? (Array.isArray(taxIds) ? taxIds : JSON.parse(taxIds)) : [];
+        const reqProvider = requiresProvider !== undefined ? (requiresProvider === true || requiresProvider === 1 || requiresProvider === "true") : true;
+        const normAccTreatment = ['OWN', 'INTERMEDIARY', 'MIXED'].includes(String(accountingTreatment || '').trim().toUpperCase()) ? String(accountingTreatment).trim().toUpperCase() : null;
+        const normIncomeAcc = incomeAccount ? String(incomeAccount).trim().slice(0, 30) : null;
+        const normCostAcc = costAccount ? String(costAccount).trim().slice(0, 30) : null;
+        const normThirdPartyAcc = thirdPartyAccount ? String(thirdPartyAccount).trim().slice(0, 30) : null;
 
         if (isSQLServerMode()) {
             let pool;
@@ -145,10 +175,15 @@ export async function PUT(req: NextRequest) {
                     .input('billingConcept', billingConcept || null)
                     .input('serviceType', serviceType || null)
                     .input('taxIds', taxIdsStr)
+                    .input('requiresProvider', reqProvider ? 1 : 0)
+                    .input('accountingTreatment', normAccTreatment)
+                    .input('incomeAccount', normIncomeAcc)
+                    .input('costAccount', normCostAcc)
+                    .input('thirdPartyAccount', normThirdPartyAcc)
                     .input('isActive', isAct ? 1 : 0)
                     .query(`
                         UPDATE dbo.[Product]
-                        SET [code] = @code, [type] = @type, [description] = @description, [basePrice] = @basePrice, [cost] = @cost, [billingConcept] = @billingConcept, [serviceType] = @serviceType, [taxIds] = @taxIds, [isActive] = @isActive
+                        SET [code] = @code, [type] = @type, [description] = @description, [basePrice] = @basePrice, [cost] = @cost, [billingConcept] = @billingConcept, [serviceType] = @serviceType, [taxIds] = @taxIds, [requiresProvider] = @requiresProvider, [accountingTreatment] = @accountingTreatment, [incomeAccount] = @incomeAccount, [costAccount] = @costAccount, [thirdPartyAccount] = @thirdPartyAccount, [isActive] = @isActive
                         WHERE [id] = @id
                     `);
                 await pool.close();
@@ -162,6 +197,11 @@ export async function PUT(req: NextRequest) {
                     billingConcept: billingConcept || null,
                     serviceType: serviceType || null,
                     taxIds: parsedTaxIds,
+                    requiresProvider: reqProvider,
+                    accountingTreatment: normAccTreatment,
+                    incomeAccount: normIncomeAcc,
+                    costAccount: normCostAcc,
+                    thirdPartyAccount: normThirdPartyAcc,
                     isActive: isAct
                 };
                 return NextResponse.json({ message: 'Producto actualizado', product });
@@ -186,6 +226,11 @@ export async function PUT(req: NextRequest) {
                 airlineItinerary: airlineItinerary || null,
                 ticketTypeId: ticketTypeId ? parseInt(ticketTypeId) : null,
                 taxIds: parsedTaxIds,
+                requiresProvider: reqProvider,
+                accountingTreatment: normAccTreatment,
+                incomeAccount: normIncomeAcc,
+                costAccount: normCostAcc,
+                thirdPartyAccount: normThirdPartyAcc,
                 isActive: isAct
             } as any
         });

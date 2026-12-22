@@ -1,0 +1,4 @@
+interface:
+  display_name: "Reenvío y conciliación"
+  short_description: "Controlar reintentos y conciliar comprobantes de venta"
+  default_prompt: "Usa $accounting-retry-reconciliation para revisar el flujo contable y comprobar sus controles."

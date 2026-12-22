@@ -1451,4 +1451,22 @@ INSERT INTO public."SystemParameter" (code, name, value) VALUES ('ComisionesFuen
 
 INSERT INTO public."SystemParameter" (code, name, value) VALUES ('ComisionesPoliticaCartera', 'Política de Cartera Comisiones (ONLY_PAID/ALLOW_PENDING)', 'ONLY_PAID') ON CONFLICT (code) DO NOTHING;
 
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('MonedaDefecto', 'Código de moneda por defecto para nuevas facturas y cotizaciones (ej. COP, USD, EUR)', 'COP') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('PRODUCTO_TIQUETE_NACIONAL', 'Producto por defecto para Tiquete Aéreo Nacional (código, ID o concepto de facturación)', '') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('PRODUCTO_TIQUETE_INTERNACIONAL', 'Producto por defecto para Tiquete Aéreo Internacional (código, ID o concepto de facturación)', '') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('PRODUCTO_TARIFA_ADMIN_NACIONAL', 'Producto por Defecto para Tarifa Administrativa Nacional', '') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('PRODUCTO_TARIFA_ADMIN_INTERNACIONAL', 'Producto por Defecto para Tarifa Administrativa Internacional', '') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('EXIGIR_TARIFA_ADMIN_TIQUETES', 'Exigir producto de Tarifa Administrativa asociado al generar Tiquete Nacional o Internacional (1: Sí, 0: No)', '1') ON CONFLICT (code) DO NOTHING;
+
 INSERT INTO public."Menu" (code, name, action, activo) VALUES ('COMISIONES', 'Comisiones', '/dashboard/commissions', true) ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, action = EXCLUDED.action;
+
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('SISTEMA_CONTABLE', 'Sistema de Interfase Contable (NINGUNA / ZEUS / KOREX_CONTABILIDAD)', 'NINGUNA') ON CONFLICT (code) DO NOTHING;
+
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('MOSTRAR_COMBOS_VENTA', 'Mostrar sección de Combos de Venta en Cotizaciones y Facturación (1: Sí, 0: No)', '1') ON CONFLICT (code) DO NOTHING;

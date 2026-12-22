@@ -19,7 +19,7 @@ function dbUrl(name) {
   url.pathname = '/' + name
   return url.href
 }
-async function run(ms, mode) {
+async function run(ms, mode, nested = false) {
   const expected = process.env[ms ? 'QA_SQLSERVER_DB' : 'QA_POSTGRES_DB']
   if (!expected || !/(^|_)(test|qa|pruebas)(_|$)/i.test(expected))
     throw Error('Indique una base de pruebas explícita')
@@ -39,6 +39,10 @@ async function run(ms, mode) {
     assert.equal((await q(ms ? 'select DB_NAME() as db' : 'select current_database() as db'))[0].db, expected)
     const active = ms ? '1' : 'true'
     const [u] = await q('select id,"branchId" from @schema."User" where "isActive"=' + active + ' order by id')
+    if (process.argv.includes('--catalog')) {
+      assert.ok(process.argv.includes('--real-korex'))
+      assert.ok(process.argv.includes('--accounting'))
+    }
     const [br] = await q(
       'select id,code from @schema."Branch" where "isActive"=' +
         active +
@@ -46,6 +50,10 @@ async function run(ms, mode) {
         ' order by id',
     )
     const [cl] = await q('select id,document from @schema."Client" where "isActive"=' + active + ' order by id')
+    if (process.argv.includes('--real-korex')) {
+      cl.document = 'QA01'
+      await q('UPDATE @schema."Client" SET document=? WHERE id=?', cl.document, cl.id)
+    }
     const [pv] = await q(
       'select id,code from @schema."Provider" where "isActive"=' + active + ' and code is not null order by id',
     )
@@ -53,7 +61,7 @@ async function run(ms, mode) {
     const nonce = require('crypto').randomInt(10000000, 99999999)
     const prefix = 'QAR' + nonce
     const [tar, other] = await q(
-      'SELECT id FROM @schema."ChargeAndTax" ORDER BY CASE WHEN code=\'TAR\' THEN 0 ELSE 1 END,id',
+      'SELECT id,code FROM @schema."ChargeAndTax" ORDER BY CASE WHEN code=\'TAR\' THEN 0 ELSE 1 END,id',
     )
     assert.ok(tar && other, 'Se requieren dos conceptos de impuestos')
     async function insert(t, fields, vals) {
@@ -135,9 +143,59 @@ async function run(ms, mode) {
         variables: [],
       })),
     })
+    if (!ms && mode === 'same' && process.argv.includes('--test-fees')) {
+      const products = await q(`SELECT id,code FROM public."Product" WHERE code IN ('TKTN','TAN')`)
+      const ticket = products.find(p => p.code === 'TKTN').id
+      const fee = products.find(p => p.code === 'TAN').id
+      const sale = body([0])
+      const line = { ...sale.items[0], productId: ticket, reservationCode: prefix + '1' }
+      const charge = { ...line, productId: fee }
+      const call = async items => (await q(
+        "CALL public.spInvoicesCrear(?::JSONB, ?::INT, 0::INT, ''::TEXT)",
+        JSON.stringify({ ...sale, totalAmount: items.length * 100000, items }), u.id
+      ))[0]
+      for (const invalid of [[line,line],[line,charge,charge],[line,{...charge,reservationCode:prefix+'2'}]]) {
+        await c.query('SAVEPOINT duplicate_test')
+        const rejected = await call(invalid)
+        assert.match(rejected.p_mensaje_resultado, /ya está facturado/)
+        await c.query('ROLLBACK TO SAVEPOINT duplicate_test')
+      }
+      const ok = await call([line,charge])
+      assert.ok(ok.p_invoice_id > 0, ok.p_mensaje_resultado)
+      const repeat = await call([line])
+      assert.match(repeat.p_mensaje_resultado, /ya está facturado/)
+      console.log('PostgreSQL OK: tarifa asociada, duplicados y factura anterior')
+      return
+    }
+    if (process.argv.includes('--catalog')) {
+      const check = await require('./test-accounting.cjs')(db, u.id, mode, expected, other)
+      const sale = await billBookings(db, u.id, body([0, 1]))
+      return await check(sale.id)
+    }
+    await assert.rejects(billBookings(db, u.id, body([0, 3])), /nombres diferentes/)
     await assert.rejects(billBookings(db, u.id, body([0, 3], true)), /nombres diferentes/)
+    const disguised = body([0, 3], true)
+    disguised.items[1].passengers = disguised.items[0].passengers
+    await assert.rejects(billBookings(db, u.id, disguised), /nombres diferentes/)
+    const edited = body([0, 1], true)
+    Object.assign(edited.items[1].passengers[0], { firstName: 'Eva', name: 'Eva Prueba' })
+    await assert.rejects(billBookings(db, u.id, edited), /nombres diferentes/)
+    const changedDocument = body([0, 1], true)
+    changedDocument.items[1].passengers[0].document = 'QA002'
+    await assert.rejects(billBookings(db, u.id, changedDocument), /no coinciden/)
+    const stale = body([0, 1], true)
+    const updateName = (name) =>
+      q('UPDATE @schema."BookingProductPassangerGDS" SET firstnm=? WHERE "bookingProductId"=?', name, ps[1].id)
+    await updateName('Eva')
+    await assert.rejects(billBookings(db, u.id, stale), /nombres diferentes/)
+    await updateName('Ana')
+    assert.equal((await find('')).length, 4)
+    assert.equal((await find('state=billed')).length, 0)
+    const falseConfirmation = body([0, 2])
+    falseConfirmation.confirmDifferentPassengers = 'false'
+    await assert.rejects(billBookings(db, u.id, falseConfirmation), /pasajeros son diferentes/)
     await assert.rejects(billBookings(db, u.id, body([0, 2])), /pasajeros son diferentes/)
-    const payload = mode === 'different' ? body([0, 2], true) : body([0, 1])
+    let payload = mode === 'different' ? body([0, 2], true) : body([0, 1])
     if (mode === 'incorrectTotal') {
       await assert.rejects(
         billBookings(db, u.id, { ...payload, totalAmount: payload.totalAmount * 2 }),
@@ -146,7 +204,34 @@ async function run(ms, mode) {
       console.log(ms ? 'SQL Server' : 'PostgreSQL', mode, 'OK')
       return
     }
-    const r = await billBookings(db, u.id, payload)
+    const check = process.argv.includes('--accounting')
+      ? await require('./test-accounting.cjs')(db, u.id, mode, expected, other)
+      : null
+    const r = process.argv.includes('--visual')
+      ? await require('./qa-booking-screen.cjs')({
+          u,
+          nested,
+          ms,
+          mode,
+          prefix,
+          cl,
+          br,
+          prod,
+          pv,
+          tar,
+          other,
+          search: (params) => searchBookings(db, u.id, params),
+          save: async (data) => {
+            assert.deepEqual(
+              data.items.map((i) => i.bookingProductId).sort(),
+              payload.items.map((i) => i.bookingProductId).sort(),
+            )
+            payload = data
+            return billBookings(db, u.id, data)
+          },
+        })
+      : await billBookings(db, u.id, payload)
+    if (check) await check(r.id)
     assert.equal((await billBookings(db, u.id, payload)).retry, true)
     assert.equal((await find('')).length, 2)
     assert.equal((await find('state=billed')).length, 2)
@@ -162,16 +247,44 @@ async function run(ms, mode) {
       ).length,
       mode === 'different' ? 1 : 2,
     )
-    console.log(ms ? 'SQL Server' : 'PostgreSQL', mode, 'OK', saved.totalAmount)
+    const persisted = await q(
+      'SELECT x.document FROM @schema."InvoicesProductPasenger" x JOIN @schema."InvoicesProduct" p ON p.id=x."invoiceProductId" WHERE p."invoiceId"=?',
+      r.id,
+    )
+    assert.deepEqual(persisted.map((row) => row.document).sort(), [
+      'QA001',
+      mode === 'different' ? 'QA002' : 'QA001',
+    ])
+    console.log(
+      ms ? 'SQL Server' : 'PostgreSQL',
+      mode,
+      process.argv.includes('--visual') ? (nested ? 'Facturas' : 'Reservas') : 'API',
+      'OK',
+      saved.totalAmount,
+    )
   } finally {
     if (open && !tx._aborted) await (ms ? tx.rollback() : c.query('ROLLBACK'))
     await (ms ? c.close() : c.end())
   }
 }
 async function main() {
-  for (const ms of [false, true]) for (const mode of ['same', 'different', 'incorrectTotal']) await run(ms, mode)
+  if (process.argv.includes('--visual')) {
+    assert.equal(process.argv.length, 3, 'Ejecute --visual sin otras opciones')
+    assert.ok(process.env.QA_IMAGES, 'Indique la carpeta de capturas QA_IMAGES')
+  }
+  for (const ms of process.argv.includes('--real-korex') ? [process.env.QA_ENGINE === 'sqlserver'] : [false, true])
+    for (const mode of process.argv.includes('--catalog') ? ['same'] : ['same', 'different', 'incorrectTotal'])
+      for (const nested of process.argv.includes('--visual') && mode !== 'incorrectTotal'
+        ? [false, true]
+        : [false])
+        await run(ms, mode, nested)
 }
-main().catch((e) => {
-  console.error(e.message)
-  process.exitCode = 1
-})
+main()
+  .then(() => {
+    if (process.argv.includes('--visual') || process.argv.includes('--real-korex')) process.exit(0)
+  })
+  .catch((e) => {
+    console.error(e.stack)
+    if (process.argv.includes('--visual') || process.argv.includes('--real-korex')) process.exit(1)
+    process.exitCode = 1
+  })

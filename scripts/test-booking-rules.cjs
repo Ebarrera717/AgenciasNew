@@ -24,4 +24,13 @@ const different={passengers:[{name:'Ana Ruiz',document:'1'}]}
 assert.ok(check(different))
 assert.equal(check(different,true),'')
 assert.ok(validateSelection(Array(101).fill(one)))
+const other={name:'Luis Prueba',document:'002'}
+const group={...one,passengers:[...one.passengers,other]}
+const reverse={...two,passengers:[other,...one.passengers]}
+assert.equal(validateSelection([group,reverse]),'')
+assert.equal(rules.validatePassengerMix([group,reverse],false,[reverse,group]),'')
+assert.match(check({passengers:[{name:'Eva Ruiz',document:' 001 '}]},true),/nombres diferentes/)
+assert.match(check({bookingId:1,passengers:[{name:'Eva Ruiz',document:'001'}]},true),/nombres diferentes/)
+assert.match(check({passengers:[{name:'Eva Ruiz',document:'001'},...one.passengers]},true),/nombres diferentes/)
+assert.match(rules.validatePassengerMix([one,two],true,[one,{passengers:[{...one.passengers[0],firstName:'Eva',lastName:'Ruiz'}]}]),/no coinciden/)
 console.log('OK: selección, compatibilidad y pasajeros')

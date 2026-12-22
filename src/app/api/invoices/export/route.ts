@@ -37,6 +37,10 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ message: 'No valid invoice IDs provided' }, { status: 400 });
         }
 
+        const { protectedInvoice } = await import('@/lib/accounting/service')
+        if (await protectedInvoice(idArray)) {
+            return NextResponse.json({ message: 'El lote incluye facturas asignadas a KOREX Contabilidad. Retírelas antes de exportar.' }, { status: 409 })
+        }
         // Consultar estado previo de las facturas en la base de datos activa
         const invoiceNumberMap: Record<number, string> = {};
         const alreadyExportedIds: number[] = [];

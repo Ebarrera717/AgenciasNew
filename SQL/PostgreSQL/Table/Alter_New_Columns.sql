@@ -1015,6 +1015,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'ChargeAndTax' AND column_name = 'targetTaxId') THEN
         ALTER TABLE public."ChargeAndTax" ADD COLUMN "targetTaxId" integer NULL;
     END IF;
+    ALTER TABLE public."ChargeAndTax" ADD COLUMN IF NOT EXISTS "calculationBaseTaxId" integer NULL;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'Menu' AND column_name = 'id') THEN
         ALTER TABLE public."Menu" ADD COLUMN "id" integer NOT NULL;
     END IF;
@@ -2838,6 +2839,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'Product' AND column_name = 'taxIds') THEN
         ALTER TABLE public."Product" ADD COLUMN "taxIds" jsonb DEFAULT '[]'::jsonb;
     END IF;
+    ALTER TABLE public."Product" ADD COLUMN IF NOT EXISTS "requiresProvider" boolean DEFAULT true;
 
     -- Tabla de Parámetros/Reglas de Extracción de Interfaces (PNR/GDS)
     IF NOT EXISTS (SELECT 1 FROM pg_class WHERE relname = 'InterfaceExtractParam_id_seq') THEN

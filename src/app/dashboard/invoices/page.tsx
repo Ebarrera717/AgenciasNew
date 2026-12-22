@@ -32,6 +32,7 @@ import Link from 'next/link'
 import { generateInvoicePDF } from '@/lib/pdf-utils'
 import ExcelImportInvoices from '@/components/excel-import-invoices'
 import { downloadInvoiceTemplate } from '@/lib/excel-templates'
+import { getAccountingSystemFromParams, getAccountingSystemLabel, type AccountingSystem } from '@/lib/accounting-system'
 
 export default function InvoicesListPage() {
     const [invoices, setInvoices] = useState<any[]>([])
@@ -43,7 +44,20 @@ export default function InvoicesListPage() {
     const [idIni, setIdIni] = useState('')
     const [idFin, setIdFin] = useState('')
     const [dbInfo, setDbInfo] = useState<{ isSQLServer: boolean; shortName: string; dbName: string; name: string } | null>(null)
+    const [accountingStatuses, setAccountingStatuses] = useState<Record<number, { phase: string; voucherNumber: string | null }>>({})
+    const [accountingSystem, setAccountingSystem] = useState<AccountingSystem>('NINGUNA')
+    const accountingLabel = getAccountingSystemLabel(accountingSystem)
+    const docColLabel = accountingSystem === 'ZEUS' ? 'Factura Zeus ERP' : accountingSystem === 'KOREX_CONTABILIDAD' ? 'Comprobante KOREX' : 'Doc. Externo / Contable'
     const router = useRouter()
+
+    useEffect(() => {
+        fetch('/api/config/parameters')
+            .then(r => (r.ok ? r.json() : null))
+            .then(params => {
+                if (Array.isArray(params)) setAccountingSystem(getAccountingSystemFromParams(params));
+            })
+            .catch(() => {});
+    }, []);
 
     // Filtros de búsqueda (idénticos a Cotizaciones)
     const [filterReferencia, setFilterReferencia] = useState('')
@@ -177,6 +191,27 @@ export default function InvoicesListPage() {
     const endIdx = Math.min(startIdx + effectivePageSize, totalItems);
     const paginatedInvoices = pageSize > 0 ? sortedInvoices.slice(startIdx, endIdx) : sortedInvoices;
 
+    useEffect(() => {
+        const ids = paginatedInvoices.map((q: any) => Number(q.id)).filter((n: number) => Number.isSafeInteger(n) && n > 0);
+        if (ids.length === 0) return;
+        let cancelled = false;
+        const user = JSON.parse(localStorage.getItem('user') || '{}');
+        if (!user?.id) return;
+        fetch('/api/accounting', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-User-Id': String(user.id) },
+            body: JSON.stringify({ action: 'statuses', ids }),
+        })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+                if (!cancelled && d?.statuses && typeof d.statuses === 'object') {
+                    setAccountingStatuses((prev) => ({ ...prev, ...d.statuses }));
+                }
+            })
+            .catch(() => {});
+        return () => { cancelled = true; };
+    }, [paginatedInvoices.map((q: any) => q.id).join(',')]);
+
     const handleToggleSort = () => {
         setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
         setCurrentPage(1);
@@ -231,7 +266,7 @@ export default function InvoicesListPage() {
         const headers = [
             'Referencia ID',
             'No. Interno',
-            'Factura Zeus ERP',
+            docColLabel,
             'Fecha',
             'Cliente',
             'Pasajero / Titular',
@@ -320,7 +355,7 @@ export default function InvoicesListPage() {
                 return {
                     'Referencia ID': q.id,
                     'No. Interno': q.internalNumber || `FAC-${q.id}`,
-                    'Factura Zeus ERP': zeusNum,
+                    docColLabel: zeusNum,
                     'Fecha': q.date ? format(new Date(q.date), 'dd/MM/yyyy') : '',
                     'Cliente': q.client?.name || q.clientName || 'Consumidor Final',
                     'Pasajero / Titular': pax,
@@ -345,7 +380,7 @@ export default function InvoicesListPage() {
 
     const handleExportSelectedToZeus = async () => {
         if (selectedIds.length === 0 || isExporting) {
-            alert("Por favor seleccione al menos una factura para enviar a Zeus ERP.");
+            alert(`Por favor seleccione al menos una factura para enviar a ${accountingLabel}.`);
             return;
         }
 
@@ -385,7 +420,7 @@ export default function InvoicesListPage() {
             }
         } catch (err: any) {
             console.error(err);
-            alert("Error al exportar a Zeus ERP: " + err.message);
+            alert(`Error al exportar a ${accountingLabel}: ` + err.message);
         } finally {
             setIsExporting(false);
         }
@@ -471,17 +506,17 @@ export default function InvoicesListPage() {
                             ? "bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-500/20"
                             : "bg-zinc-200 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-600 cursor-not-allowed"
                         }`}
-                        title="Enviar facturas seleccionadas a Zeus ERP / SQL Server"
+                        title={`Enviar facturas seleccionadas a ${accountingLabel}`}
                     >
                         {isExporting ? (
                             <>
                                 <Loader2 className="w-4 h-4 animate-spin" />
-                                Enviando a Zeus ERP ({selectedIds.length})...
+                                Enviando a {accountingLabel} ({selectedIds.length})...
                             </>
                         ) : (
                             <>
                                 <Send className="w-4 h-4" />
-                                Enviar a Zeus ERP {selectedIds.length > 0 ? `(${selectedIds.length})` : ''}
+                                Enviar a {accountingLabel} {selectedIds.length > 0 ? `(${selectedIds.length})` : ''}
                             </>
                         )}
                     </button>
@@ -803,11 +838,12 @@ export default function InvoicesListPage() {
                                             {sortDirection === 'asc' ? <ArrowUp className="w-3.5 h-3.5 text-blue-600" /> : <ArrowDown className="w-3.5 h-3.5 text-blue-600" />}
                                         </div>
                                     </th>
-                                    <th className="px-4 py-3.5 text-[11px] font-bold text-zinc-400 dark:text-zinc-400 uppercase tracking-wider border-b border-zinc-200 dark:border-zinc-800 whitespace-nowrap">Factura Zeus ERP</th>
+                                    <th className="px-4 py-3.5 text-[11px] font-bold text-zinc-400 dark:text-zinc-400 uppercase tracking-wider border-b border-zinc-200 dark:border-zinc-800 whitespace-nowrap">{docColLabel}</th>
                                     <th className="px-4 py-3.5 text-[11px] font-bold text-zinc-400 dark:text-zinc-400 uppercase tracking-wider border-b border-zinc-200 dark:border-zinc-800 whitespace-nowrap min-w-[160px]">Cliente</th>
                                     <th className="px-4 py-3.5 text-[11px] font-bold text-zinc-400 dark:text-zinc-400 uppercase tracking-wider border-b border-zinc-200 dark:border-zinc-800 whitespace-nowrap">Fechas</th>
                                     <th className="px-4 py-3.5 text-[11px] font-bold text-zinc-400 dark:text-zinc-400 uppercase tracking-wider border-b border-zinc-200 dark:border-zinc-800 whitespace-nowrap">Monto Total</th>
                                     <th className="px-4 py-3.5 text-[11px] font-bold text-zinc-400 dark:text-zinc-400 uppercase tracking-wider border-b border-zinc-200 dark:border-zinc-800 whitespace-nowrap">Estado</th>
+                                    <th className="px-4 py-3.5 text-[11px] font-bold text-zinc-400 dark:text-zinc-400 uppercase tracking-wider border-b border-zinc-200 dark:border-zinc-800 whitespace-nowrap">Contabilidad</th>
                                     <th className="px-4 py-3.5 text-[11px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider border-b border-zinc-200 dark:border-zinc-800 text-right whitespace-nowrap sticky right-0 bg-zinc-50 dark:bg-zinc-800 z-10 border-l border-zinc-200 dark:border-zinc-800 shadow-sm">Acciones</th>
                                 </tr>
                             </thead>
@@ -835,7 +871,7 @@ export default function InvoicesListPage() {
                                                     className={`w-4 h-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500 ${
                                                         isExportedToZeus ? 'opacity-30 cursor-not-allowed bg-zinc-200 dark:bg-zinc-700' : 'cursor-pointer'
                                                     }`}
-                                                    title={isExportedToZeus ? `Factura ${q.internalNumber || q.id} ya fue exportada a Zeus ERP` : 'Seleccionar para exportar'}
+                                                    title={isExportedToZeus ? `Factura ${q.internalNumber || q.id} ya fue exportada a ${accountingLabel}` : 'Seleccionar para exportar'}
                                                 />
                                             </td>
                                             <td className="px-4 py-3.5 whitespace-nowrap">
@@ -880,12 +916,63 @@ export default function InvoicesListPage() {
                                                     {q.state || 'NUEVO'}
                                                 </span>
                                             </td>
+                                            <td className="px-4 py-3.5 whitespace-nowrap">
+                                                {(() => {
+                                                    const st = accountingStatuses[Number(q.id)];
+                                                    if (!st) {
+                                                        return (
+                                                            <Link
+                                                                href={`/dashboard/contabilidad?id=${q.id}`}
+                                                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors"
+                                                                title="Sin contabilización registrada — Ver en Contabilidad"
+                                                            >
+                                                                <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
+                                                                Sin contabilizar
+                                                            </Link>
+                                                        );
+                                                    }
+                                                    if (st.phase === 'POSTED') {
+                                                        return (
+                                                            <Link
+                                                                href={`/dashboard/contabilidad?id=${q.id}`}
+                                                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40 hover:bg-emerald-100 transition-colors"
+                                                                title="Consultar comprobante contable"
+                                                            >
+                                                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                                                Contabilizada{st.voucherNumber ? ` — ${st.voucherNumber}` : ''}
+                                                            </Link>
+                                                        );
+                                                    }
+                                                    if (st.phase === 'ERROR') {
+                                                        return (
+                                                            <Link
+                                                                href={`/dashboard/contabilidad?id=${q.id}`}
+                                                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400 border border-red-200 dark:border-red-800/40 hover:bg-red-100 transition-colors"
+                                                                title="Error de contabilización — Revisar en Contabilidad"
+                                                            >
+                                                                <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                                                                Error contable
+                                                            </Link>
+                                                        );
+                                                    }
+                                                    return (
+                                                        <Link
+                                                            href={`/dashboard/contabilidad?id=${q.id}`}
+                                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400 border border-amber-200 dark:border-amber-800/40 hover:bg-amber-100 transition-colors"
+                                                            title={`Estado: ${st.phase} — Ver asiento contable`}
+                                                        >
+                                                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                                                            Pendiente{st.voucherNumber ? ` — ${st.voucherNumber}` : ''}
+                                                        </Link>
+                                                    );
+                                                })()}
+                                            </td>
                                             <td className="px-4 py-3.5 text-right whitespace-nowrap sticky right-0 bg-white dark:bg-zinc-900 group-hover:bg-zinc-50 dark:group-hover:bg-zinc-800 z-10 transition-colors border-l border-zinc-200 dark:border-zinc-800 shadow-sm">
                                                 <div className="flex items-center justify-end gap-1">
                                                     <button
                                                         onClick={() => handleExportXml(q)}
                                                         className="p-1.5 text-zinc-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 rounded-lg transition-all"
-                                                        title="Enviar a Zeus ERP / Descargar XML"
+                                                        title={`Enviar a ${accountingLabel} / Descargar XML`}
                                                     >
                                                         <FileCode className="w-4 h-4" />
                                                     </button>

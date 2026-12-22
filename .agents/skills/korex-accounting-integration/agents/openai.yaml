@@ -1,0 +1,4 @@
+interface:
+  display_name: "Integración contable de KOREX"
+  short_description: "Integrar documentos de AgenciasNew con KOREX Contabilidad"
+  default_prompt: "Usa $korex-accounting-integration para revisar el flujo contable y comprobar sus controles."

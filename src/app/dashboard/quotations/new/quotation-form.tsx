@@ -2035,6 +2035,12 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
                     </div>
 
                     {/* Section: Combos */}
+                    {(() => {
+                        const showCombosParam = (data?.parameters || []).find((pm: any) => String(pm?.code || '').trim().toUpperCase() === 'MOSTRAR_COMBOS_VENTA');
+                        const rawShowCombos = String(showCombosParam?.value ?? '1').trim().toLowerCase();
+                        const showCombosSection = !['0', 'false', 'no'].includes(rawShowCombos) || (formData.selectedCombos || []).length > 0;
+                        if (!showCombosSection) return null;
+                        return (
                     <div className="bg-white dark:bg-zinc-900 p-8 rounded-3xl border border-zinc-200 dark:border-zinc-800 shadow-sm">
                         <div className="flex items-center justify-between mb-6">
                             <h3 className="text-lg font-bold flex items-center gap-2 dark:text-white">
@@ -2076,6 +2082,8 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
                             <p className="text-zinc-400 text-xs italic">No has seleccionado ningún combo para esta cotización.</p>
                         )}
                     </div>
+                        );
+                    })()}
 
 
 

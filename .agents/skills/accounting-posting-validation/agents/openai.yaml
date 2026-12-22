@@ -1,0 +1,4 @@
+interface:
+  display_name: "Validación de asientos"
+  short_description: "Validar cuentas, importes y partida doble antes del envío"
+  default_prompt: "Usa $accounting-posting-validation para revisar el flujo contable y comprobar sus controles."

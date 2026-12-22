@@ -49,6 +49,8 @@ export const ACTION_PERMISSIONS: { key: string; label: string; group: string }[]
     // Facturación
     { key: 'invoices.create', label: 'Emitir Facturas', group: 'Facturación ERP' },
     { key: 'invoices.importExcel', label: 'Importar Excel / GDS Masivo', group: 'Facturación ERP' },
+    { key: 'accounting.send', label: 'Confirmar y enviar comprobantes', group: 'Contabilidad' },
+    { key: 'accounting.manage', label: 'Configurar, corregir y conciliar comprobantes', group: 'Contabilidad' },
     { key: 'invoices.exportZeus', label: 'Exportar Plano Zeus ERP', group: 'Facturación ERP' },
 
     // Ejecuciones
@@ -71,7 +73,14 @@ export const ACTION_PERMISSIONS: { key: string; label: string; group: string }[]
     { key: 'commissions.reverse', label: 'Reversar Liquidaciones', group: 'Comisiones por Vendedores' },
     { key: 'commissions.pay', label: 'Registrar Pagos a Vendedores', group: 'Comisiones por Vendedores' },
     { key: 'commissions.sendEmail', label: 'Enviar Correos de Comisiones', group: 'Comisiones por Vendedores' },
-    { key: 'commissions.audit', label: 'Consultar Históricos y Auditoría', group: 'Comisiones por Vendedores' }
+    { key: 'commissions.audit', label: 'Consultar Históricos y Auditoría', group: 'Comisiones por Vendedores' },
+    { key: 'autoProducts.view', label: 'Consultar Configuraciones', group: 'Productos Automáticos' },
+    { key: 'autoProducts.create', label: 'Crear Configuraciones', group: 'Productos Automáticos' },
+    { key: 'autoProducts.edit', label: 'Modificar Configuraciones', group: 'Productos Automáticos' },
+    { key: 'autoProducts.toggle', label: 'Activar y Desactivar Configuraciones', group: 'Productos Automáticos' },
+    { key: 'autoProducts.clientRules', label: 'Configurar Negociaciones por Cliente', group: 'Productos Automáticos' },
+    { key: 'autoProducts.simulate', label: 'Simular Reglas', group: 'Productos Automáticos' },
+    { key: 'autoProducts.history', label: 'Consultar Historial de Cambios', group: 'Productos Automáticos' }
 ];
 
 export const DEFAULT_PERMISSIONS: RolePermissionsMatrix = {
@@ -86,7 +95,7 @@ export const DEFAULT_PERMISSIONS: RolePermissionsMatrix = {
         manual: true
     },
     masters: ALL_MASTER_CODES.reduce((acc, m) => ({ ...acc, [m.code]: true }), {}),
-    actions: ACTION_PERMISSIONS.reduce((acc, a) => ({ ...acc, [a.key]: true }), {})
+    actions: ACTION_PERMISSIONS.reduce((acc, a) => ({ ...acc, [a.key]: !a.key.startsWith("accounting.") }), {})
 };
 
 /**

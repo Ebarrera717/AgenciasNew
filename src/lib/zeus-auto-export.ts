@@ -2,17 +2,19 @@ import { isSQLServerMode, getSQLServerConnection, executeSQLServerProcedure, get
 import { executePostgresQuery } from './postgres'
 import { registerLog } from './logger'
 import { recordTraceEvent, generateTraceCode } from './traceability'
+import { ACCOUNTING_SYSTEM_PARAM_CODE, normalizeAccountingSystem } from './accounting-system'
 
 /**
  * Verifica si el parámetro de exportación automática hacia Zeus ERP está habilitado ('1').
  */
 export async function isAutoExportEnabled(type: 'QUOTATION' | 'INVOICE'): Promise<boolean> {
+    if (process.env.KOREX_DISABLE_ZEUS_AUTO_EXPORT === '1') return false;
     try {
         const primaryCode = type === 'QUOTATION' ? 'EnviarCotizacionesAutoSQLserver' : 'EnviarFacturacionAutoSQLserver';
         const fallbackCodes = type === 'QUOTATION'
             ? ['EnviarCotizacionesAuto']
             : ['EnviarFacturasAutoSQLserver', 'EnviarFacturaAutoSQLserver', 'EnviarFacturacionAuto', 'EnviarFacturasAuto'];
-        const allCodes = [primaryCode, ...fallbackCodes];
+        const allCodes = [ACCOUNTING_SYSTEM_PARAM_CODE, primaryCode, ...fallbackCodes];
 
         if (isSQLServerMode()) {
             const pool = await getSQLServerConnection();
@@ -23,6 +25,16 @@ export async function isAutoExportEnabled(type: 'QUOTATION' | 'INVOICE'): Promis
             await pool.close();
 
             const records: { code: string; value: string }[] = res.recordset || [];
+
+            // 0. Respetar el parámetro general SISTEMA_CONTABLE (una sola interfase destino)
+            const accountingRow = records.find(r => r.code === ACCOUNTING_SYSTEM_PARAM_CODE);
+            if (accountingRow) {
+                const target = normalizeAccountingSystem(accountingRow.value);
+                if (target !== 'ZEUS') {
+                    console.log(`[ZEUS_AUTO_EXPORT] isAutoExportEnabled(${type}) = false (${ACCOUNTING_SYSTEM_PARAM_CODE} = '${accountingRow.value}')`);
+                    return false;
+                }
+            }
             
             // 1. Evaluación ESTRICTA del parámetro primario configurado en la pantalla de Parámetros
             const primaryRow = records.find(r => r.code === primaryCode);
@@ -35,6 +47,7 @@ export async function isAutoExportEnabled(type: 'QUOTATION' | 'INVOICE'): Promis
 
             // 2. Solo si no existe el parámetro primario, evaluar fallbacks legados
             const fallbackRow = records.find(r => {
+                if (r.code === ACCOUNTING_SYSTEM_PARAM_CODE) return false;
                 const val = String(r.value || '').trim().toLowerCase();
                 return val === '1' || val === 'true' || val === 'si';
             });
@@ -48,6 +61,16 @@ export async function isAutoExportEnabled(type: 'QUOTATION' | 'INVOICE'): Promis
             );
             const records: { code: string; value: string }[] = res || [];
 
+            // 0. Respetar el parámetro general SISTEMA_CONTABLE (una sola interfase destino)
+            const accountingRow = records.find(r => r.code === ACCOUNTING_SYSTEM_PARAM_CODE);
+            if (accountingRow) {
+                const target = normalizeAccountingSystem(accountingRow.value);
+                if (target !== 'ZEUS') {
+                    console.log(`[ZEUS_AUTO_EXPORT] isAutoExportEnabled(${type}) = false (${ACCOUNTING_SYSTEM_PARAM_CODE} PG = '${accountingRow.value}')`);
+                    return false;
+                }
+            }
+
             // 1. Evaluación ESTRICTA del parámetro primario configurado en la pantalla de Parámetros
             const primaryRow = records.find(r => r.code === primaryCode);
             if (primaryRow) {
@@ -59,6 +82,7 @@ export async function isAutoExportEnabled(type: 'QUOTATION' | 'INVOICE'): Promis
 
             // 2. Solo si no existe el parámetro primario, evaluar fallbacks legados
             const fallbackRow = records.find(r => {
+                if (r.code === ACCOUNTING_SYSTEM_PARAM_CODE) return false;
                 const val = String(r.value || '').trim().toLowerCase();
                 return val === '1' || val === 'true' || val === 'si';
             });

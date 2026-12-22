@@ -176,7 +176,6 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
         if (isNaN(id)) return NextResponse.json({ message: 'ID inválido' }, { status: 400 })
 
         const body = await request.json()
-        console.log("PUT INVOICE BODY:", JSON.stringify(body, null, 2));
         try {
             actingUserId = await requireActingUserId(request, body)
         } catch (err: any) {
@@ -185,6 +184,11 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ id:
             }
             throw err
         }
+        const { protectedInvoice } = await import('@/lib/accounting/service')
+        if (await protectedInvoice([id], true)) {
+            return NextResponse.json({message:'La factura está vinculada a un envío contable. Verifique su estado antes de editar.'},{status:409})
+        }
+
 
         await recordTraceEvent({
             code: traceCode,

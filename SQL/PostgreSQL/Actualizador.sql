@@ -1022,6 +1022,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'ChargeAndTax' AND column_name = 'targetTaxId') THEN
         ALTER TABLE public."ChargeAndTax" ADD COLUMN "targetTaxId" integer NULL;
     END IF;
+    ALTER TABLE public."ChargeAndTax" ADD COLUMN IF NOT EXISTS "calculationBaseTaxId" integer NULL;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'Menu' AND column_name = 'id') THEN
         ALTER TABLE public."Menu" ADD COLUMN "id" integer NOT NULL;
     END IF;
@@ -2845,6 +2846,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'Product' AND column_name = 'taxIds') THEN
         ALTER TABLE public."Product" ADD COLUMN "taxIds" jsonb DEFAULT '[]'::jsonb;
     END IF;
+    ALTER TABLE public."Product" ADD COLUMN IF NOT EXISTS "requiresProvider" boolean DEFAULT true;
 
     -- Tabla de Parámetros/Reglas de Extracción de Interfaces (PNR/GDS)
     IF NOT EXISTS (SELECT 1 FROM pg_class WHERE relname = 'InterfaceExtractParam_id_seq') THEN
@@ -21025,6 +21027,20 @@ BEGIN
                 FROM public."InvoicesProduct" ip
                 JOIN public."Invoices" inv ON ip."invoiceId" = inv.id
                 WHERE ip."ticketCode" = TRIM(v_item."ticketCode")
+                  -- El tiquete y su tarifa comparten número y localizador en esta factura.
+                  -- Otro tiquete, otra tarifa o cualquier factura anterior siguen bloqueados.
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM public."Product" prev
+                      JOIN public."Product" curr ON curr.id = v_real_product_id
+                      WHERE prev.id = ip."productId"
+                        AND ip."invoiceId" = v_invoice_id
+                        AND NULLIF(TRIM(ip."reservationCode"), '') = TRIM(v_item."reservationCode")
+                        AND (prev.code, curr.code) IN (
+                            ('TKTN', 'TAN'), ('TAN', 'TKTN'),
+                            ('TKTI', 'TAI'), ('TAI', 'TKTI')
+                        )
+                  )
                 LIMIT 1;
 
                 IF v_existing_invoice_number IS NOT NULL THEN
@@ -24430,3 +24446,36 @@ BEGIN
 END;
 $$;
 
+
+-- KOREX: comprobantes de venta. Sin cambios en bases externas.
+CREATE TABLE IF NOT EXISTS public."AccountingSetup" (
+  id integer PRIMARY KEY CHECK (id=1), settings text NOT NULL, revision integer NOT NULL DEFAULT 1
+);
+INSERT INTO public."AccountingSetup"(id,settings) VALUES(1,'{"mode":"off"}') ON CONFLICT(id) DO NOTHING;
+CREATE TABLE IF NOT EXISTS public."InvoicePosting" (
+  "invoiceId" integer NOT NULL, kind varchar(12) NOT NULL DEFAULT 'SALE',
+  phase varchar(20) NOT NULL DEFAULT 'PENDING', revision integer NOT NULL DEFAULT 1,
+  settings text NOT NULL, corrections text, payload text, receipt text,
+  "remoteKey" varchar(64) UNIQUE, note text, "updatedAt" timestamp NOT NULL DEFAULT (now() AT TIME ZONE 'UTC'),
+  PRIMARY KEY ("invoiceId",kind)
+);
+CREATE TABLE IF NOT EXISTS public."PostingEvent" (
+  id bigserial PRIMARY KEY, "invoiceId" integer, kind varchar(12), "userId" integer,
+  phase varchar(20) NOT NULL, detail text, "createdAt" timestamp NOT NULL DEFAULT (now() AT TIME ZONE 'UTC')
+);
+CREATE OR REPLACE FUNCTION public."queueInvoicePosting"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT COALESCE(NEW."isExcelImport",false) THEN
+    INSERT INTO public."InvoicePosting" ("invoiceId",settings)
+    SELECT NEW.id,settings FROM public."AccountingSetup"
+    WHERE id=1 AND settings::jsonb->>'mode' IN ('review','auto');
+  END IF;
+  RETURN NEW;
+END $$;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='queueInvoicePosting' AND tgrelid='public."Invoices"'::regclass) THEN
+    CREATE TRIGGER "queueInvoicePosting" AFTER INSERT ON public."Invoices"
+    FOR EACH ROW EXECUTE FUNCTION public."queueInvoicePosting"();
+  END IF;
+END $$;

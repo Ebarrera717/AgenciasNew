@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
             try {
                 pool = await getSQLServerConnection();
                 const res = await pool.request().query(`
-                    SELECT i.[id], i.[code], i.[name], i.[branchId], i.[resolutionId], i.[isActive],
+                    SELECT i.[id], i.[code], i.[name], i.[branchId], i.[resolutionId], i.[costCenter], i.[isActive],
                            CASE WHEN i.[isActive] = 1 THEN 0 ELSE 1 END AS [inactive],
                            b.[id] AS b_id, b.[code] AS b_code, b.[name] AS b_name
                     FROM dbo.[Implant] i
@@ -84,11 +84,12 @@ export async function POST(req: NextRequest) {
                     .input('name', body.name || '')
                     .input('branchId', branchId)
                     .input('resolutionId', resolutionId)
+                    .input('costCenter', body.costCenter ? String(body.costCenter).trim().slice(0, 50) : null)
                     .input('isActive', isAct ? 1 : 0)
                     .query(`
-                        INSERT INTO dbo.[Implant] ([code], [name], [branchId], [resolutionId], [isActive])
+                        INSERT INTO dbo.[Implant] ([code], [name], [branchId], [resolutionId], [costCenter], [isActive])
                         OUTPUT INSERTED.id
-                        VALUES (@code, @name, @branchId, @resolutionId, @isActive)
+                        VALUES (@code, @name, @branchId, @resolutionId, @costCenter, @isActive)
                     `);
                 await pool.close();
                 const dbId = res.recordset[0]?.id;
@@ -199,7 +200,7 @@ export async function PUT(req: NextRequest) {
                     .input('isActive', isAct ? 1 : 0)
                     .query(`
                         UPDATE dbo.[Implant]
-                        SET [code] = @code, [name] = @name, [branchId] = @branchId, [resolutionId] = @resolutionId, [isActive] = @isActive
+                        SET [code] = @code, [name] = @name, [branchId] = @branchId, [resolutionId] = @resolutionId, [costCenter] = @costCenter, [isActive] = @isActive
                         WHERE [id] = @id
                     `);
                 await pool.close();

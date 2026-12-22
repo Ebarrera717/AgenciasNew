@@ -15436,6 +15436,20 @@ BEGIN
                 FROM public."InvoicesProduct" ip
                 JOIN public."Invoices" inv ON ip."invoiceId" = inv.id
                 WHERE ip."ticketCode" = TRIM(v_item."ticketCode")
+                  -- El tiquete y su tarifa comparten número y localizador en esta factura.
+                  -- Otro tiquete, otra tarifa o cualquier factura anterior siguen bloqueados.
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM public."Product" prev
+                      JOIN public."Product" curr ON curr.id = v_real_product_id
+                      WHERE prev.id = ip."productId"
+                        AND ip."invoiceId" = v_invoice_id
+                        AND NULLIF(TRIM(ip."reservationCode"), '') = TRIM(v_item."reservationCode")
+                        AND (prev.code, curr.code) IN (
+                            ('TKTN', 'TAN'), ('TAN', 'TKTN'),
+                            ('TKTI', 'TAI'), ('TAI', 'TKTI')
+                        )
+                  )
                 LIMIT 1;
 
                 IF v_existing_invoice_number IS NOT NULL THEN

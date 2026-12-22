@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useUnsavedChanges, preventImplicitFormSubmit } from '@/context/UnsavedChangesContext'
+import { ACCOUNTING_SYSTEM_PARAM_CODE, ACCOUNTING_SYSTEM_OPTIONS, getAccountingSystemFromParams, getAccountingSystemLabel } from '@/lib/accounting-system'
 import {
     Settings,
     Users,
@@ -18,6 +19,7 @@ import {
     Key,
     Database,
     Loader2,
+    Layers,
     X,
     Check,
     UserCheck,
@@ -44,11 +46,12 @@ import { QuotationFormatsTab } from '@/components/QuotationFormatsTab'
 import RoleManagerTab from '@/components/RoleManagerTab'
 import LicenseStatusCard from '@/components/LicenseStatusCard'
 import { AdministrativeFeeTab } from '@/components/AdministrativeFeeTab'
+import { AutoProductRulesTab } from '@/components/AutoProductRulesTab'
 import ZeusExportConfigTab from '@/components/ZeusExportConfigTab'
 import ErrorDiagnosticModal, { DiagnosticErrorData } from '@/components/ErrorDiagnosticModal'
 import { isSuperAdminRole } from '@/lib/permissions'
 
-type Tab = 'parametros' | 'roles' | 'usuarios' | 'sucursales' | 'implants' | 'impuestos' | 'vendedores' | 'tiqueteadores' | 'prestadoras' | 'clientes' | 'proveedores' | 'tipos-proveedores' | 'productos' | 'variables' | 'combos' | 'logs' | 'monedas' | 'equivalencias' | 'extraccion-interfaces' | 'tarjetas-credito' | 'formas-pago' | 'paises' | 'ciudades' | 'aeropuertos' | 'tipos-tiquetes' | 'estados-cotizacion' | 'formatos-cotizacion' | 'modulos-sitio' | 'resoluciones-documentos' | 'consecutivos-transacciones' | 'tarifa-administrativa' | 'diagnostico';
+type Tab = 'parametros' | 'roles' | 'usuarios' | 'sucursales' | 'implants' | 'impuestos' | 'vendedores' | 'tiqueteadores' | 'prestadoras' | 'clientes' | 'proveedores' | 'tipos-proveedores' | 'productos' | 'productos-automaticos' | 'variables' | 'combos' | 'logs' | 'monedas' | 'equivalencias' | 'extraccion-interfaces' | 'tarjetas-credito' | 'formas-pago' | 'paises' | 'ciudades' | 'aeropuertos' | 'tipos-tiquetes' | 'estados-cotizacion' | 'formatos-cotizacion' | 'modulos-sitio' | 'resoluciones-documentos' | 'consecutivos-transacciones' | 'tarifa-administrativa' | 'diagnostico';
 
 
 interface TabConfigItem {
@@ -91,6 +94,7 @@ const TAB_CONFIG: Record<Tab, TabConfigItem> = {
     'modulos-sitio': { endpoint: '', singular: 'Módulo del Sitio', plural: 'Módulos del Sitio', article: 'un', newLabel: 'Nuevo Módulo' },
     'roles': { endpoint: '/api/config/roles', singular: 'Rol', plural: 'Roles', article: 'un', newLabel: 'Nuevo Rol' },
     'tarifa-administrativa': { endpoint: '/api/config/parameters', singular: 'Parámetro Tarifa Administrativa', plural: 'Parámetros Tarifa Administrativa', article: 'un', newLabel: 'Nuevo Parámetro' },
+    'productos-automaticos': { endpoint: '/api/config/auto-products', singular: 'Producto Automático', plural: 'Productos Automáticos', article: 'un', newLabel: 'Nueva Regla' },
     'logs': { endpoint: '/api/config/logs', singular: 'Log', plural: 'Logs del Sistema', article: 'un', newLabel: 'Logs' }
 };
 
@@ -1232,7 +1236,7 @@ export default function SettingsPage() {
             } else if (activeTab === 'impuestos') {
                 setFormData({ code: '', name: '', type: 'TAX', valueType: 'PERCENTAGE', value: '', isEditable: true, orden: 0 })
             } else if (activeTab === 'productos') {
-                setFormData({ code: '', type: 'Servicio', description: '', basePrice: '', cost: '', billingConcept: '', serviceType: '', mandatoryFields: [], taxIds: [] })
+                setFormData({ code: '', type: 'Servicio', description: '', basePrice: '', cost: '', billingConcept: '', serviceType: '', mandatoryFields: [], taxIds: [], requiresProvider: true, accountingTreatment: '', incomeAccount: '', costAccount: '', thirdPartyAccount: '' })
             } else if (activeTab === 'vendedores' || activeTab === 'tiqueteadores') {
                 setFormData({ code: '', name: '', email: '' })
             } else if (activeTab === 'prestadoras') {
@@ -1603,6 +1607,7 @@ export default function SettingsPage() {
                     { key: 'roles' as Tab, label: 'Roles y Permisos', icon: <ShieldCheck className="w-4 h-4" />, isSystem: true },
                     { key: 'sucursales' as Tab, label: 'Sucursales', icon: <Building2 className="w-4 h-4" /> },
                     { key: 'tarifa-administrativa' as Tab, label: 'Tarifa Admin', icon: <DollarSign className="w-4 h-4" /> },
+                    { key: 'productos-automaticos' as Tab, label: 'Productos Automáticos', icon: <Layers className="w-4 h-4" /> },
                     { key: 'tarjetas-credito' as Tab, label: 'Tarjetas de Crédito', icon: <Tags className="w-4 h-4" /> },
                     { key: 'tipos-proveedores' as Tab, label: 'Tipos de Proveedor', icon: <Building2 className="w-4 h-4" /> },
                     { key: 'tipos-tiquetes' as Tab, label: 'Tipos Tiquete', icon: <Tags className="w-4 h-4" /> },
@@ -1720,7 +1725,7 @@ export default function SettingsPage() {
                                     Consola de Diagnóstico y Salud del Sistema
                                 </h3>
                                 <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-                                    Evaluación rápida de bases de datos, conectividad con Zeus ERP, estado del licenciamiento y visor de novedades.
+                                    Evaluación rápida de bases de datos, conectividad con la interfase contable, estado del licenciamiento y visor de novedades.
                                 </p>
                             </div>
                             <button
@@ -2019,9 +2024,17 @@ export default function SettingsPage() {
                     <div className="p-8">
                         <AdministrativeFeeTab />
                     </div>
+                ) : activeTab === 'productos-automaticos' ? (
+                    <div className="p-8">
+                        <AutoProductRulesTab branches={branches} implants={implants} currencies={currencies} />
+                    </div>
                 ) : activeTab === 'parametros' && paramSubTab === 'zeus_textos' ? (
                     <div className="p-8">
                         <ZeusExportConfigTab />
+                    </div>
+                ) : activeTab === 'parametros' && paramSubTab === 'tarifa_admin' ? (
+                    <div className="p-8">
+                        <AdministrativeFeeTab />
                     </div>
                 ) : loading ? (
                     <div className="flex items-center justify-center h-full p-20">
@@ -2374,17 +2387,22 @@ export default function SettingsPage() {
                                         </td>
                                     </tr>
                                 ))}
-                                {activeTab === 'equivalencias' && sortAndFilterMasterItems((equivalences || []).filter(item => 
-                                    item.interface_name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                                    item.master_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                                    item.cd_maestro?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                                    item.cd_codigo?.toLowerCase().includes(searchTerm.toLowerCase())
-                                )).map(item => (
+                                {activeTab === 'equivalencias' && sortAndFilterMasterItems((equivalences || []).filter(item => {
+                                    const q = searchTerm.trim().toLowerCase();
+                                    if (!q) return true;
+                                    const iface = String(item.interface_name || item.interfaceName || '').toLowerCase();
+                                    const mstr = String(item.master_name || item.masterName || '').toLowerCase();
+                                    return iface.includes(q) ||
+                                        mstr.includes(q) ||
+                                        String(item.cd_maestro || '').toLowerCase().includes(q) ||
+                                        String(item.cd_codigo || '').toLowerCase().includes(q) ||
+                                        String(item.cd_codigointe || '').toLowerCase().includes(q);
+                                })).map(item => (
                                     <tr key={item.id} className="group hover:bg-zinc-50 dark:hover:bg-zinc-800/30 transition-all text-sm">
-                                        <td className="px-8 py-6 font-bold text-zinc-900 dark:text-white">{item.interface_name}</td>
-                                        <td className="px-8 py-6 font-bold text-zinc-700 dark:text-zinc-300">{item.master_name}</td>
+                                        <td className="px-8 py-6 font-bold text-zinc-900 dark:text-white">{item.interface_name || item.interfaceName || '-'}</td>
+                                        <td className="px-8 py-6 font-bold text-zinc-700 dark:text-zinc-300">{item.master_name || item.masterName || '-'}</td>
                                         <td className="px-8 py-6 font-black text-blue-600 tracking-tighter text-base">{item.cd_maestro}</td>
-                                        <td className="px-8 py-6 font-bold text-zinc-700 dark:text-zinc-300">{item.cd_codigo}</td>
+                                        <td className="px-8 py-6 font-bold text-zinc-700 dark:text-zinc-300">{item.cd_codigo || item.cd_codigointe || ''}</td>
                                         {renderMasterStatusTd(item)}
                                         <td className="px-8 py-6 text-right">
                                             <div className="flex items-center justify-end gap-2">
@@ -2510,6 +2528,7 @@ export default function SettingsPage() {
                                             <div className="flex flex-col text-xs font-medium">
                                                 <span className="text-zinc-700 dark:text-zinc-300 font-bold">{item.billingConcept || '-'}</span>
                                                 <span className="text-zinc-400 text-[10px]">{item.serviceType ? `Clasif: ${item.serviceType}` : '-'}</span>
+                                                <span className={`mt-1 inline-flex w-fit px-2 py-0.5 rounded-md text-[10px] font-bold ${item.requiresProvider === false || item.requiresProvider === 0 ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400'}`}>{item.requiresProvider === false || item.requiresProvider === 0 ? 'No exige proveedor' : 'Exige proveedor'}</span>
                                             </div>
                                         </td>
                                         <td className="px-8 py-6 font-medium text-zinc-500">
@@ -3045,6 +3064,27 @@ export default function SettingsPage() {
                                             </label>
                                         </div>
 
+                                         <div className="space-y-2 p-4 bg-emerald-50/60 dark:bg-emerald-900/10 rounded-2xl border border-emerald-200 dark:border-emerald-800/40">
+                                             <label className="text-xs font-black text-emerald-700 dark:text-emerald-300 uppercase tracking-widest pl-1">
+                                                 Cargo Base para Cálculo (%)
+                                             </label>
+                                             <select
+                                                 className="w-full h-12 bg-white dark:bg-zinc-900 rounded-xl px-4 border border-emerald-200 dark:border-emerald-700 outline-none text-xs font-bold focus:ring-2 focus:ring-emerald-500 dark:text-white"
+                                                 value={formData.calculationBaseTaxId || ''}
+                                                 onChange={(e) => setFormData({ ...formData, calculationBaseTaxId: e.target.value ? parseInt(e.target.value) : null })}
+                                             >
+                                                 <option value="">Ninguno (Usar Cargo Principal / TAR)</option>
+                                                 {((allTaxes && allTaxes.length > 0 ? allTaxes : taxes) || []).filter((t: any) => Number(t.id) !== Number(formData.id)).map((t: any) => (
+                                                     <option key={t.id} value={t.id}>
+                                                         {t.name} {t.code ? `(${t.code})` : ''}
+                                                     </option>
+                                                 ))}
+                                             </select>
+                                             <p className="text-[10px] text-zinc-500 italic pl-1">
+                                                 Define de qué cargo o impuesto se calculará el porcentaje de este impuesto (ej. calcular <strong>IVA GENERAL</strong> sobre <strong>TARIFA</strong>).
+                                             </p>
+                                         </div>
+
                                          <div className="space-y-2 p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-2xl border border-zinc-200 dark:border-zinc-700">
                                              <label className="text-xs font-black text-zinc-400 uppercase tracking-widest pl-1">
                                                  Sumar valor en otro Cargo/Impuesto (Cargo Destino)
@@ -3102,6 +3142,7 @@ export default function SettingsPage() {
                                     <>
                                         <Input label="Código Único" value={formData.code || ''} onChange={(v: string) => setFormData({ ...formData, code: v })} required placeholder="Ej. BOG-01" />
                                         <Input label="Nombre / Descripción" value={formData.name || ''} onChange={(v: string) => setFormData({ ...formData, name: v })} required placeholder="Ej. Sede Norte Bogotá" />
+                                        <Input label="Centro de Costos Contable" value={formData.costCenter || ''} onChange={(v: string) => setFormData({ ...formData, costCenter: v })} placeholder="Ej. CC-BOG-01 (Opcional — hereda de la sucursal si se deja vacío)" />
                                         <div className="space-y-2">
                                             <label className="text-xs font-black text-zinc-400 uppercase tracking-widest pl-1">Sucursal Asociada</label>
                                             <SearchSelect
@@ -3501,6 +3542,7 @@ export default function SettingsPage() {
                                                     <Input label="Email de Contacto" value={formData.email || ''} onChange={(v: string) => setFormData({ ...formData, email: v })} type="email" placeholder="Opcional" />
                                                     <Input label="Teléfono / Contacto" value={formData.contactInfo || formData.phone || ''} onChange={(v: string) => setFormData({ ...formData, contactInfo: v, phone: v })} placeholder="Opcional" />
                                                 </div>
+                                                <Input label={activeTab === 'clientes' ? 'Cuenta Contable (Cuenta por Cobrar)' : 'Cuenta Contable (Cuenta por Pagar)'} value={formData.accountingAccount || ''} onChange={(v: string) => setFormData({ ...formData, accountingAccount: v })} placeholder={activeTab === 'clientes' ? 'Ej. 130505 (Opcional — si se deja vacío usa la predeterminada)' : 'Ej. 220505 / 281505 (Opcional)'} />
                                                 {activeTab === 'clientes' && <Input label="Dirección" value={formData.address || ''} onChange={(v: string) => setFormData({ ...formData, address: v })} placeholder="Opcional" />}
                                                 {activeTab === 'clientes' && (
                                                     <div className="grid grid-cols-2 gap-4">
@@ -3646,6 +3688,51 @@ export default function SettingsPage() {
                                                     <Input label="Clasificación Servicio" value={formData.serviceType || ''} onChange={(v: string) => setFormData({ ...formData, serviceType: v })} placeholder="Opcional" />
                                                 </div>
 
+                                                <label className="flex items-start gap-3 p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-2xl border border-zinc-200 dark:border-zinc-700 cursor-pointer hover:border-blue-400 transition-all">
+                                                    <input
+                                                        type="checkbox"
+                                                        className="mt-0.5 w-4 h-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                                        checked={formData.requiresProvider !== false && formData.requiresProvider !== 0}
+                                                        onChange={(e) => setFormData({ ...formData, requiresProvider: e.target.checked })}
+                                                    />
+                                                    <div className="flex flex-col">
+                                                        <span className="text-xs font-black text-zinc-700 dark:text-zinc-200 uppercase tracking-wider">¿Exige Proveedor?</span>
+                                                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                                                            Si se desmarca, este producto podrá facturarse y exportarse a {getAccountingSystemLabel(getAccountingSystemFromParams(parameters))} sin requerir un proveedor obligatorio (útil para Tarifas Administrativas, cargos propios o servicios internos).
+                                                        </span>
+                                                    </div>
+                                                </label>
+
+                                                {/* Sección de Contabilidad del Producto */}
+                                                <div className="space-y-3 p-4 bg-blue-50/40 dark:bg-blue-900/10 rounded-2xl border border-blue-200 dark:border-blue-800/40 mt-4">
+                                                    <div className="flex items-center justify-between">
+                                                        <label className="text-xs font-black text-blue-700 dark:text-blue-300 uppercase tracking-widest pl-1">
+                                                            Contabilidad (Clasificación y Cuentas Predeterminadas)
+                                                        </label>
+                                                    </div>
+                                                    <div className="space-y-2">
+                                                        <label className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider pl-1">Clasificación Contable</label>
+                                                        <select
+                                                            className="w-full h-11 bg-white dark:bg-zinc-900 rounded-xl px-4 border border-zinc-200 dark:border-zinc-700 text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none dark:text-white"
+                                                            value={formData.accountingTreatment || ''}
+                                                            onChange={(e) => setFormData({ ...formData, accountingTreatment: e.target.value })}
+                                                        >
+                                                            <option value="">Según plantilla contable general</option>
+                                                            <option value="OWN">Venta propia (Ingreso propio)</option>
+                                                            <option value="INTERMEDIARY">Intermediación para terceros</option>
+                                                            <option value="MIXED">Operación mixta</option>
+                                                        </select>
+                                                    </div>
+                                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                                        <Input label="Cuenta de Ingreso" value={formData.incomeAccount || ''} onChange={(v: string) => setFormData({ ...formData, incomeAccount: v })} placeholder="Ej. 415595" />
+                                                        <Input label="Cuenta de Costo" value={formData.costAccount || ''} onChange={(v: string) => setFormData({ ...formData, costAccount: v })} placeholder="Ej. 615595" />
+                                                        <Input label="Cuenta de Terceros" value={formData.thirdPartyAccount || ''} onChange={(v: string) => setFormData({ ...formData, thirdPartyAccount: v })} placeholder="Ej. 281505" />
+                                                    </div>
+                                                    <p className="text-[10px] text-zinc-500 dark:text-zinc-400 italic">
+                                                        Opcional. Si no se define una regla específica en la plantilla contable, el motor utilizará esta clasificación y cuentas al generar el comprobante.
+                                                    </p>
+                                                </div>
+
                                                 {/* Selección de Cargos e Impuestos Asignados al Producto */}
                                                 <div className="space-y-2 p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-2xl border border-zinc-200 dark:border-zinc-700 mt-4">
                                                     <label className="text-xs font-black text-zinc-400 uppercase tracking-widest pl-1">
@@ -3688,26 +3775,6 @@ export default function SettingsPage() {
                                                         * Si dejas sin marcar todos los impuestos, a este producto le aplicarán **todos los impuestos globales por defecto**.
                                                     </p>
                                                 </div>
-                                                {formData.type === 'Boleto' && (
-                                                    <div className="border-t border-zinc-200 dark:border-zinc-800 pt-6 mt-6 space-y-4">
-                                                        <h4 className="text-sm font-bold text-zinc-900 dark:text-white uppercase tracking-wider">Itinerario y Tiquete</h4>
-                                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                            <div className="space-y-2">
-                                                                <label className="text-xs font-black text-zinc-400 uppercase tracking-widest pl-1">Tipo de Tiquete</label>
-                                                                <SearchSelect
-                                                                    options={ticketTypes}
-                                                                    value={formData.ticketTypeId?.toString() || ''}
-                                                                    onChange={(val) => setFormData({ ...formData, ticketTypeId: val })}
-                                                                    labelKey="name"
-                                                                    placeholder="Seleccionar Tipo"
-                                                                />
-                                                            </div>
-                                                            <Input label="Itinerario de Vuelo" value={formData.flightItinerary || ''} onChange={(v: string) => setFormData({ ...formData, flightItinerary: v })} placeholder="Ej. BOG/CTG" />
-                                                            <Input label="Itinerario de Clases" value={formData.classItinerary || ''} onChange={(v: string) => setFormData({ ...formData, classItinerary: v })} placeholder="Ej. C/C" />
-                                                            <Input label="Itinerario de Aerolínea" value={formData.airlineItinerary || ''} onChange={(v: string) => setFormData({ ...formData, airlineItinerary: v })} placeholder="Ej. AV/AV" />
-                                                        </div>
-                                                    </div>
-                                                )}
 
                                                 <div className="border-t border-zinc-200 dark:border-zinc-800 pt-6 mt-6 space-y-4">
                                                     <h4 className="text-sm font-bold text-zinc-900 dark:text-white uppercase tracking-wider pl-1 font-title">Campos Obligatorios en Cotización</h4>
@@ -4170,7 +4237,44 @@ export default function SettingsPage() {
                                         <>
                                             <Input label="Código Único" value={formData.code || ''} onChange={(v: string) => setFormData({ ...formData, code: v })} required placeholder="Ej. EMPRESA_NIT" />
                                             <Input label="Nombre descriptivo" value={formData.name || ''} onChange={(v: string) => setFormData({ ...formData, name: v })} required placeholder="Ej. NIT de la Empresa" />
-                                            {formData.code === 'PRODUCTO_RESERVA_GDS' || formData.code === 'DEFAULT_GDS_PRODUCT_ID' || formData.code?.toUpperCase().includes('PRODUCTO') ? (
+                                            {formData.code?.toUpperCase() === 'MOSTRAR_COMBOS_VENTA' ? (
+                                                <div className="space-y-2 group">
+                                                    <label className="text-xs font-black text-zinc-400 uppercase tracking-widest pl-1">
+                                                        Visibilidad de Combos de Venta
+                                                    </label>
+                                                    <select
+                                                        className="w-full h-14 bg-zinc-50 dark:bg-zinc-800 rounded-2xl px-5 border border-zinc-200 dark:border-zinc-700 text-sm font-bold focus:ring-2 focus:ring-blue-500 transition-all outline-none dark:text-white"
+                                                        value={String(formData.value ?? '1')}
+                                                        onChange={(e) => setFormData({ ...formData, value: e.target.value })}
+                                                    >
+                                                        <option value="1">Sí — Mostrar Combos de Venta (1)</option>
+                                                        <option value="0">No — Ocultar Combos de Venta (0)</option>
+                                                    </select>
+                                                    <p className="text-[11px] text-zinc-400 pl-1">
+                                                        Controla si la tarjeta &quot;Combos de Venta&quot; aparece en Cotizaciones, Facturación y Reservas. Si un documento ya tiene combos cargados, se seguirá mostrando para preservar sus datos.
+                                                    </p>
+                                                </div>
+                                            ) : formData.code?.toUpperCase() === ACCOUNTING_SYSTEM_PARAM_CODE ? (
+                                                <div className="space-y-2 group">
+                                                    <label className="text-xs font-black text-zinc-400 uppercase tracking-widest pl-1">
+                                                        Sistema de Interfase Contable
+                                                    </label>
+                                                    <select
+                                                        className="w-full h-14 bg-zinc-50 dark:bg-zinc-800 rounded-2xl px-5 border border-zinc-200 dark:border-zinc-700 text-sm font-bold focus:ring-2 focus:ring-blue-500 transition-all outline-none dark:text-white"
+                                                        value={formData.value || 'NINGUNA'}
+                                                        onChange={(e) => setFormData({ ...formData, value: e.target.value })}
+                                                    >
+                                                        {ACCOUNTING_SYSTEM_OPTIONS.map((opt) => (
+                                                            <option key={opt.value} value={opt.value}>
+                                                                {opt.label} ({opt.value})
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                    <p className="text-[11px] text-zinc-400 pl-1">
+                                                        {ACCOUNTING_SYSTEM_OPTIONS.find(o => o.value === (formData.value || 'NINGUNA'))?.description || 'Define el destino contable que utilizará Korex.'}
+                                                    </p>
+                                                </div>
+                                            ) : formData.code === 'PRODUCTO_RESERVA_GDS' || formData.code === 'DEFAULT_GDS_PRODUCT_ID' || formData.code?.toUpperCase().includes('PRODUCTO') ? (
                                                 <div className="space-y-2 group">
                                                     <label className="text-xs font-black text-zinc-400 uppercase tracking-widest pl-1">
                                                         Producto por Defecto
@@ -4511,6 +4615,7 @@ export default function SettingsPage() {
                                             <Input label="Nombre / Descripción" value={formData.name || ''} onChange={(v: string) => setFormData({ ...formData, name: v })} required placeholder="Ej. Sede Norte Bogotá" />
                                             {activeTab === 'sucursales' && (
                                                 <>
+                                                    <Input label="Centro de Costos Contable" value={formData.costCenter || ''} onChange={(v: string) => setFormData({ ...formData, costCenter: v })} placeholder="Ej. CC-01 (Opcional)" />
                                                     <div className="space-y-2 mt-4">
                                                         <label className="text-xs font-black text-zinc-400 uppercase tracking-widest pl-1">Logo de Sucursal (Opcional)</label>
                                                         <div className="flex items-center gap-4">

@@ -23,6 +23,11 @@ BEGIN
         pr.[ticketTypeId], 
         pr.[mandatoryFields], 
         pr.[taxIds], 
+        ISNULL(pr.[requiresProvider], 1) AS [requiresProvider],
+        pr.[accountingTreatment],
+        pr.[incomeAccount],
+        pr.[costAccount],
+        pr.[thirdPartyAccount],
         ISNULL(pr.[isActive], 1) AS [isActive]
     FROM dbo.[Product] pr
     WHERE (@p_type IS NULL OR pr.[type] = @p_type)

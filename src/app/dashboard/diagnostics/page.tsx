@@ -54,7 +54,7 @@ export interface DiagnosticAnalysis {
     severity: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'INFO';
 }
 
-export function analyzeDiagnosticDetails(log: any): DiagnosticAnalysis {
+function analyzeDiagnosticDetails(log: any): DiagnosticAnalysis {
     if (!log) {
         return {
             category: 'INFORMACION',

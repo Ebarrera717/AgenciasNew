@@ -16,7 +16,8 @@ export async function GET(req: NextRequest) {
                 let q = `
                     SELECT eq.[id], eq.[id_interfaces], eq.[id_master], eq.[cd_maestro], eq.[cd_codigo], eq.[cd_codigointe], eq.[isActive],
                            CASE WHEN eq.[isActive] = 1 THEN 0 ELSE 1 END AS [inactive],
-                           i.[name] AS interfaceName, m.[name] AS masterName
+                           i.[name] AS interfaceName, i.[name] AS interface_name,
+                           m.[name] AS masterName, m.[name] AS master_name
                     FROM dbo.[EquivalencesInterfaces] eq
                     LEFT JOIN dbo.[Interfaces] i ON eq.[id_interfaces] = i.[id]
                     LEFT JOIN dbo.[Master] m ON eq.[id_master] = m.[id]

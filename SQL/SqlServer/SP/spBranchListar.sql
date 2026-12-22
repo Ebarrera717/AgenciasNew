@@ -1,4 +1,4 @@
--- 2.4. spBranchListar
+-- spBranchListar
 IF OBJECT_ID('dbo.spBranchListar', 'P') IS NOT NULL
     DROP PROCEDURE dbo.spBranchListar;
 GO
@@ -8,7 +8,7 @@ CREATE PROCEDURE dbo.spBranchListar
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT b.[id], b.[code], b.[name], ISNULL(b.[isActive], 1) AS [isActive]
+    SELECT b.[id], b.[code], b.[name], b.[costCenter], ISNULL(b.[isActive], 1) AS [isActive]
     FROM dbo.[Branch] b
     WHERE (@p_id IS NULL OR b.[id] = @p_id)
     ORDER BY b.[name] ASC;

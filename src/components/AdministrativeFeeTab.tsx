@@ -20,6 +20,9 @@ export function AdministrativeFeeTab() {
     const [feeRt, setFeeRt] = useState<string>('52800')
     const [iataRate, setIataRate] = useState<string>('4200')
     const [productId, setProductId] = useState<string>('')
+    const [productNacId, setProductNacId] = useState<string>('')
+    const [productIntId, setProductIntId] = useState<string>('')
+    const [requireFeeForTickets, setRequireFeeForTickets] = useState<boolean>(true)
     const [intRanges, setIntRanges] = useState<IntRange[]>([
         { min: 0, max: 354, feeUsd: 15, label: 'Menores o iguales a USD 354' },
         { min: 354.01, max: 590, feeUsd: 28, label: 'Mayores de USD 354 hasta USD 590' },
@@ -48,6 +51,9 @@ export function AdministrativeFeeTab() {
                     if (p.code === 'TARIFA_ADMIN_RT') setFeeRt(p.value || '52800')
                     if (p.code === 'TASA_CAMBIO_IATA') setIataRate(p.value || '4200')
                     if (p.code === 'PRODUCTO_TARIFA_ADMINISTRATIVA') setProductId(p.value || '')
+                    if (p.code === 'PRODUCTO_TARIFA_ADMIN_NACIONAL') setProductNacId(p.value || '')
+                    if (p.code === 'PRODUCTO_TARIFA_ADMIN_INTERNACIONAL') setProductIntId(p.value || '')
+                    if (p.code === 'EXIGIR_TARIFA_ADMIN_TIQUETES') setRequireFeeForTickets(String(p.value || '').trim() === '1' || String(p.value || '').trim().toLowerCase() === 'true')
                     if (p.code === 'TARIFA_ADMIN_INT_RANGES') {
                         try {
                             const parsed = JSON.parse(p.value)
@@ -90,6 +96,9 @@ export function AdministrativeFeeTab() {
                 { code: 'TARIFA_ADMIN_RT', name: 'Tarifa Administrativa Nacional Roundtrip', value: feeRt },
                 { code: 'TASA_CAMBIO_IATA', name: 'Tasa de Cambio IATA', value: iataRate },
                 { code: 'PRODUCTO_TARIFA_ADMINISTRATIVA', name: 'Producto por Defecto para Tarifa Administrativa', value: productId },
+                { code: 'PRODUCTO_TARIFA_ADMIN_NACIONAL', name: 'Producto por Defecto para Tarifa Administrativa Nacional', value: productNacId },
+                { code: 'PRODUCTO_TARIFA_ADMIN_INTERNACIONAL', name: 'Producto por Defecto para Tarifa Administrativa Internacional', value: productIntId },
+                { code: 'EXIGIR_TARIFA_ADMIN_TIQUETES', name: 'Exigir producto de Tarifa Administrativa asociado al generar Tiquete Nacional o Internacional (1: Sí, 0: No)', value: requireFeeForTickets ? '1' : '0' },
                 { code: 'TARIFA_ADMIN_INT_RANGES', name: 'Rangos Tarifa Administrativa Internacional (JSON)', value: JSON.stringify(intRanges) }
             ]
 
@@ -257,7 +266,45 @@ export function AdministrativeFeeTab() {
 
                     <div>
                         <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
-                            Producto Maestro Asignado
+                            Producto Tarifa Administrativa Nacional
+                        </label>
+                        <select
+                            value={productNacId}
+                            onChange={(e) => setProductNacId(e.target.value)}
+                            className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-medium focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
+                        >
+                            <option value="">-- Usar producto general de respaldo --</option>
+                            {productsList.map((p: any) => (
+                                <option key={p.id} value={p.id}>
+                                    {p.description || p.name || p.title} ({p.code || `ID ${p.id}`})
+                                </option>
+                            ))}
+                        </select>
+                        <p className="text-xs text-slate-400 mt-1">Producto por defecto asociado a tiquetes nacionales (`PRODUCTO_TARIFA_ADMIN_NACIONAL`).</p>
+                    </div>
+
+                    <div>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                            Producto Tarifa Administrativa Internacional
+                        </label>
+                        <select
+                            value={productIntId}
+                            onChange={(e) => setProductIntId(e.target.value)}
+                            className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-medium focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
+                        >
+                            <option value="">-- Usar producto general de respaldo --</option>
+                            {productsList.map((p: any) => (
+                                <option key={p.id} value={p.id}>
+                                    {p.description || p.name || p.title} ({p.code || `ID ${p.id}`})
+                                </option>
+                            ))}
+                        </select>
+                        <p className="text-xs text-slate-400 mt-1">Producto por defecto asociado a tiquetes internacionales (`PRODUCTO_TARIFA_ADMIN_INTERNACIONAL`).</p>
+                    </div>
+
+                    <div>
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                            Producto Maestro General (Respaldo)
                         </label>
                         <select
                             value={productId}
@@ -267,12 +314,25 @@ export function AdministrativeFeeTab() {
                             <option value="">-- Asignación por defecto / Auto (TA) --</option>
                             {productsList.map((p: any) => (
                                 <option key={p.id} value={p.id}>
-                                    {p.name || p.title} ({p.code || `ID ${p.id}`})
+                                    {p.description || p.name || p.title} ({p.code || `ID ${p.id}`})
                                 </option>
                             ))}
                         </select>
-                        <p className="text-xs text-slate-400 mt-1">Producto asignado automáticamente en la línea de servicio de Tarifa Admin.</p>
+                        <p className="text-xs text-slate-400 mt-1">Se usa cuando no está definido el producto específico nacional o internacional.</p>
                     </div>
+
+                    <label className="flex items-start gap-3 p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            checked={requireFeeForTickets}
+                            onChange={(e) => setRequireFeeForTickets(e.target.checked)}
+                            className="mt-0.5 w-4 h-4 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500"
+                        />
+                        <span className="text-xs text-slate-700 leading-snug">
+                            <strong className="text-indigo-900 block">Exigir Tarifa Administrativa asociada en tiquetes</strong>
+                            Cuando esté activo (`EXIGIR_TARIFA_ADMIN_TIQUETES = 1`), cada vez que se genere un tiquete nacional o internacional deberá llevar asociado su producto de Tarifa Administrativa correspondiente.
+                        </span>
+                    </label>
                 </div>
             </div>
 

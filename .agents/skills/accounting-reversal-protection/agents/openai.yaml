@@ -1,0 +1,4 @@
+interface:
+  display_name: "Protección de reversiones"
+  short_description: "Proteger comprobantes ante cambios y anulaciones"
+  default_prompt: "Usa $accounting-reversal-protection para revisar el flujo contable y comprobar sus controles."

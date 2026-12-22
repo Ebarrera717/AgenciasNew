@@ -1215,3 +1215,33 @@ IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = 'PERMITIR_COTI
 
 IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'ValidarVendedorAsociadoClienteCotizaciones')
     INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'ValidarVendedorAsociadoClienteCotizaciones', N'Controla que el vendedor utilizado en las cotizaciones corresponda exclusivamente al vendedor asociado al cliente seleccionado, impidiendo su modificación manual.', N'0');
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'MonedaDefecto')
+    INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'MonedaDefecto', N'Código de moneda por defecto para nuevas facturas y cotizaciones (ej. COP, USD, EUR)', N'COP');
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'PRODUCTO_TIQUETE_NACIONAL')
+    INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'PRODUCTO_TIQUETE_NACIONAL', N'Producto por defecto para Tiquete Aéreo Nacional (código, ID o concepto de facturación)', N'');
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'PRODUCTO_TIQUETE_INTERNACIONAL')
+    INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'PRODUCTO_TIQUETE_INTERNACIONAL', N'Producto por defecto para Tiquete Aéreo Internacional (código, ID o concepto de facturación)', N'');
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[ChargeAndTax] WHERE [code] = N'OTR')
+    INSERT INTO dbo.[ChargeAndTax] ([code], [name], [type], [valueType], [value], [isEditable], [inNationality], [isActive], [createdAt], [updatedAt])
+    VALUES (N'OTR', N'Otros Impuestos', N'TAX', N'FIXED', 0, 1, 1, 1, GETDATE(), GETDATE());
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'PRODUCTO_TARIFA_ADMIN_NACIONAL')
+    INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'PRODUCTO_TARIFA_ADMIN_NACIONAL', N'Producto por Defecto para Tarifa Administrativa Nacional', N'');
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'PRODUCTO_TARIFA_ADMIN_INTERNACIONAL')
+    INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'PRODUCTO_TARIFA_ADMIN_INTERNACIONAL', N'Producto por Defecto para Tarifa Administrativa Internacional', N'');
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'EXIGIR_TARIFA_ADMIN_TIQUETES')
+    INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'EXIGIR_TARIFA_ADMIN_TIQUETES', N'Exigir producto de Tarifa Administrativa asociado al generar Tiquete Nacional o Internacional (1: Sí, 0: No)', N'1');
+
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'SISTEMA_CONTABLE')
+INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'SISTEMA_CONTABLE', N'Sistema de Interfase Contable (NINGUNA / ZEUS / KOREX_CONTABILIDAD)', N'NINGUNA');
+
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'MOSTRAR_COMBOS_VENTA')
+INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'MOSTRAR_COMBOS_VENTA', N'Mostrar sección de Combos de Venta en Cotizaciones y Facturación (1: Sí, 0: No)', N'1');

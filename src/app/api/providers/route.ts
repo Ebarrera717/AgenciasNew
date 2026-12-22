@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
     try {
         const body = await req.json()
-        const { code, name, contactInfo, commissionConfig, providerTypeId, airlineCode, sigla, isActive } = body
+        const { code, name, contactInfo, commissionConfig, providerTypeId, airlineCode, sigla, accountingAccount, isActive } = body
         const { extractStrictActingUserId } = await import('@/lib/acting-user');
         const actingUserId = extractStrictActingUserId(req);const isAct = isActive !== undefined ? isActive : (body.inactive !== undefined ? !body.inactive : true);
 
@@ -58,11 +58,12 @@ export async function POST(req: NextRequest) {
                     .input('providerTypeId', providerTypeId ? parseInt(providerTypeId) : null)
                     .input('airlineCode', airlineCode || null)
                     .input('sigla', sigla || null)
+                    .input('accountingAccount', accountingAccount ? String(accountingAccount).trim().slice(0, 30) : null)
                     .input('isActive', isAct ? 1 : 0)
                     .query(`
-                        INSERT INTO dbo.[Provider] ([code], [name], [contactInfo], [providerTypeId], [airlineCode], [sigla], [isActive])
+                        INSERT INTO dbo.[Provider] ([code], [name], [contactInfo], [providerTypeId], [airlineCode], [sigla], [accountingAccount], [isActive])
                         OUTPUT INSERTED.id
-                        VALUES (@code, @name, @contactInfo, @providerTypeId, @airlineCode, @sigla, @isActive)
+                        VALUES (@code, @name, @contactInfo, @providerTypeId, @airlineCode, @sigla, @accountingAccount, @isActive)
                     `);
                 await pool.close();
                 const provider = { id: res.recordset[0]?.id, name };
@@ -111,7 +112,7 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
     try {
         const body = await req.json()
-        const { id, code, name, contactInfo, commissionConfig, providerTypeId, airlineCode, sigla, isActive } = body
+        const { id, code, name, contactInfo, commissionConfig, providerTypeId, airlineCode, sigla, accountingAccount, isActive } = body
         const { extractStrictActingUserId } = await import('@/lib/acting-user');
         const actingUserId = extractStrictActingUserId(req);const isAct = isActive !== undefined ? isActive : (body.inactive !== undefined ? !body.inactive : true);
 
@@ -127,10 +128,11 @@ export async function PUT(req: NextRequest) {
                     .input('providerTypeId', providerTypeId ? parseInt(providerTypeId) : null)
                     .input('airlineCode', airlineCode || null)
                     .input('sigla', sigla || null)
+                    .input('accountingAccount', accountingAccount ? String(accountingAccount).trim().slice(0, 30) : null)
                     .input('isActive', isAct ? 1 : 0)
                     .query(`
                         UPDATE dbo.[Provider]
-                        SET [code] = @code, [name] = @name, [contactInfo] = @contactInfo, [providerTypeId] = @providerTypeId, [airlineCode] = @airlineCode, [sigla] = @sigla, [isActive] = @isActive
+                        SET [code] = @code, [name] = @name, [contactInfo] = @contactInfo, [providerTypeId] = @providerTypeId, [airlineCode] = @airlineCode, [sigla] = @sigla, [accountingAccount] = @accountingAccount, [isActive] = @isActive
                         WHERE [id] = @id
                     `);
                 await pool.close();

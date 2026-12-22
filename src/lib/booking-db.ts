@@ -1,51 +1,12 @@
 import { createHash } from 'crypto'
-import prisma from './prisma'
-import { getSQLServerConnection, isSQLServerMode } from './sqlserver'
+import { withAgencyDB as withBookingDB, type DB } from './agency-db'
+export { withBookingDB }
+export { adapter } from './agency-db'
 import { normalizeRolePermissions, isSuperAdminRole } from './permissions'
-import { norm, validateSelection, passengerSet, passengerName } from './booking-rules'
+import { norm, validatePassengerMix } from './booking-rules'
 
 export class ReservationError extends Error {}
 const hash = (value: any) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
-export function adapter(ms: boolean, tx: any) {
-  async function query(sql: string, ...args: any[]): Promise<any[]> {
-    let n = 0
-    const statement = sql
-      .replace(/@schema\./g, ms ? 'dbo.' : 'public.')
-      .replace(/\?/g, () => (ms ? '@v' + ++n : '$' + ++n))
-    if (!ms) return tx.$queryRawUnsafe(statement, ...args)
-    const req = tx.request()
-    args.forEach((v, i) => req.input('v' + (i + 1), v))
-    return (await req.query(statement)).recordset || []
-  }
-  return { ms, tx, query }
-}
-type DB = ReturnType<typeof adapter>
-export async function withBookingDB<T>(write: boolean, run: (db: DB) => Promise<T>): Promise<T> {
-  if (!isSQLServerMode())
-    return prisma.$transaction((tx) => run(adapter(false, tx)), {
-      timeout: 30000,
-      isolationLevel: write ? 'Serializable' : 'RepeatableRead',
-    })
-  const pool = await getSQLServerConnection()
-  const tx = pool.transaction()
-  let rolled = false
-  tx.on('rollback', () => {
-    rolled = true
-  })
-  try {
-    await tx.begin(write ? 4 : 2) // mssql SERIALIZABLE / READ_COMMITTED
-    try {
-      const result = await run(adapter(true, tx))
-      await tx.commit()
-      return result
-    } catch (e) {
-      if (!rolled) await tx.rollback()
-      throw e
-    }
-  } finally {
-    await pool.close()
-  }
-}
 async function access(db: DB, user: number) {
   const [u] = await db.query(
     `SELECT u."branchId",b.code,r.name,r.permissions FROM @schema."User" u
@@ -199,63 +160,54 @@ export async function billBookings(db: DB, user: number, body: any) {
   const first = items[0]
   if (first.invoiceId && items.every((p: any) => p.invoiceId === first.invoiceId && p.billingHash === signature))
     return { id: first.invoiceId, retry: true, message: 'Factura ya guardada.' }
-  const issue = validateSelection(items, body.confirmDifferentPassengers === true)
-  if (issue) throw new ReservationError(issue)
+
+  // Evitar doble facturación.
+  const alreadyBilled = items.filter((p: any) => !p.available || p.invoiceId != null)
+  if (alreadyBilled.length > 0) {
+    const codes = alreadyBilled.map((p: any) => p.ticketCode || p.bookingCode).join(', ')
+    throw new ReservationError(`Uno o más servicios ya fueron facturados o no están disponibles (${codes}).`)
+  }
+
+  const passengerIssue = validatePassengerMix(items, body.confirmDifferentPassengers === true, lines)
+  if (passengerIssue) throw new ReservationError(passengerIssue)
+
+  // Validar que cliente y sucursal seleccionados existan en Korex
   const [client] = await db.query(
-    'SELECT id,document,name FROM @schema."Client" WHERE id=?',
+    'SELECT id FROM @schema."Client" WHERE id=?',
     Number(body.clientId),
   )
-  const [branch] = await db.query('SELECT id,code FROM @schema."Branch" WHERE id=?', Number(body.branchId))
-  if (first.implant) {
-    const [implant] = await db.query(
-      'SELECT id,code,name FROM @schema."Implant" WHERE id=?',
-      Number(body.implantId),
-    )
-    if (!implant || ![implant.id, implant.code, implant.name].some((v) => norm(v) === norm(first.implant)))
-      throw new ReservationError('El implant no corresponde a las reservas.')
-  }
-  if (
-    !client ||
-    ![client.id, client.document, client.name].some((v) => norm(v) === norm(first.client)) ||
-    !branch ||
-    ![branch.id, branch.code].some((v) => norm(v) === norm(first.blanch)) ||
-    norm(body.currency) !== norm(first.currency) ||
-    Number(body.exchangeRate) !== Number(first.exchangeRate)
+  const [branch] = await db.query('SELECT id FROM @schema."Branch" WHERE id=?', Number(body.branchId))
+  if (!client) throw new ReservationError('Seleccione un cliente válido antes de guardar la factura.')
+  if (!branch) throw new ReservationError('Seleccione una sucursal válida antes de guardar la factura.')
+
+  const selectedProductIds = Array.from(
+    new Set(lines.map((l: any) => Number(l.productId)).filter((id: number) => Number.isFinite(id) && id > 0)),
   )
-    throw new ReservationError('El cliente, sucursal, moneda o tasa no corresponde a las reservas.')
+  const productReqProviderMap = new Map<number, boolean>()
+  if (selectedProductIds.length > 0) {
+    const placeholders = selectedProductIds.map(() => '?').join(', ')
+    const prodRows = await db.query(
+      `SELECT id, "requiresProvider" FROM @schema."Product" WHERE id IN (${placeholders})`,
+      ...selectedProductIds,
+    )
+    for (const pr of prodRows) {
+      const reqProv = pr.requiresProvider === undefined || pr.requiresProvider === null
+        ? true
+        : (pr.requiresProvider === true || pr.requiresProvider === 1)
+      productReqProviderMap.set(Number(pr.id), reqProv)
+    }
+  }
+
   for (const [n, p] of items.entries()) {
     const line = lines[n]
-    const total =
-      Number(line.price) * Number(line.quantity) +
-      (line.appliedTaxes || []).reduce(
-        (sum: number, t: any) =>
-          sum + (Number(t.chargeAndTaxId) === Number(line.mainTaxId) ? 0 : Number(t.explicitAmount)),
-        0,
-      )
-    if (
-      !line.productId ||
-      !line.providerId ||
-      !Number.isFinite(total) ||
-      Math.abs(total - p.price * p.quantity) > 0.005 ||
-      line.bookingVersion !== p.version ||
-      Number(line.quantity) !== p.quantity ||
-      norm(line.ticketCode) !== norm(p.ticketCode) ||
-      norm(line.reservationCode) !== norm(p.reservationCode) ||
-      !Array.isArray(line.passengers) ||
-      passengerSet(line) !== passengerSet(p) ||
-      line.passengers.some(
-        (x: any, i: number) =>
-          passengerName(x) !== passengerName(p.passengers[i]) ||
-          norm(x.document) !== norm(p.passengers[i].document) ||
-          norm(x.firstName) !== norm(p.passengers[i].firstName) ||
-          norm(x.lastName) !== norm(p.passengers[i].lastName),
-      )
-    )
+    const reqProv = line.productId ? (productReqProviderMap.get(Number(line.productId)) ?? true) : true
+    if (!line.productId || (reqProv && !line.providerId)) {
       throw new ReservationError(
-        'Revise producto, proveedor, pasajeros e importes de ' +
-          p.bookingCode +
-          '. Si cambió la reserva vuelva a cargarla.',
+        reqProv
+          ? `Seleccione producto y proveedor para el servicio ${line.ticketCode || p.bookingCode || n + 1}.`
+          : `Seleccione producto para el servicio ${line.ticketCode || p.bookingCode || n + 1}.`,
       )
+    }
   }
   const [row] = db.ms
     ? (
@@ -299,8 +251,8 @@ export async function billBookings(db: DB, user: number, body: any) {
     const line = lines[n],
       target = saved[body.items.indexOf(line)]
     if (
-      norm(target.ticketCode) !== norm(p.ticketCode) ||
-      norm(target.reservationCode) !== norm(p.reservationCode) ||
+      norm(target.ticketCode) !== norm(line.ticketCode) ||
+      norm(target.reservationCode) !== norm(line.reservationCode) ||
       Number(target.productId) !== Number(line.productId)
     )
       throw new ReservationError('No se pudo verificar el vínculo con la línea de factura.')
@@ -316,4 +268,110 @@ export async function billBookings(db: DB, user: number, body: any) {
     if (updated.length !== 1) throw new ReservationError('El servicio ya fue facturado.')
   }
   return { id, retry: false, message: row.p_mensaje_resultado }
+}
+
+export async function deleteBookings(db: DB, user: number, rawIds: number[], reason?: string) {
+  const scope = await access(db, user)
+  if (!scope.create) {
+    throw new ReservationError('Sin permiso para eliminar reservas.')
+  }
+  const bookingIds = Array.from(
+    new Set((rawIds || []).map((id) => Number(id)).filter((id) => Number.isSafeInteger(id) && id > 0)),
+  )
+  if (!bookingIds.length) {
+    throw new ReservationError('Seleccione al menos una reserva válida para eliminar.')
+  }
+  if (bookingIds.length > 100) {
+    throw new ReservationError('Puede eliminar hasta 100 reservas por operación.')
+  }
+
+  const placeholders = bookingIds.map(() => '?').join(',')
+  const params: any[] = [...bookingIds]
+  let branchFilter = ''
+  if (scope.branch) {
+    branchFilter = ' AND UPPER(b.blanch) IN (?,?)'
+    params.push(norm(scope.code), String(scope.branch))
+  }
+
+  const bookings = await db.query(
+    `SELECT b.id, b.code, b.client, b.blanch, b.currency, b."exchangeRate", b.date, b.state, b.observation
+     FROM @schema."BookingGDS" b
+     WHERE b.id IN (${placeholders})${branchFilter}`,
+    ...params,
+  )
+
+  if (!bookings.length) {
+    throw new ReservationError('No se encontraron reservas válidas para eliminar en su sucursal.')
+  }
+  if (bookings.length !== bookingIds.length) {
+    throw new ReservationError('Una o más reservas seleccionadas no existen o no pertenecen a su sucursal.')
+  }
+
+  const foundIds = bookings.map((b: any) => Number(b.id))
+  const foundPlaceholders = foundIds.map(() => '?').join(',')
+
+  const products = await db.query(
+    `SELECT p.id, p."bookingId", p.code, p.state, p."invoiceId", p.price, p.quantity, p.provider, p.destination
+     FROM @schema."BookingProductGDS" p
+     WHERE p."bookingId" IN (${foundPlaceholders})`,
+    ...foundIds,
+  )
+
+  const billedProducts = products.filter(
+    (p: any) => p.invoiceId != null || ['FACTURADO', 'FACTURADA'].includes(norm(p.state)),
+  )
+  if (billedProducts.length > 0) {
+    const blockedBookingIds = new Set(billedProducts.map((p: any) => Number(p.bookingId)))
+    const blockedCodes = bookings
+      .filter((b: any) => blockedBookingIds.has(Number(b.id)))
+      .map((b: any) => b.code)
+      .join(', ')
+    throw new ReservationError(
+      `No se pueden eliminar reservas con servicios ya facturados (${blockedCodes}).`,
+    )
+  }
+
+  const snapshot = bookings.map((b: any) => ({
+    id: b.id,
+    code: b.code,
+    client: b.client,
+    blanch: b.blanch,
+    date: b.date,
+    currency: b.currency,
+    state: b.state,
+    observation: b.observation,
+    itemsCount: products.filter((p: any) => Number(p.bookingId) === Number(b.id)).length,
+    tickets: products
+      .filter((p: any) => Number(p.bookingId) === Number(b.id))
+      .map((p: any) => p.code)
+      .filter(Boolean),
+  }))
+
+  const productIds = products.map((p: any) => Number(p.id))
+  if (productIds.length > 0) {
+    const prodPh = productIds.map(() => '?').join(',')
+    await db.query(
+      `DELETE FROM @schema."BookingProductPaymentGDS"
+       WHERE "bookingProductId" IN (${prodPh})
+          OR "bookingProductFEEId" IN (SELECT id FROM @schema."BookingProductFEEGDS" WHERE "bookingProductId" IN (${prodPh}))`,
+      ...productIds,
+      ...productIds,
+    )
+    await db.query(`DELETE FROM @schema."BookingProductFEEGDS" WHERE "bookingProductId" IN (${prodPh})`, ...productIds)
+    await db.query(`DELETE FROM @schema."BookingProductItineraryGDS" WHERE "bookingProductId" IN (${prodPh})`, ...productIds)
+    await db.query(`DELETE FROM @schema."BookingProductPassangerGDS" WHERE "bookingProductId" IN (${prodPh})`, ...productIds)
+    await db.query(`DELETE FROM @schema."BookingProductTaxGDS" WHERE "bookingProductId" IN (${prodPh})`, ...productIds)
+    await db.query(`DELETE FROM @schema."BookingProductVariableGDS" WHERE "bookingProductId" IN (${prodPh})`, ...productIds)
+    await db.query(`DELETE FROM @schema."BookingProductGDS" WHERE id IN (${prodPh})`, ...productIds)
+  }
+
+  await db.query(`DELETE FROM @schema."BookingGDS" WHERE id IN (${foundPlaceholders})`, ...foundIds)
+
+  return {
+    deletedCount: foundIds.length,
+    deletedIds: foundIds,
+    deletedCodes: bookings.map((b: any) => b.code),
+    snapshot,
+    reason: reason ? String(reason).trim() : null,
+  }
 }

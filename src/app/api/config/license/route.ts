@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getStoredLicenseStatus, applyLicenseKey, resolveLicenseTarget, LicenseDestinationError } from '@/lib/license';
+import { getStoredLicenseStatus, applyLicenseKey } from '@/lib/license';
+import { resolveLicenseTarget, LicenseDestinationError } from '../../../../../scripts/license-store';
 
 export const dynamic = 'force-dynamic';
 

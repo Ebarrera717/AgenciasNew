@@ -53,8 +53,10 @@ BEGIN
     SELECT TOP 1 @err_missing_provider = 'ERROR: La factura ' + ISNULL(e.internalNumber, 'FAC-' + CAST(e.id AS VARCHAR)) + ' contiene un ítem (' + COALESCE(NULLIF(LTRIM(RTRIM(ep.ticketCode)), ''), NULLIF(LTRIM(RTRIM(ep.servicios)), ''), NULLIF(LTRIM(RTRIM(ep.descripcion)), ''), 'ID ' + CAST(ep.id AS VARCHAR)) + ') sin proveedor válido registrado en Korex.'
     FROM dbo.[InvoicesProduct] ep
     JOIN dbo.[Invoices] e ON ep.invoiceId = e.id
+    LEFT JOIN dbo.[Product] prod_chk ON ep.productId = prod_chk.id
     LEFT JOIN dbo.[Provider] prv ON ep.providerId = prv.id
     WHERE e.id IN (SELECT id FROM @idsTable)
+      AND ISNULL(prod_chk.requiresProvider, 1) = 1
       AND (
           ISNULL(ep.price, 0) > 0
           OR ISNULL(ep.cost, 0) > 0

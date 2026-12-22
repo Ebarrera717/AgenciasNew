@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
     try {
         const body = await req.json()
-        const { name, document, contactInfo, address, mandatoryVariables, sellerId, isActive, creditDays } = body
+        const { name, document, contactInfo, address, mandatoryVariables, sellerId, isActive, creditDays, accountingAccount } = body
         const { extractStrictActingUserId } = await import('@/lib/acting-user');
         const actingUserId = extractStrictActingUserId(req);const isAct = isActive !== undefined ? isActive : (body.inactive !== undefined ? !body.inactive : true);
         const cDays = parseInt(creditDays) || 0;
@@ -84,10 +84,11 @@ export async function POST(req: NextRequest) {
                     .input('sellerId', sellerId ? parseInt(sellerId) : null)
                     .input('isActive', isAct ? 1 : 0)
                     .input('creditDays', cDays)
+                    .input('accountingAccount', accountingAccount ? String(accountingAccount).trim().slice(0, 30) : null)
                     .query(`
-                        INSERT INTO dbo.[Client] ([name], [document], [contactInfo], [address], [mandatoryVariables], [sellerId], [isActive], [creditDays])
+                        INSERT INTO dbo.[Client] ([name], [document], [contactInfo], [address], [mandatoryVariables], [sellerId], [isActive], [creditDays], [accountingAccount])
                         OUTPUT INSERTED.id
-                        VALUES (@name, @document, @contactInfo, @address, @mandatoryVariables, @sellerId, @isActive, @creditDays)
+                        VALUES (@name, @document, @contactInfo, @address, @mandatoryVariables, @sellerId, @isActive, @creditDays, @accountingAccount)
                     `);
                 await pool.close();
                 const dbClientId = res.recordset[0]?.id;
@@ -121,7 +122,10 @@ export async function POST(req: NextRequest) {
             throw new Error(message || 'Error creating client');
         }
 
-        const client = { id: dbClientId, name, document, sellerId, isActive: isAct, creditDays: cDays };
+        if (accountingAccount !== undefined) {
+            await prisma.$executeRawUnsafe(`UPDATE public."Client" SET "accountingAccount" = $1 WHERE id = $2`, accountingAccount ? String(accountingAccount).trim().slice(0, 30) : null, Number(dbClientId));
+        }
+        const client = { id: dbClientId, name, document, sellerId, isActive: isAct, creditDays: cDays, accountingAccount: accountingAccount || null };
 
         import('@/lib/logger').then(({ logSystemEvent }) => {
             logSystemEvent({ userId: actingUserId, action: 'CREATE', module: 'CLIENT', description: `Cliente ${client.name} creado (SP).`, metadata: client });
@@ -137,7 +141,7 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
     try {
         const body = await req.json()
-        const { id, name, document, contactInfo, address, mandatoryVariables, sellerId, isActive, creditDays } = body
+        const { id, name, document, contactInfo, address, mandatoryVariables, sellerId, isActive, creditDays, accountingAccount } = body
         const { extractStrictActingUserId } = await import('@/lib/acting-user');
         const actingUserId = extractStrictActingUserId(req);const isAct = isActive !== undefined ? isActive : (body.inactive !== undefined ? !body.inactive : true);
         const cDays = parseInt(creditDays) || 0;
@@ -157,9 +161,10 @@ export async function PUT(req: NextRequest) {
                     .input('sellerId', sellerId ? parseInt(sellerId) : null)
                     .input('isActive', isAct ? 1 : 0)
                     .input('creditDays', cDays)
+                    .input('accountingAccount', accountingAccount ? String(accountingAccount).trim().slice(0, 30) : null)
                     .query(`
                         UPDATE dbo.[Client]
-                        SET [name] = @name, [document] = @document, [contactInfo] = @contactInfo, [address] = @address, [mandatoryVariables] = @mandatoryVariables, [sellerId] = @sellerId, [isActive] = @isActive, [creditDays] = @creditDays
+                        SET [name] = @name, [document] = @document, [contactInfo] = @contactInfo, [address] = @address, [mandatoryVariables] = @mandatoryVariables, [sellerId] = @sellerId, [isActive] = @isActive, [creditDays] = @creditDays, [accountingAccount] = @accountingAccount
                         WHERE [id] = @id
                     `);
                 await pool.close();

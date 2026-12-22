@@ -32,6 +32,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     const [menuList, setMenuList] = useState<MenuItemData[]>([])
     const [loadingMenu, setLoadingMenu] = useState(true)
     const [isLicenseValid, setIsLicenseValid] = useState<boolean | null>(null)
+    const [canUserAccessCommissions, setCanUserAccessCommissions] = useState<boolean>(false)
 
     useEffect(() => {
         clearUnsavedState()
@@ -96,6 +97,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
             if (rawUser) {
                 const parsed = JSON.parse(rawUser)
                 if (parsed && parsed.id && Number(parsed.id) > 0) {
+                    setCanUserAccessCommissions(Boolean(parsed.canAccessCommissions))
                     document.cookie = `korex_user_id=${encodeURIComponent(String(parsed.id))}; path=/; max-age=${60 * 60 * 24 * 30}; SameSite=Lax`
                     if (parsed.email) {
                         document.cookie = `korex_user_email=${encodeURIComponent(String(parsed.email))}; path=/; max-age=${60 * 60 * 24 * 30}; SameSite=Lax`
@@ -148,11 +150,6 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         { id: 7, code: 'MANUAL', name: 'Manual Operativo', parent: null, action: '/dashboard/manual', activo: true }
     ]
 
-    let canUserAccessCommissions = false
-    try {
-        const rawU = typeof window !== 'undefined' ? localStorage.getItem('user') : null
-        if (rawU) canUserAccessCommissions = Boolean(JSON.parse(rawU)?.canAccessCommissions)
-    } catch (e) {}
 
     const itemsToRender = (menuList.length > 0 ? menuList : defaultMenuItems.filter(i => i.code !== 'COMISIONES' || canUserAccessCommissions)).filter(
         item => item.activo === true || (item.activo as any) === 1 || (item.activo as any) === 'true'
@@ -162,6 +159,9 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     const invoiceIndex = itemsToRender.findIndex(i=>i.action?.includes('/invoices') || i.code==='FACTURACION')
     if(invoiceIndex>=0 && !itemsToRender.some(i=>i.action==='/dashboard/reservas')){
         itemsToRender.splice(invoiceIndex+1,0,{id:-301,code:'RESERVAS',name:'Reservas',parent:null,action:'/dashboard/reservas',activo:true})
+    }
+    if(invoiceIndex>=0 && !itemsToRender.some(i=>i.action==='/dashboard/contabilidad')){
+        itemsToRender.splice(invoiceIndex+2,0,{id:-302,code:'CONTABILIDAD',name:'Contabilidad',parent:null,action:'/dashboard/contabilidad',activo:true})
     }
     const getMenuIcon = (code: string, action: string) => {
         const uCode = (code || '').toUpperCase()

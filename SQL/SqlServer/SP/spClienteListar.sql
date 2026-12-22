@@ -17,7 +17,8 @@ BEGIN
         c.[sellerId],
         s.[name] AS [sellerName],
         ISNULL(c.[isActive], 1) AS [isActive],
-        ISNULL(c.[creditDays], 0) AS [creditDays]
+        ISNULL(c.[creditDays], 0) AS [creditDays],
+        c.[accountingAccount]
     FROM dbo.[Client] c
     LEFT JOIN dbo.[Seller] s ON c.[sellerId] = s.[id]
     WHERE (@p_cliente IS NULL OR LTRIM(RTRIM(@p_cliente)) = '' OR c.[name] LIKE '%' + TRIM(@p_cliente) + '%' OR c.[document] LIKE '%' + TRIM(@p_cliente) + '%')

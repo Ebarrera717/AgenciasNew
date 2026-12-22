@@ -1095,12 +1095,22 @@ BEGIN
           AND nh.total_val > 0;
     END IF;
 
-    -- 10.2. Validación estricta de Proveedor (no permitir exportar ítems sin proveedor creado en Korex)
-    IF EXISTS (SELECT 1 FROM Item WHERE COALESCE(TRIM(cd_proveedores), '') = '') THEN
-        SELECT 'ERROR: La factura contiene ítems sin proveedor válido creado en Korex (ítem: ' || COALESCE(NULLIF(TRIM(ds_servicio), ''), NULLIF(TRIM(ds_descrip), ''), id_item::text) || ').'
+    -- 10.2. Validación estricta de Proveedor (solo para productos con requiresProvider = true)
+    IF EXISTS (
+        SELECT 1
+        FROM Item itm_chk
+        LEFT JOIN public."InvoicesProduct" ep_chk ON ep_chk.id = itm_chk.id_item
+        LEFT JOIN public."Product" pr_chk ON pr_chk.id = ep_chk."productId"
+        WHERE COALESCE(pr_chk."requiresProvider", true) = true
+          AND COALESCE(TRIM(itm_chk.cd_proveedores), '') = ''
+    ) THEN
+        SELECT 'ERROR: La factura contiene ítems sin proveedor válido creado en Korex (ítem: ' || COALESCE(NULLIF(TRIM(itm_chk.ds_servicio), ''), NULLIF(TRIM(itm_chk.ds_descrip), ''), itm_chk.id_item::text) || ').'
         INTO mensaje_resultado
-        FROM Item
-        WHERE COALESCE(TRIM(cd_proveedores), '') = ''
+        FROM Item itm_chk
+        LEFT JOIN public."InvoicesProduct" ep_chk ON ep_chk.id = itm_chk.id_item
+        LEFT JOIN public."Product" pr_chk ON pr_chk.id = ep_chk."productId"
+        WHERE COALESCE(pr_chk."requiresProvider", true) = true
+          AND COALESCE(TRIM(itm_chk.cd_proveedores), '') = ''
         LIMIT 1;
         RETURN;
     END IF;

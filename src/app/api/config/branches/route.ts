@@ -61,11 +61,12 @@ export async function POST(req: NextRequest) {
                     .input('code', body.code || '')
                     .input('name', body.name || '')
                     .input('resolutionId', resolutionId)
+                    .input('costCenter', body.costCenter ? String(body.costCenter).trim().slice(0, 50) : null)
                     .input('isActive', isAct ? 1 : 0)
                     .query(`
-                        INSERT INTO dbo.[Branch] ([code], [name], [resolutionId], [isActive])
+                        INSERT INTO dbo.[Branch] ([code], [name], [resolutionId], [costCenter], [isActive])
                         OUTPUT INSERTED.id
-                        VALUES (@code, @name, @resolutionId, @isActive)
+                        VALUES (@code, @name, @resolutionId, @costCenter, @isActive)
                     `);
                 await pool.close();
                 const dbId = res.recordset[0]?.id;
@@ -174,7 +175,7 @@ export async function PUT(req: NextRequest) {
                     .input('isActive', isAct ? 1 : 0)
                     .query(`
                         UPDATE dbo.[Branch]
-                        SET [code] = @code, [name] = @name, [resolutionId] = @resolutionId, [isActive] = @isActive
+                        SET [code] = @code, [name] = @name, [resolutionId] = @resolutionId, [costCenter] = @costCenter, [isActive] = @isActive
                         WHERE [id] = @id
                     `);
                 await pool.close();
