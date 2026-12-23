@@ -22,11 +22,24 @@ function syncSqlServerUpdater() {
         return;
     }
 
-    const contentTables = fs.readFileSync(pathTables, 'utf8');
+    let contentTables = fs.readFileSync(pathTables, 'utf8');
+    const tablesDir = path.join(sqlDir, 'Table');
+    if (fs.existsSync(tablesDir)) {
+        const extraTableFiles = fs.readdirSync(tablesDir).filter(f => f.endsWith('.sql')).sort();
+        for (const file of extraTableFiles) {
+            const extraTablePath = path.join(tablesDir, file);
+            contentTables += '\n\nGO\n\n-- --------------------------------------------------------------------------\n' +
+                             `-- Tabla / DDL incremental: Table/${file}\n` +
+                             '-- --------------------------------------------------------------------------\n' +
+                             fs.readFileSync(extraTablePath, 'utf8') + '\n\nGO\n';
+        }
+    }
+
     const contentSeeds = fs.readFileSync(pathSeeds, 'utf8');
     let contentSps = fs.readFileSync(pathSps, 'utf8');
 
-    if (fs.existsSync(pathSpExportInvoices)) {
+    const hasExportInvoices = /CREATE\s+(OR\s+ALTER\s+)?PROC(EDURE)?\s+(\[?dbo\]?\.)?\[?spExportInvoices\]?/i.test(contentSps);
+    if (!hasExportInvoices && fs.existsSync(pathSpExportInvoices)) {
         const contentExport = fs.readFileSync(pathSpExportInvoices, 'utf8');
         contentSps += '\n\nGO\n\n-- --------------------------------------------------------------------------\n' +
                       '-- spExportInvoices (Generación de XML de Facturas en SQL Server)\n' +
@@ -80,6 +93,13 @@ GO
     console.log('\n================================================================');
     console.log('   SINCRONIZACIÓN DEL ACTUALIZADOR SQL SERVER FINALIZADA        ');
     console.log('================================================================\n');
+
+    const { validateSqlServerDdlParity } = require('../scripts/validate_sqlserver_ddl_parity');
+    const ok = validateSqlServerDdlParity({ actualizadorPath: targetPaths[0], throwOnError: false });
+    if (!ok && process.argv.includes('--strict')) {
+        process.exit(1);
+    }
+    return ok;
 }
 
 if (require.main === module) {

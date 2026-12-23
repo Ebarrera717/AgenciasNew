@@ -1,3 +1,5 @@
+-- 2.29. spInvoicesListar -> incluido desde archivo standalone SQL/SqlServer/spInvoicesListar.sql
+
 -- 2.30. spPreCotizacionListar
 IF OBJECT_ID('dbo.spPreCotizacionListar', 'P') IS NOT NULL
     DROP PROCEDURE dbo.spPreCotizacionListar;

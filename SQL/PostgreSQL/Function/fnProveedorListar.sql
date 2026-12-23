@@ -29,6 +29,7 @@ BEGIN
             'isAirline', COALESCE(pt."isAirline", false),
             'airlineCode', p."airlineCode",
             'sigla', p."sigla",
+            'accountingAccount', p."accountingAccount",
             'isActive', COALESCE(p."isActive", true),
             'prestadoras', COALESCE((
                 SELECT jsonb_agg(h)

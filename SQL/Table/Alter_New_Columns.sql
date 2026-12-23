@@ -4120,3 +4120,19 @@ DROP TRIGGER IF EXISTS trg_prevent_comm_pay_delete ON public."CommissionPayment"
 CREATE TRIGGER trg_prevent_comm_pay_delete BEFORE DELETE ON public."CommissionPayment" FOR EACH ROW EXECUTE FUNCTION public.trg_prevent_commission_history_delete();
 
 
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('MOSTRAR_COMBOS_VENTA', 'Mostrar sección de Combos de Venta en Cotizaciones y Facturación (1: Sí, 0: No)', '1') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('MonedaDefecto', 'C?digo de moneda por defecto para nuevas facturas y cotizaciones (ej. COP, USD, EUR)', 'COP') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('PRODUCTO_TIQUETE_NACIONAL', 'Producto por defecto para Tiquete A?reo Nacional (c?digo, ID o concepto de facturaci?n)', '') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('PRODUCTO_TIQUETE_INTERNACIONAL', 'Producto por defecto para Tiquete A?reo Internacional (c?digo, ID o concepto de facturaci?n)', '') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('PRODUCTO_TARIFA_ADMIN_NACIONAL', 'Producto por Defecto para Tarifa Administrativa Nacional', '') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('PRODUCTO_TARIFA_ADMIN_INTERNACIONAL', 'Producto por Defecto para Tarifa Administrativa Internacional', '') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('EXIGIR_TARIFA_ADMIN_TIQUETES', 'Exigir producto de Tarifa Administrativa asociado al generar Tiquete Nacional o Internacional (1: S?, 0: No)', '0') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('SISTEMA_CONTABLE', 'Sistema de Interfase Contable (NINGUNA / ZEUS / KOREX_CONTABILIDAD)', 'NINGUNA') ON CONFLICT (code) DO NOTHING;

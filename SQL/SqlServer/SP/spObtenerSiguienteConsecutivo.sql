@@ -1,7 +1,8 @@
--- ==========================================
--- Procedimiento Standalone: spObtenerSiguienteConsecutivo.sql
--- ==========================================
+-- ============================================================================
+-- SECCIÓN 2: PROCEDIMIENTOS ALMACENADOS DE MAESTROS Y CATALOGOS (T-SQL)
+-- ============================================================================
 
+-- 2.0. spObtenerSiguienteConsecutivo
 IF OBJECT_ID('dbo.spObtenerSiguienteConsecutivo', 'P') IS NOT NULL
     DROP PROCEDURE dbo.spObtenerSiguienteConsecutivo;
 GO
