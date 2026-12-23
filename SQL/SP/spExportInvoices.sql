@@ -1022,8 +1022,34 @@ BEGIN
             f.id_factura,
             itm.id_item,
             3 AS in_tipoitem,
-            'NCH' AS cd_TiposFacturacionHoteles,
-            'Noches' AS ds_TiposFacturacionHoteles,
+            CASE UPPER(COALESCE(NULLIF(TRIM(ep."hotelBillingType"), ''), 'NCH'))
+                WHEN 'ADT' THEN 'ADT'
+                WHEN 'ADULTO' THEN 'ADT'
+                WHEN 'CHD' THEN 'CHD'
+                WHEN 'NIÑO' THEN 'CHD'
+                WHEN 'NINO' THEN 'CHD'
+                WHEN 'HAB' THEN 'HAB'
+                WHEN 'HABITACIÓN' THEN 'HAB'
+                WHEN 'HABITACION' THEN 'HAB'
+                WHEN 'CAN' THEN 'CAN'
+                WHEN 'CANTIDADES' THEN 'CAN'
+                WHEN 'CANTIDAD' THEN 'CAN'
+                ELSE 'NCH'
+            END AS cd_TiposFacturacionHoteles,
+            CASE UPPER(COALESCE(NULLIF(TRIM(ep."hotelBillingType"), ''), 'NCH'))
+                WHEN 'ADT' THEN 'Adulto'
+                WHEN 'ADULTO' THEN 'Adulto'
+                WHEN 'CHD' THEN 'Niño'
+                WHEN 'NIÑO' THEN 'Niño'
+                WHEN 'NINO' THEN 'Niño'
+                WHEN 'HAB' THEN 'Habitación'
+                WHEN 'HABITACIÓN' THEN 'Habitación'
+                WHEN 'HABITACION' THEN 'Habitación'
+                WHEN 'CAN' THEN 'Cantidades'
+                WHEN 'CANTIDADES' THEN 'Cantidades'
+                WHEN 'CANTIDAD' THEN 'Cantidades'
+                ELSE 'Noches'
+            END AS ds_TiposFacturacionHoteles,
             nh.eff_qty AS in_cantidad,
             nh.unit_val AS am_valor,
             CASE 

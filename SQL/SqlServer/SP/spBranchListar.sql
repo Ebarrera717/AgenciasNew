@@ -1,4 +1,4 @@
--- spBranchListar
+-- 2.4. spBranchListar
 IF OBJECT_ID('dbo.spBranchListar', 'P') IS NOT NULL
     DROP PROCEDURE dbo.spBranchListar;
 GO

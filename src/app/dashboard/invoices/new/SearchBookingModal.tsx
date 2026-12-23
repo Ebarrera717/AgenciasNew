@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Search, RefreshCw, X, Trash2, CheckSquare } from 'lucide-react'
 import { norm, passengerName, validatePassengerMix, validateSelection } from '@/lib/booking-rules'
+import ScreenHelp from '@/components/ScreenHelp'
 
 const fields = [
   ['record', 'Localizador'],
@@ -211,8 +212,9 @@ export default function SearchBookingModal({
           (standalone ? 'h-[86vh]' : 'max-w-7xl h-[92vh]')
         }
       >
-        <header className="flex items-center justify-between gap-3 border-b p-4">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
           <h2 className="text-xl font-bold">Reservas para facturar</h2>
+          {!standalone && <ScreenHelp guide="FAC-03" />}
           <button type="button" className={button} disabled={!hasSearched || loading || deleting} onClick={() => search(0, applied.current)}>
             <RefreshCw className="inline w-4" /> Actualizar
           </button>

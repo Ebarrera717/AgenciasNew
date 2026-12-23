@@ -154,7 +154,7 @@ async function preview(db: DB, row: any, inv: any, edits?: any) {
   const source = await sourceOf(db)
   const cfg: Settings = parse(row.settings)
   const products = await db.query(
-    `SELECT p.id,p.quantity,p.price,p."productId",m.code,m.description,m."accountingTreatment",m."incomeAccount",m."costAccount",m."thirdPartyAccount" FROM @schema."InvoicesProduct" p LEFT JOIN @schema."Product" m ON m.id=p."productId" WHERE p."invoiceId"=? ORDER BY p.id`,
+    `SELECT p.id,p.quantity,p.price,p."productId",m.code,m.description,COALESCE(m."accountingTreatment",ac.treatment) AS "accountingTreatment",COALESCE(NULLIF(m."incomeAccount",''),ac."incomeAccount") AS "incomeAccount",COALESCE(NULLIF(m."costAccount",''),ac."costAccount") AS "costAccount",COALESCE(NULLIF(m."thirdPartyAccount",''),ac."thirdPartyAccount") AS "thirdPartyAccount" FROM @schema."InvoicesProduct" p LEFT JOIN @schema."Product" m ON m.id=p."productId" LEFT JOIN @schema."AccountingClassification" ac ON ac.id=m."accountingClassificationId" WHERE p."invoiceId"=? ORDER BY p.id`,
     inv.id,
   )
   const taxes = await db.query(

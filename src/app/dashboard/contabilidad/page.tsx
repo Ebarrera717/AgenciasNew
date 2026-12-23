@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { CatalogField, useCatalogNames } from './account-picker'
+import ScreenHelp from '@/components/ScreenHelp'
 import {
   BookOpen,
   CheckCircle2,
@@ -410,6 +411,7 @@ export default function Accounting() {
   )
   return (
     <main className="mx-auto max-w-[1600px] space-y-6 p-4 text-sm text-zinc-900 dark:text-white md:p-8">
+      <ScreenHelp guide={config ? 'CON-03' : d && ['ERROR','UNKNOWN','RECEIVED'].includes(d.phase) ? 'CON-02' : 'CON-01'} />
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="flex items-center gap-3 text-3xl font-bold">
@@ -646,6 +648,7 @@ export default function Accounting() {
                 Factura {v.number} · {doc} · Empresa {v.company}
               </h2>
               <Status phase={d.phase} />
+              <ScreenHelp guide={['ERROR','UNKNOWN','RECEIVED'].includes(d.phase) ? 'CON-02' : 'CON-01'} />
               <button className={secondary} disabled={busy} aria-label="Cerrar" onClick={close}>
                 <X size={17} />
               </button>

@@ -256,7 +256,7 @@ export async function POST(req: NextRequest) {
                             const newClientRes = await new mssql.Request(transaction)
                                 .input('name', mssql.VarChar, getRowValue(first, 'Cliente_Nombre', 'Nombre_Cliente') || `Cliente ${clientDoc}`)
                                 .input('doc', mssql.VarChar, clientDoc)
-                                .query(`INSERT INTO dbo.[Client] (name, document) OUTPUT INSERTED.id VALUES (@name, @doc)`);
+                                .query(`INSERT INTO dbo.[Client] (name, document) VALUES (@name, @doc); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id;`);
                             if (newClientRes.recordset && newClientRes.recordset.length > 0) {
                                 clientId = newClientRes.recordset[0].id;
                             }
@@ -446,10 +446,10 @@ export async function POST(req: NextRequest) {
                                 INSERT INTO dbo.[Invoices] (
                                     internalNumber, clientId, currency, exchangeRate, branchId, implantId, sellerId,
                                     ticketPrinterId, baseCommissionable, commissionPercentage, chargesAndTaxes, totalAmount, userId, fuente, serie, consecutivo, isExcelImport, [state], observations
-                                ) OUTPUT INSERTED.id VALUES (
+                                )  VALUES (
                                     @internalNumber, @clientId, @currency, @exchangeRate, @branchId, @implantId, @sellerId,
                                     @ticketPrinterId, @baseCommissionable, @commissionPercentage, @chargesAndTaxes, @totalAmount, @userId, @fuente, @serie, @consecutivo, 1, 'NUEVO', @observations
-                                )
+                                ); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id;
                             `);
                         invoiceId = invRes.recordset[0].id;
                     }
@@ -536,6 +536,14 @@ export async function POST(req: NextRequest) {
                         const planTypeVal = (getRowValue(it, 'Tipo_Plan', 'TipoPlan', 'Plan_Type', 'Plan', 'tipoPlan') || '').toString().trim() || null;
                         const roomTypeVal = (getRowValue(it, 'Tipo_Habitacion', 'Tipo_Habitación', 'TipoHabitacion', 'Room_Type', 'tipoHabitacion') || '').toString().trim() || null;
                         const costCenterVal = (getRowValue(it, 'Centro_Costo', 'CentroCosto', 'Centro_De_Costo', 'Cost_Center', 'CC', 'costCenter') || '').toString().trim() || null;
+                        const rawHotelBillingType = (getRowValue(it, 'Tipo_Facturacion_Hotel', 'TipoFacturacionHotel', 'Tipo Facturación Hotel', 'Tipo Facturacion Hotel', 'Tipo_Fact_Hotel', 'hotelBillingType') || '').toString().trim().toUpperCase();
+                        const hotelBillingTypeVal =
+                            rawHotelBillingType === 'ADT' || rawHotelBillingType === 'ADULTO' ? 'ADT' :
+                            rawHotelBillingType === 'CHD' || rawHotelBillingType === 'NIÑO' || rawHotelBillingType === 'NINO' ? 'CHD' :
+                            rawHotelBillingType === 'HAB' || rawHotelBillingType === 'HABITACIÓN' || rawHotelBillingType === 'HABITACION' ? 'HAB' :
+                            rawHotelBillingType === 'CAN' || rawHotelBillingType === 'CANTIDADES' || rawHotelBillingType === 'CANTIDAD' ? 'CAN' :
+                            rawHotelBillingType === 'NCH' || rawHotelBillingType === 'NOCHES' || rawHotelBillingType === 'NOCHE' ? 'NCH' :
+                            null;
 
                         let nights: number | null = null;
                         if (checkIn && checkOut) {
@@ -581,20 +589,21 @@ export async function POST(req: NextRequest) {
                             .input('planType', mssql.VarChar, planTypeVal)
                             .input('roomType', mssql.VarChar, roomTypeVal)
                             .input('costCenter', mssql.VarChar, costCenterVal)
+                            .input('hotelBillingType', mssql.VarChar, hotelBillingTypeVal)
                             .query(`
                                 INSERT INTO dbo.[InvoicesProduct] (
                                     invoiceId, productId, quantity, price, cost, providerId, prestadoraId,
                                     checkInDate, checkOutDate, nights, paxAdults, paxChildren,
                                     serviceType, destination, reservationCode, sellerCommission, ticketPrinterCommission,
                                     inNationality, servicios, descripcion, itinerary, class, airline, ticketTypeId, ticketCode,
-                                    providerDueDate, providerInvoice, accommodation, planType, roomType, costCenter
-                                ) OUTPUT INSERTED.id VALUES (
+                                    providerDueDate, providerInvoice, accommodation, planType, roomType, costCenter, hotelBillingType
+                                )  VALUES (
                                     @invoiceId, @productId, @quantity, @price, @cost, @providerId, @prestadoraId,
                                     TRY_CAST(@checkInDate AS DATETIME2), TRY_CAST(@checkOutDate AS DATETIME2), @nights, @paxAdults, @paxChildren,
                                     @serviceType, @destination, @reservationCode, @sellerCommission, @ticketPrinterCommission,
                                     @inNationality, @servicios, @descripcion, @itinerary, @class, @airline, @ticketTypeId, @ticketCode,
-                                    TRY_CAST(@providerDueDate AS DATETIME2), @providerInvoice, @accommodation, @planType, @roomType, @costCenter
-                                )
+                                    TRY_CAST(@providerDueDate AS DATETIME2), @providerInvoice, @accommodation, @planType, @roomType, @costCenter, @hotelBillingType
+                                ); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id;
                             `);
 
                         const invoiceProductId = prodRes.recordset[0].id;
@@ -677,7 +686,7 @@ export async function POST(req: NextRequest) {
                                     .input('type', mssql.VarChar, tObj.isMain ? 'CHARGE' : 'TAX')
                                     .input('valueType', mssql.VarChar, 'MONTO')
                                     .input('value', mssql.Float, 0)
-                                    .query(`INSERT INTO dbo.[ChargeAndTax] (code, name, type, valueType, value, isEditable) OUTPUT INSERTED.id VALUES (@code, @name, @type, @valueType, @value, 1)`);
+                                    .query(`INSERT INTO dbo.[ChargeAndTax] (code, name, type, valueType, value, isEditable)  VALUES (@code, @name, @type, @valueType, @value, 1)`);
                                 
                                 if (newTaxRes.recordset && newTaxRes.recordset.length > 0) {
                                     chargeAndTaxId = newTaxRes.recordset[0].id;
@@ -699,7 +708,7 @@ export async function POST(req: NextRequest) {
                                             invoiceProductId, chargeAndTaxId, valueSnapshot, valueTypeSnapshot, explicitAmount, isMain
                                         ) VALUES (
                                             @invoiceProductId, @chargeAndTaxId, @valueSnapshot, @valueTypeSnapshot, @explicitAmount, @isMain
-                                        )
+                                        ); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id;
                                     `);
 
                                 itemTaxesSum += tObj.amount;
@@ -769,7 +778,7 @@ export async function POST(req: NextRequest) {
                                         const newMvRes = await new mssql.Request(transaction)
                                             .input('code', mssql.VarChar, varCode)
                                             .input('name', mssql.VarChar, varCode)
-                                            .query(`INSERT INTO dbo.[MasterVariable] (code, name) OUTPUT INSERTED.id VALUES (@code, @name)`);
+                                            .query(`INSERT INTO dbo.[MasterVariable] (code, name) VALUES (@code, @name); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id;`);
                                         if (newMvRes.recordset && newMvRes.recordset.length > 0) {
                                             masterVarId = newMvRes.recordset[0].id;
                                         }

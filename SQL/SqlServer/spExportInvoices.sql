@@ -333,10 +333,10 @@ BEGIN
                     ISNULL(ep.providerInvoice, '') AS [cd_facturaproveedor],
                     CONVERT(VARCHAR(19), ISNULL(ep.providerDueDate, ISNULL(ep.checkInDate, e.date)), 120) AS [dt_fechavencimientoproveedor],
                     CASE 
-                        WHEN ep.nights IS NOT NULL AND ep.nights > 0 THEN ep.nights
-                        WHEN ep.checkInDate IS NOT NULL AND ep.checkOutDate IS NOT NULL AND DATEDIFF(day, ep.checkInDate, ep.checkOutDate) > 0 
+                        WHEN ep.nights IS NOT NULL AND ep.nights >= 0 THEN ep.nights
+                        WHEN ep.checkInDate IS NOT NULL AND ep.checkOutDate IS NOT NULL AND DATEDIFF(day, ep.checkInDate, ep.checkOutDate) >= 0 
                             THEN DATEDIFF(day, ep.checkInDate, ep.checkOutDate)
-                        ELSE 1 
+                        ELSE 0 
                     END AS [in_noches],
                     CASE 
                         WHEN ep.nights IS NOT NULL AND ep.nights > 0 THEN ep.nights
@@ -563,8 +563,34 @@ BEGIN
                             e.id AS [id_factura],
                             ep.id AS [id_item],
                             3 AS [in_tipoitem],
-                            'NCH' AS [cd_tiposfacturacionhoteles],
-                            'Noches' AS [ds_tiposfacturacionhoteles],
+                            CASE UPPER(ISNULL(LTRIM(RTRIM(ep.hotelBillingType)), 'NCH'))
+                                WHEN 'ADT' THEN 'ADT'
+                                WHEN 'ADULTO' THEN 'ADT'
+                                WHEN 'CHD' THEN 'CHD'
+                                WHEN 'NIÑO' THEN 'CHD'
+                                WHEN 'NINO' THEN 'CHD'
+                                WHEN 'HAB' THEN 'HAB'
+                                WHEN 'HABITACIÓN' THEN 'HAB'
+                                WHEN 'HABITACION' THEN 'HAB'
+                                WHEN 'CAN' THEN 'CAN'
+                                WHEN 'CANTIDADES' THEN 'CAN'
+                                WHEN 'CANTIDAD' THEN 'CAN'
+                                ELSE 'NCH'
+                            END AS [cd_tiposfacturacionhoteles],
+                            CASE UPPER(ISNULL(LTRIM(RTRIM(ep.hotelBillingType)), 'NCH'))
+                                WHEN 'ADT' THEN 'Adulto'
+                                WHEN 'ADULTO' THEN 'Adulto'
+                                WHEN 'CHD' THEN 'Niño'
+                                WHEN 'NIÑO' THEN 'Niño'
+                                WHEN 'NINO' THEN 'Niño'
+                                WHEN 'HAB' THEN 'Habitación'
+                                WHEN 'HABITACIÓN' THEN 'Habitación'
+                                WHEN 'HABITACION' THEN 'Habitación'
+                                WHEN 'CAN' THEN 'Cantidades'
+                                WHEN 'CANTIDADES' THEN 'Cantidades'
+                                WHEN 'CANTIDAD' THEN 'Cantidades'
+                                ELSE 'Noches'
+                            END AS [ds_tiposfacturacionhoteles],
                             nh.eff_qty AS [in_cantidad],
                             nh.unit_val AS [am_valor],
                             CASE 
@@ -611,14 +637,17 @@ BEGIN
                         CROSS APPLY (
                             SELECT
                                 CASE
+                                    WHEN NULLIF(LTRIM(RTRIM(ep.hotelBillingType)), '') IS NOT NULL AND ISNULL(ep.quantity, 0) > 0 THEN ep.quantity
                                     WHEN ISNULL(ep.quantity, 0) > 1 AND ISNULL(ep.price, 0) > 0 THEN ep.quantity
                                     WHEN ep.nights IS NOT NULL AND ep.nights > 0 THEN ep.nights
                                     WHEN ep.checkInDate IS NOT NULL AND ep.checkOutDate IS NOT NULL
                                          AND DATEDIFF(day, ep.checkInDate, ep.checkOutDate) > 0
                                     THEN DATEDIFF(day, ep.checkInDate, ep.checkOutDate)
+                                    WHEN NULLIF(LTRIM(RTRIM(ep.hotelBillingType)), '') IS NOT NULL THEN 1
                                     ELSE 0
                                 END AS eff_qty,
                                 CASE
+                                    WHEN NULLIF(LTRIM(RTRIM(ep.hotelBillingType)), '') IS NOT NULL AND ISNULL(ep.quantity, 0) > 0 THEN CAST(ROUND(ep.price, 2) AS DECIMAL(18,2))
                                     WHEN ISNULL(ep.quantity, 0) > 1 AND ISNULL(ep.price, 0) > 0 THEN CAST(ROUND(ep.price, 2) AS DECIMAL(18,2))
                                     ELSE CAST(ROUND(
                                         CAST(ISNULL(ep.price, 0) * ISNULL(NULLIF(ep.quantity, 0), 1) AS DECIMAL(18,2)) /
@@ -628,7 +657,7 @@ BEGIN
                                                 WHEN ep.checkInDate IS NOT NULL AND ep.checkOutDate IS NOT NULL
                                                      AND DATEDIFF(day, ep.checkInDate, ep.checkOutDate) > 0
                                                 THEN DATEDIFF(day, ep.checkInDate, ep.checkOutDate)
-                                                ELSE 0
+                                                ELSE 1
                                             END AS DECIMAL(18,4)), 0)
                                     , 2) AS DECIMAL(18,2))
                                 END AS unit_val,

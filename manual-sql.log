@@ -1,0 +1,12 @@
+Korex_Pruebas login OK
+GUI-01 Encontrar una guía mientras trabajas
+FAC-03 Facturar reservas de varios pasajeros
+marcas, ampliación, FAQ, borrador OK
+CON-01 Revisar y confirmar un comprobante
+buscador OK
+config #MAE-01
+response /api/config/site-modules 403
+response /api/config/site-modules 403
+response /api/config/site-modules 403
+MAE-07 Maestro de Productos y Catálogo
+PASS Korex_Pruebas

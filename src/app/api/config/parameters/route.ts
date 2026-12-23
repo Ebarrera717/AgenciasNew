@@ -103,6 +103,21 @@ export async function GET(req: NextRequest) {
                         INSERT INTO dbo.[SystemParameter] ([code], [name], [value])
                         VALUES (N'ValidarVendedorAsociadoClienteCotizaciones', N'Controla que el vendedor utilizado en las cotizaciones corresponda exclusivamente al vendedor asociado al cliente seleccionado, impidiendo su modificación manual.', N'0');
                     END;
+                    IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'SISTEMA_CONTABLE')
+                    BEGIN
+                        INSERT INTO dbo.[SystemParameter] ([code], [name], [value])
+                        VALUES (N'SISTEMA_CONTABLE', N'Sistema de Interfase Contable (NINGUNA / ZEUS / KOREX_CONTABILIDAD)', N'NINGUNA');
+                    END;
+                    IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'MOSTRAR_COMBOS_VENTA')
+                    BEGIN
+                        INSERT INTO dbo.[SystemParameter] ([code], [name], [value])
+                        VALUES (N'MOSTRAR_COMBOS_VENTA', N'Mostrar sección de Combos de Venta en Cotizaciones y Facturación (1: Sí, 0: No)', N'1');
+                    END;
+                    IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'MonedaDefecto')
+                    BEGIN
+                        INSERT INTO dbo.[SystemParameter] ([code], [name], [value])
+                        VALUES (N'MonedaDefecto', N'Código de moneda por defecto para nuevas facturas y cotizaciones (ej. COP, USD, EUR)', N'COP');
+                    END;
                 `);
                 const res = await pool.request().query(`
                     SELECT [id], [code], [name], [value]
@@ -121,7 +136,10 @@ export async function GET(req: NextRequest) {
             VALUES 
                 ('EncriptarClaves', 'Encriptar Contraseñas de Base de Datos y Zeus ERP (1: Sí, 0: No)', '0'),
                 ('EnviarTiposFacturacionHotelesZeus', 'Enviar Tipos de Facturación de Hoteles a Zeus ERP (1: Sí, 0: No)', '1'),
-                ('ValidarVendedorAsociadoClienteCotizaciones', 'Controla que el vendedor utilizado en las cotizaciones corresponda exclusivamente al vendedor asociado al cliente seleccionado, impidiendo su modificación manual.', '0')
+                ('ValidarVendedorAsociadoClienteCotizaciones', 'Controla que el vendedor utilizado en las cotizaciones corresponda exclusivamente al vendedor asociado al cliente seleccionado, impidiendo su modificación manual.', '0'),
+                ('SISTEMA_CONTABLE', 'Sistema de Interfase Contable (NINGUNA / ZEUS / KOREX_CONTABILIDAD)', 'NINGUNA'),
+                ('MOSTRAR_COMBOS_VENTA', 'Mostrar sección de Combos de Venta en Cotizaciones y Facturación (1: Sí, 0: No)', '1'),
+                ('MonedaDefecto', 'Código de moneda por defecto para nuevas facturas y cotizaciones (ej. COP, USD, EUR)', 'COP')
             ON CONFLICT (code) DO NOTHING;
         `).catch(() => {});
         const parameters = await prisma.$queryRawUnsafe<any[]>(`SELECT * FROM public.fnParameterListar()`)

@@ -5014,10 +5014,10 @@ BEGIN
 							SET @srv_checkout = @tmp_srv_dt;
 						END;
 
-						-- Calcular noches y dias
+						-- Calcular noches y dias (si CheckIn = CheckOut => noches = 0, dias = 1)
 						DECLARE @calc_noches INT = DATEDIFF(day, @srv_checkin, @srv_checkout);
-						IF @calc_noches IS NULL OR @calc_noches <= 0 SET @calc_noches = 1;
-						DECLARE @calc_dias INT = @calc_noches;
+						IF @calc_noches IS NULL OR @calc_noches < 0 SET @calc_noches = 0;
+						DECLARE @calc_dias INT = CASE WHEN @calc_noches = 0 THEN 1 ELSE @calc_noches END;
 
 						-- Build TiposFacturacionHoteles SQL (estrictamente controlado por XML desde Korex / parámetro EnviarTiposFacturacionHotelesZeus)
 						SET @SrvHtlSqlStmt = '';

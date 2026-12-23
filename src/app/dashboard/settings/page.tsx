@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useRef } from 'react'
+import ScreenHelp from '@/components/ScreenHelp'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useUnsavedChanges, preventImplicitFormSubmit } from '@/context/UnsavedChangesContext'
 import { ACCOUNTING_SYSTEM_PARAM_CODE, ACCOUNTING_SYSTEM_OPTIONS, getAccountingSystemFromParams, getAccountingSystemLabel } from '@/lib/accounting-system'
@@ -47,11 +48,12 @@ import RoleManagerTab from '@/components/RoleManagerTab'
 import LicenseStatusCard from '@/components/LicenseStatusCard'
 import { AdministrativeFeeTab } from '@/components/AdministrativeFeeTab'
 import { AutoProductRulesTab } from '@/components/AutoProductRulesTab'
+import AccountingClassificationsTab from '@/components/AccountingClassificationsTab'
 import ZeusExportConfigTab from '@/components/ZeusExportConfigTab'
 import ErrorDiagnosticModal, { DiagnosticErrorData } from '@/components/ErrorDiagnosticModal'
 import { isSuperAdminRole } from '@/lib/permissions'
 
-type Tab = 'parametros' | 'roles' | 'usuarios' | 'sucursales' | 'implants' | 'impuestos' | 'vendedores' | 'tiqueteadores' | 'prestadoras' | 'clientes' | 'proveedores' | 'tipos-proveedores' | 'productos' | 'productos-automaticos' | 'variables' | 'combos' | 'logs' | 'monedas' | 'equivalencias' | 'extraccion-interfaces' | 'tarjetas-credito' | 'formas-pago' | 'paises' | 'ciudades' | 'aeropuertos' | 'tipos-tiquetes' | 'estados-cotizacion' | 'formatos-cotizacion' | 'modulos-sitio' | 'resoluciones-documentos' | 'consecutivos-transacciones' | 'tarifa-administrativa' | 'diagnostico';
+type Tab = 'parametros' | 'roles' | 'usuarios' | 'sucursales' | 'implants' | 'impuestos' | 'vendedores' | 'tiqueteadores' | 'prestadoras' | 'clientes' | 'proveedores' | 'tipos-proveedores' | 'productos' | 'productos-automaticos' | 'clasificaciones-contables' | 'variables' | 'combos' | 'logs' | 'monedas' | 'equivalencias' | 'extraccion-interfaces' | 'tarjetas-credito' | 'formas-pago' | 'paises' | 'ciudades' | 'aeropuertos' | 'tipos-tiquetes' | 'estados-cotizacion' | 'formatos-cotizacion' | 'modulos-sitio' | 'resoluciones-documentos' | 'consecutivos-transacciones' | 'tarifa-administrativa' | 'diagnostico';
 
 
 interface TabConfigItem {
@@ -95,6 +97,7 @@ const TAB_CONFIG: Record<Tab, TabConfigItem> = {
     'roles': { endpoint: '/api/config/roles', singular: 'Rol', plural: 'Roles', article: 'un', newLabel: 'Nuevo Rol' },
     'tarifa-administrativa': { endpoint: '/api/config/parameters', singular: 'Parámetro Tarifa Administrativa', plural: 'Parámetros Tarifa Administrativa', article: 'un', newLabel: 'Nuevo Parámetro' },
     'productos-automaticos': { endpoint: '/api/config/auto-products', singular: 'Producto Automático', plural: 'Productos Automáticos', article: 'un', newLabel: 'Nueva Regla' },
+    'clasificaciones-contables': { endpoint: '/api/config/accounting-classifications', singular: 'Clasificación Contable', plural: 'Clasificaciones Contables', article: 'una', newLabel: 'Nueva Clasificación' },
     'logs': { endpoint: '/api/config/logs', singular: 'Log', plural: 'Logs del Sistema', article: 'un', newLabel: 'Logs' }
 };
 
@@ -334,13 +337,24 @@ export default function SettingsPage() {
     const [masterList, setMasterList] = useState<any[]>([])
     const [dynamicMasterOptions, setDynamicMasterOptions] = useState<any[]>([])
 
-    // Sub-pestaña para la categorización de Parámetros del Sistema (SQL Server, Exportación Zeus, Tarifa Admin, Licencia, General)
-    const [paramSubTab, setParamSubTab] = useState<'sql' | 'zeus_textos' | 'tarifa_admin' | 'licencia' | 'general' | 'todos'>('sql')
+    // Sub-pestaña para la categorización de Parámetros del Sistema (SQL Server, Exportación Zeus, Tarifa Admin, Contables, Licencia, General)
+    const [paramSubTab, setParamSubTab] = useState<'sql' | 'zeus_textos' | 'tarifa_admin' | 'contables' | 'licencia' | 'general' | 'todos'>('sql')
 
-    const getParamCategory = (item: any): 'sql' | 'tarifa_admin' | 'licencia' | 'general' => {
+    const getParamCategory = (item: any): 'sql' | 'tarifa_admin' | 'contables' | 'licencia' | 'general' => {
         const code = (item?.code || '').toUpperCase();
         const name = (item?.name || '').toUpperCase();
 
+        if (
+            code === 'SISTEMA_CONTABLE' ||
+            code.includes('CONTAB') ||
+            name.includes('CONTAB') ||
+            code.includes('ACCOUNTING') ||
+            name.includes('ACCOUNTING') ||
+            code.includes('COMPROBANTE') ||
+            name.includes('COMPROBANTE')
+        ) {
+            return 'contables';
+        }
         if (
             code.includes('SQL') || 
             name.includes('SQL') || 
@@ -954,8 +968,8 @@ export default function SettingsPage() {
             if (!endpoint) return;
 
             const queryParams = new URLSearchParams();
-            queryParams.append('page', pageNum.toString());
-            queryParams.append('limit', limitNum.toString());
+            queryParams.append('page', tab === 'parametros' ? '1' : pageNum.toString());
+            queryParams.append('limit', tab === 'parametros' ? '500' : limitNum.toString());
             queryParams.append('includeInactive', 'true');
             if (searchVal) {
                 queryParams.append('search', searchVal);
@@ -1524,6 +1538,7 @@ export default function SettingsPage() {
 
     return (
         <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 p-8 md:p-12">
+            <ScreenHelp tab={activeTab} />
             <header className="flex items-center justify-between mb-12">
                 <div>
                     <h1 className="text-4xl font-bold text-zinc-900 dark:text-white mb-2 flex items-center gap-3">
@@ -1608,6 +1623,7 @@ export default function SettingsPage() {
                     { key: 'sucursales' as Tab, label: 'Sucursales', icon: <Building2 className="w-4 h-4" /> },
                     { key: 'tarifa-administrativa' as Tab, label: 'Tarifa Admin', icon: <DollarSign className="w-4 h-4" /> },
                     { key: 'productos-automaticos' as Tab, label: 'Productos Automáticos', icon: <Layers className="w-4 h-4" /> },
+                            { key: 'clasificaciones-contables' as Tab, label: 'Clasificaciones Contables', icon: <Layers className="w-4 h-4" /> },
                     { key: 'tarjetas-credito' as Tab, label: 'Tarjetas de Crédito', icon: <Tags className="w-4 h-4" /> },
                     { key: 'tipos-proveedores' as Tab, label: 'Tipos de Proveedor', icon: <Building2 className="w-4 h-4" /> },
                     { key: 'tipos-tiquetes' as Tab, label: 'Tipos Tiquete', icon: <Tags className="w-4 h-4" /> },
@@ -1641,6 +1657,7 @@ export default function SettingsPage() {
                             { id: 'sql', label: 'SQL Server', icon: Server, color: 'text-blue-500' },
                             { id: 'zeus_textos', label: 'Exportación Zeus (Campos y Textos)', icon: SlidersHorizontal, color: 'text-indigo-500' },
                             { id: 'tarifa_admin', label: 'Tarifa Administrativa', icon: DollarSign, color: 'text-emerald-500' },
+                            { id: 'contables', label: 'Contables', icon: Layers, color: 'text-cyan-500' },
                             { id: 'licencia', label: 'Licencia', icon: Key, color: 'text-amber-500' },
                             { id: 'general', label: 'General', icon: Settings, color: 'text-zinc-500' },
                             { id: 'todos', label: 'Todos los Parámetros', icon: Database, color: 'text-purple-500' },
@@ -2027,6 +2044,10 @@ export default function SettingsPage() {
                 ) : activeTab === 'productos-automaticos' ? (
                     <div className="p-8">
                         <AutoProductRulesTab branches={branches} implants={implants} currencies={currencies} />
+                    </div>
+                ) : activeTab === 'clasificaciones-contables' ? (
+                    <div className="p-0">
+                        <AccountingClassificationsTab />
                     </div>
                 ) : activeTab === 'parametros' && paramSubTab === 'zeus_textos' ? (
                     <div className="p-8">

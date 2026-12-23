@@ -93,7 +93,9 @@ export async function GET(req: NextRequest) {
                         s.description.toLowerCase().includes(query) ||
                         (s.codeSnippet && s.codeSnippet.toLowerCase().includes(query))
                     );
-                    return inName || inCode || inSummary || inConcept || inFields || inSteps;
+                    const inExamples = proc.example?.some(text => text.toLowerCase().includes(query));
+                    const inFAQ = proc.faq?.flat().some(text => text.toLowerCase().includes(query));
+                    return inName || inCode || inSummary || inConcept || inFields || inSteps || inExamples || inFAQ;
                 });
 
                 const inModuleTitle = module.title.toLowerCase().includes(query);

@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx'
+import ExcelJS from 'exceljs'
 
 export function getQuotationTemplateData() {
     return [
@@ -110,6 +111,7 @@ export function getInvoiceTemplateData() {
             Pasajero_Nombres: 'Juan Carlos',
             Pasajero_Apellidos: 'Perez Gomez',
             Pasajeros: 'Juan Carlos:Perez Gomez:12345678:SR:35|Maria Elena:Garcia Lopez:87654321:SRA:32',
+            Tipo_Facturacion_Hotel: 'Noches',
             Precio_Unitario: 100000.0,
             Cantidad: 2,
             CheckIn: '2026-12-01',
@@ -165,6 +167,7 @@ export function getInvoiceTemplateData() {
             Pasajero_Nombres: 'Carlos Alberto',
             Pasajero_Apellidos: 'Gomez Restrepo',
             Pasajeros: 'Carlos Alberto:Gomez Restrepo:10987654:SR:40',
+            Tipo_Facturacion_Hotel: '',
             Precio_Unitario: 300000.0,
             Cantidad: 1,
             CheckIn: '2026-10-15',
@@ -210,10 +213,65 @@ export function downloadQuotationTemplate() {
     XLSX.writeFile(wb, 'plantilla_cotizacion.xlsx')
 }
 
-export function downloadInvoiceTemplate() {
+export async function downloadInvoiceTemplate() {
     const templateData = getInvoiceTemplateData()
-    const ws = XLSX.utils.json_to_sheet(templateData)
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, 'Plantilla Facturas')
-    XLSX.writeFile(wb, 'plantilla_factura.xlsx')
+    const headers = Object.keys(templateData[0] || {})
+    const wb = new ExcelJS.Workbook()
+
+    const ws = wb.addWorksheet('Plantilla Facturas')
+    ws.columns = headers.map((h) => ({
+        header: h,
+        key: h,
+        width: h === 'Tipo_Facturacion_Hotel' ? 24 : Math.max(16, h.length + 4),
+    }))
+    templateData.forEach((row) => ws.addRow(row))
+
+    // Hoja de referencia con las 5 opciones válidas de Zeus ERP
+    const wsRef = wb.addWorksheet('Tipos Facturacion Hotel')
+    wsRef.columns = [
+        { header: 'Tipo_Facturacion_Hotel', key: 'tipo', width: 24 },
+        { header: 'Codigo_Zeus', key: 'code', width: 14 },
+        { header: 'Descripcion', key: 'desc', width: 62 },
+    ]
+    wsRef.addRows([
+        { tipo: 'Adulto', code: 'ADT', desc: 'Facturación por adulto' },
+        { tipo: 'Niño', code: 'CHD', desc: 'Facturación por niño' },
+        { tipo: 'Habitación', code: 'HAB', desc: 'Facturación por habitación' },
+        { tipo: 'Cantidades', code: 'CAN', desc: 'Facturación por cantidades' },
+        { tipo: 'Noches', code: 'NCH', desc: 'Facturación por noches (si CheckIn = CheckOut: días = 1, noches = 0)' },
+    ])
+
+    // Lista desplegable real en Excel para la columna Tipo_Facturacion_Hotel (filas 2 a 1000)
+    const tipoColIdx = headers.indexOf('Tipo_Facturacion_Hotel') + 1
+    if (tipoColIdx > 0) {
+        const colLetter = ws.getColumn(tipoColIdx).letter
+        for (let r = 2; r <= 1000; r++) {
+            ws.getCell(`${colLetter}${r}`).dataValidation = {
+                type: 'list',
+                allowBlank: true,
+                formulae: ["'Tipos Facturacion Hotel'!$A$2:$A$6"],
+                showInputMessage: true,
+                promptTitle: 'Tipo de Facturación Hotel',
+                prompt: 'Seleccione una opción: Adulto, Niño, Habitación, Cantidades o Noches.',
+                showErrorMessage: true,
+                errorStyle: 'stop',
+                errorTitle: 'Opción no válida',
+                error: 'Seleccione una opción válida de la lista: Adulto, Niño, Habitación, Cantidades o Noches.',
+            }
+        }
+    }
+
+    // Descarga directa en navegador
+    const buffer = await wb.xlsx.writeBuffer()
+    const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'plantilla_factura.xlsx'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
 }

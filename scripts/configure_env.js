@@ -72,6 +72,10 @@ let currentSql = parseSqlUrl(rawEnv.DATABASE_URL_SQLSERVER || rawEnv.DATABASE_UR
 let currentPort = rawEnv.PORT || '3001';
 let nextAuthSecret = rawEnv.NEXTAUTH_SECRET || 'KorexProductionSecretKey2024_Security';
 let licSecret = rawEnv.LICENSE_SECRET || 'Korex_Master_License_Secret_Key_2026_Secure';
+let accSource = rawEnv.KOREX_ACCOUNTING_SOURCE || `${currentProvider}/${currentProvider === 'sqlserver' ? currentSql.db : currentPg.db}`;
+let accUrl = rawEnv.KOREX_ACCOUNTING_URL || '';
+let accSecret = rawEnv.KOREX_WEBHOOK_SECRET || '';
+let accUserId = rawEnv.KOREX_ACCOUNTING_USER_ID || '';
 
 const rl = readline.createInterface({
     input: process.stdin,
@@ -140,10 +144,29 @@ async function testSqlServer(host, port, db, user, pass) {
     }
 }
 
-function saveEnvFile(provider, pgHost, pgPort, pgDb, pgUser, pgPass, ssHost, ssPort, ssDb, ssUser, ssPass, port) {
+function saveEnvFile(provider, pgHost, pgPort, pgDb, pgUser, pgPass, ssHost, ssPort, ssDb, ssUser, ssPass, port, accCfg) {
     const pgUrl = `postgresql://${pgUser}:${encodeURIComponent(pgPass)}@${pgHost}:${pgPort}/${pgDb}?schema=public`;
     const ssUrl = `sqlserver://${ssHost}:${ssPort};database=${ssDb};user=${ssUser};password=${ssPass};encrypt=false;trustServerCertificate=true`;
     const activeUrl = provider === 'sqlserver' ? ssUrl : pgUrl;
+
+    const finalAccSource = (accCfg && accCfg.source !== undefined) ? accCfg.source : accSource;
+    const finalAccUrl = (accCfg && accCfg.url !== undefined) ? accCfg.url : accUrl;
+    const finalAccSecret = (accCfg && accCfg.secret !== undefined) ? accCfg.secret : accSecret;
+    const finalAccUserId = (accCfg && accCfg.userId !== undefined) ? accCfg.userId : accUserId;
+
+    const accBlock = (finalAccUrl || finalAccSecret || finalAccUserId) ? `
+# Integración con KOREX Contabilidad (API firmada HMAC)
+KOREX_ACCOUNTING_SOURCE="${finalAccSource}"
+KOREX_ACCOUNTING_URL="${finalAccUrl}"
+KOREX_WEBHOOK_SECRET="${finalAccSecret}"
+KOREX_ACCOUNTING_USER_ID="${finalAccUserId}"
+` : `
+# Integración con KOREX Contabilidad (Opcional - configurar desde opción [5])
+# KOREX_ACCOUNTING_SOURCE="${provider}/${provider === 'sqlserver' ? ssDb : pgDb}"
+# KOREX_ACCOUNTING_URL="http://localhost:3000"
+# KOREX_WEBHOOK_SECRET=""
+# KOREX_ACCOUNTING_USER_ID="1"
+`;
 
     const envContent = `# ============================================================================
 # KOREX - AGENCIASNEW - CONFIGURACION OFICIAL DEL SISTEMA
@@ -166,7 +189,7 @@ LICENSE_SECRET="${licSecret}"
 
 # Puerto del Servidor Web
 PORT="${port}"
-`;
+${accBlock}`;
 
     fs.writeFileSync(envPath, envContent, 'utf8');
     fs.writeFileSync(envExamplePath, envContent, 'utf8');
@@ -178,6 +201,11 @@ PORT="${port}"
     console.log(`   - Base de Datos: ${provider === 'sqlserver' ? ssDb : pgDb}`);
     console.log(`   - Servidor Host: ${provider === 'sqlserver' ? ssHost : pgHost}`);
     console.log(`   - Puerto HTTP  : http://localhost:${port}`);
+    if (finalAccUrl) {
+        console.log(`   - Contabilidad : ${finalAccUrl} (origen: ${finalAccSource}, userId: ${finalAccUserId})`);
+    } else {
+        console.log(`   - Contabilidad : Sin configurar`);
+    }
     console.log(`   - Archivo      : ${envPath}`);
     console.log('================================================================\n');
 }
@@ -192,6 +220,7 @@ async function runMenu() {
     console.log(`  - Puerto web       : ${currentPort}`);
     console.log(`  - SQL Server       : ${currentSql.user}@${currentSql.host}:${currentSql.port}/${currentSql.db}`);
     console.log(`  - PostgreSQL       : ${currentPg.user}@${currentPg.host}:${currentPg.port}/${currentPg.db}`);
+    console.log(`  - KOREX Contab.    : ${accUrl ? `${accUrl} (origen: ${accSource}, userId: ${accUserId}, secret: ${accSecret ? 'OK' : 'FALTA'})` : 'Sin configurar'}`);
     console.log('----------------------------------------------------------------\n');
 
     console.log('¿Qué acción desea realizar?');
@@ -199,13 +228,42 @@ async function runMenu() {
     console.log('  [2] Activar PostgreSQL como motor principal (Local / Desarrollo)');
     console.log('  [3] Configurar datos de conexión paso a paso (Servidor, Usuario, Clave, BD)');
     console.log('  [4] Probar conexiones actuales');
-    console.log('  [5] Salir');
+    console.log('  [5] Configurar integración con KOREX Contabilidad');
+    console.log('  [6] Salir');
     console.log('');
 
-    const choice = await ask('Seleccione una opción [1-5]', '1');
+    const choice = await ask('Seleccione una opción [1-6]', '1');
+
+    if (choice === '6') {
+        console.log('\nOperación finalizada sin cambios.\n');
+        rl.close();
+        return;
+    }
 
     if (choice === '5') {
-        console.log('\nOperación finalizada sin cambios.\n');
+        const defaultSource = `${currentProvider}/${currentProvider === 'sqlserver' ? currentSql.db : currentPg.db}`;
+        console.log('\n================================================================');
+        console.log('   CONFIGURACIÓN DE INTEGRACIÓN CON KOREX CONTABILIDAD          ');
+        console.log('================================================================');
+        console.log('Nota: No se conecta directo a la BD externa; usa API firmada HMAC.\n');
+        const newSource = await ask('Origen contable KOREX_ACCOUNTING_SOURCE (motor/BD)', accSource || defaultSource);
+        const newUrl = await ask('URL del servidor KOREX Contabilidad (ej. http://localhost:3000)', accUrl || 'http://localhost:3000');
+        const newSecret = await ask('Secreto HMAC compartido (KOREX_WEBHOOK_SECRET)', accSecret);
+        const newUserId = await ask('ID de usuario de integración en Contabilidad (KOREX_ACCOUNTING_USER_ID)', accUserId || '1');
+
+        const confirm = await ask('\n¿Guardar configuración contable en el archivo .env? [S/N]', 'S');
+        if (confirm.toUpperCase() === 'S' || confirm.toUpperCase() === 'SI' || confirm.toUpperCase() === 'Y') {
+            saveEnvFile(
+                currentProvider,
+                currentPg.host, currentPg.port, currentPg.db, currentPg.user, currentPg.pass,
+                currentSql.host, currentSql.port, currentSql.db, currentSql.user, currentSql.pass,
+                currentPort,
+                { source: newSource, url: newUrl, secret: newSecret, userId: newUserId }
+            );
+            console.log('Recuerde reiniciar Korex AgenciasNew para aplicar las nuevas variables.\n');
+        } else {
+            console.log('\n❌ Cambios cancelados. No se modificó el archivo .env.\n');
+        }
         rl.close();
         return;
     }

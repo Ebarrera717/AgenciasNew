@@ -1,7 +1,7 @@
 -- ============================================================================
 -- AGENCIASNEW - SCRIPT DE ACTUALIZACIÓN IDEMPOTENTE PARA SQL SERVER
 -- Generado Automáticamente por deploy/sync_sqlserver_updater.js
--- Fecha de Generación: 2026-12-18T02:04:03.076Z
+-- Fecha de Generación: 2026-12-23T18:07:12.321Z
 -- Motor: Microsoft SQL Server 2016+ (T-SQL)
 -- ============================================================================
 
@@ -3065,6 +3065,37 @@ GO
 IF COL_LENGTH('dbo.BookingProductGDS','billingHash') IS NULL ALTER TABLE dbo.BookingProductGDS ADD [billingHash] VARCHAR(64) NULL;
 GO
 
+GO
+-- KOREX: comprobantes de venta. Sin cambios en bases externas.
+IF OBJECT_ID('dbo.AccountingSetup','U') IS NULL
+ CREATE TABLE dbo.AccountingSetup (id int PRIMARY KEY CHECK (id=1), settings nvarchar(max) NOT NULL, revision int NOT NULL DEFAULT 1);
+IF NOT EXISTS (SELECT 1 FROM dbo.AccountingSetup WHERE id=1)
+ INSERT INTO dbo.AccountingSetup(id,settings) VALUES(1,N'{"mode":"off"}');
+IF OBJECT_ID('dbo.InvoicePosting','U') IS NULL
+ CREATE TABLE dbo.InvoicePosting (
+   invoiceId int NOT NULL, kind varchar(12) NOT NULL DEFAULT 'SALE',
+   phase varchar(20) NOT NULL DEFAULT 'PENDING', revision int NOT NULL DEFAULT 1,
+   settings nvarchar(max) NOT NULL, corrections nvarchar(max), payload nvarchar(max), receipt nvarchar(max),
+   remoteKey varchar(64), note nvarchar(max), updatedAt datetime2 NOT NULL DEFAULT SYSUTCDATETIME(),
+   PRIMARY KEY (invoiceId,kind)
+ );
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.InvoicePosting') AND name='UX_PostingReceipt')
+ CREATE UNIQUE INDEX UX_PostingReceipt ON dbo.InvoicePosting(remoteKey) WHERE remoteKey IS NOT NULL;
+IF OBJECT_ID('dbo.PostingEvent','U') IS NULL
+ CREATE TABLE dbo.PostingEvent (
+   id bigint IDENTITY PRIMARY KEY, invoiceId int, kind varchar(12), userId int,
+   phase varchar(20) NOT NULL, detail nvarchar(max), createdAt datetime2 NOT NULL DEFAULT SYSUTCDATETIME()
+ );
+GO
+CREATE OR ALTER TRIGGER dbo.queueInvoicePosting ON dbo.Invoices AFTER INSERT AS
+BEGIN
+ SET NOCOUNT ON;
+ INSERT INTO dbo.InvoicePosting(invoiceId,settings)
+ SELECT i.id,c.settings FROM inserted i CROSS JOIN dbo.AccountingSetup c
+ WHERE c.id=1 AND ISNULL(i.isExcelImport,0)=0 AND JSON_VALUE(c.settings,'$.mode') IN ('review','auto');
+END;
+GO
+
 
 GO
 
@@ -4289,6 +4320,36 @@ IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = 'PERMITIR_COTI
 IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'ValidarVendedorAsociadoClienteCotizaciones')
     INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'ValidarVendedorAsociadoClienteCotizaciones', N'Controla que el vendedor utilizado en las cotizaciones corresponda exclusivamente al vendedor asociado al cliente seleccionado, impidiendo su modificación manual.', N'0');
 
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'MonedaDefecto')
+    INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'MonedaDefecto', N'Código de moneda por defecto para nuevas facturas y cotizaciones (ej. COP, USD, EUR)', N'COP');
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'PRODUCTO_TIQUETE_NACIONAL')
+    INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'PRODUCTO_TIQUETE_NACIONAL', N'Producto por defecto para Tiquete Aéreo Nacional (código, ID o concepto de facturación)', N'');
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'PRODUCTO_TIQUETE_INTERNACIONAL')
+    INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'PRODUCTO_TIQUETE_INTERNACIONAL', N'Producto por defecto para Tiquete Aéreo Internacional (código, ID o concepto de facturación)', N'');
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[ChargeAndTax] WHERE [code] = N'OTR')
+    INSERT INTO dbo.[ChargeAndTax] ([code], [name], [type], [valueType], [value], [isEditable], [inNationality], [isActive], [createdAt], [updatedAt])
+    VALUES (N'OTR', N'Otros Impuestos', N'TAX', N'FIXED', 0, 1, 1, 1, GETDATE(), GETDATE());
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'PRODUCTO_TARIFA_ADMIN_NACIONAL')
+    INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'PRODUCTO_TARIFA_ADMIN_NACIONAL', N'Producto por Defecto para Tarifa Administrativa Nacional', N'');
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'PRODUCTO_TARIFA_ADMIN_INTERNACIONAL')
+    INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'PRODUCTO_TARIFA_ADMIN_INTERNACIONAL', N'Producto por Defecto para Tarifa Administrativa Internacional', N'');
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'EXIGIR_TARIFA_ADMIN_TIQUETES')
+    INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'EXIGIR_TARIFA_ADMIN_TIQUETES', N'Exigir producto de Tarifa Administrativa asociado al generar Tiquete Nacional o Internacional (1: Sí, 0: No)', N'1');
+
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'SISTEMA_CONTABLE')
+INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'SISTEMA_CONTABLE', N'Sistema de Interfase Contable (NINGUNA / ZEUS / KOREX_CONTABILIDAD)', N'NINGUNA');
+
+
+IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'MOSTRAR_COMBOS_VENTA')
+INSERT INTO dbo.[SystemParameter] ([code], [name], [value]) VALUES (N'MOSTRAR_COMBOS_VENTA', N'Mostrar sección de Combos de Venta en Cotizaciones y Facturación (1: Sí, 0: No)', N'1');
+
 
 GO
 
@@ -5428,7 +5489,8 @@ BEGIN
         c.[sellerId],
         s.[name] AS [sellerName],
         ISNULL(c.[isActive], 1) AS [isActive],
-        ISNULL(c.[creditDays], 0) AS [creditDays]
+        ISNULL(c.[creditDays], 0) AS [creditDays],
+        c.[accountingAccount]
     FROM dbo.[Client] c
     LEFT JOIN dbo.[Seller] s ON c.[sellerId] = s.[id]
     WHERE (@p_cliente IS NULL OR LTRIM(RTRIM(@p_cliente)) = '' OR c.[name] LIKE '%' + TRIM(@p_cliente) + '%' OR c.[document] LIKE '%' + TRIM(@p_cliente) + '%')
@@ -5446,7 +5508,7 @@ CREATE PROCEDURE dbo.spBranchListar
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT b.[id], b.[code], b.[name], ISNULL(b.[isActive], 1) AS [isActive]
+    SELECT b.[id], b.[code], b.[name], b.[costCenter], ISNULL(b.[isActive], 1) AS [isActive]
     FROM dbo.[Branch] b
     WHERE (@p_id IS NULL OR b.[id] = @p_id)
     ORDER BY b.[name] ASC;
@@ -5513,7 +5575,7 @@ CREATE PROCEDURE dbo.spProviderListar
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT p.[id], p.[code], p.[name], p.[contactInfo], p.[providerTypeId], pt.[name] AS [providerTypeName], ISNULL(p.[isActive], 1) AS [isActive]
+    SELECT p.[id], p.[code], p.[name], p.[contactInfo], p.[providerTypeId], pt.[name] AS [providerTypeName], ISNULL(pt.[isAirline], 0) AS [isAirline], p.[airlineCode], p.[sigla], p.[accountingAccount], ISNULL(p.[isActive], 1) AS [isActive]
     FROM dbo.[Provider] p
     LEFT JOIN dbo.[ProviderType] pt ON p.[providerTypeId] = pt.[id]
     WHERE (@p_providerTypeId IS NULL OR p.[providerTypeId] = @p_providerTypeId)
@@ -5594,6 +5656,12 @@ BEGIN
         pr.[ticketTypeId], 
         pr.[mandatoryFields], 
         pr.[taxIds], 
+        ISNULL(pr.[requiresProvider], 1) AS [requiresProvider],
+        pr.[accountingTreatment],
+        pr.[incomeAccount],
+        pr.[costAccount],
+        pr.[thirdPartyAccount],
+        pr.[accountingClassificationId],
         ISNULL(pr.[isActive], 1) AS [isActive]
     FROM dbo.[Product] pr
     WHERE (@p_type IS NULL OR pr.[type] = @p_type)
@@ -6262,6 +6330,9 @@ BEGIN
                 DECLARE @ticketTypeId INT = TRY_CAST(JSON_VALUE(@itemJson, '$.ticketTypeId') AS INT);
                 DECLARE @provDueDate DATETIME2 = TRY_CAST(JSON_VALUE(@itemJson, '$.providerDueDate') AS DATETIME2);
                 DECLARE @provInvoice NVARCHAR(100) = JSON_VALUE(@itemJson, '$.providerInvoice');
+                DECLARE @isAutoGen BIT = CASE WHEN LOWER(ISNULL(JSON_VALUE(@itemJson, '$.isAutoGenerated'), 'false')) IN ('true', '1') THEN 1 ELSE 0 END;
+                DECLARE @autoRuleId INT = TRY_CAST(JSON_VALUE(@itemJson, '$.autoRuleId') AS INT);
+                DECLARE @sourceLineKey NVARCHAR(120) = JSON_VALUE(@itemJson, '$.sourceProductLineKey');
 
                 IF @prodId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[Product] WHERE id = @prodId) SET @prodId = NULL;
                 IF @provId IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[Provider] WHERE id = @provId) SET @provId = NULL;
@@ -6274,14 +6345,14 @@ BEGIN
                     [paxAdults], [paxChildren], [serviceType], [destination], [reservationCode],
                     [sellerCommission], [ticketPrinterCommission], [comboId], [mainTaxId], [inNationality],
                     [servicios], [descripcion], [itinerary], [class], [airline], [ticketTypeId],
-                    [providerDueDate], [providerInvoice]
+                    [providerDueDate], [providerInvoice], [isAutoGenerated], [autoRuleId], [sourceProductLineKey]
                 ) VALUES (
                     @p_invoice_id, @prodId, @ticketCode, @qty, @price, @cost,
                     @provId, @prestId, @checkIn, @checkOut, @nights,
                     @paxAdults, @paxChildren, @srvType, @dest, @resCode,
                     @sComm, @tpComm, @comboId, @mainTaxId, @inNat,
                     @servicios, @descripcion, @itin, @class, @airline, @ticketTypeId,
-                    @provDueDate, @provInvoice
+                    @provDueDate, @provInvoice, @isAutoGen, @autoRuleId, @sourceLineKey
                 );
 
                 DECLARE @newIpId INT = SCOPE_IDENTITY();
@@ -9517,6 +9588,43 @@ GO
 
 
 -- ==========================================
+-- Procedimiento Standalone: ContabilidadFacturas.sql
+-- ==========================================
+
+-- KOREX: comprobantes de venta. Sin cambios en bases externas.
+IF OBJECT_ID('dbo.AccountingSetup','U') IS NULL
+ CREATE TABLE dbo.AccountingSetup (id int PRIMARY KEY CHECK (id=1), settings nvarchar(max) NOT NULL, revision int NOT NULL DEFAULT 1);
+IF NOT EXISTS (SELECT 1 FROM dbo.AccountingSetup WHERE id=1)
+ INSERT INTO dbo.AccountingSetup(id,settings) VALUES(1,N'{"mode":"off"}');
+IF OBJECT_ID('dbo.InvoicePosting','U') IS NULL
+ CREATE TABLE dbo.InvoicePosting (
+   invoiceId int NOT NULL, kind varchar(12) NOT NULL DEFAULT 'SALE',
+   phase varchar(20) NOT NULL DEFAULT 'PENDING', revision int NOT NULL DEFAULT 1,
+   settings nvarchar(max) NOT NULL, corrections nvarchar(max), payload nvarchar(max), receipt nvarchar(max),
+   remoteKey varchar(64), note nvarchar(max), updatedAt datetime2 NOT NULL DEFAULT SYSUTCDATETIME(),
+   PRIMARY KEY (invoiceId,kind)
+ );
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.InvoicePosting') AND name='UX_PostingReceipt')
+ CREATE UNIQUE INDEX UX_PostingReceipt ON dbo.InvoicePosting(remoteKey) WHERE remoteKey IS NOT NULL;
+IF OBJECT_ID('dbo.PostingEvent','U') IS NULL
+ CREATE TABLE dbo.PostingEvent (
+   id bigint IDENTITY PRIMARY KEY, invoiceId int, kind varchar(12), userId int,
+   phase varchar(20) NOT NULL, detail nvarchar(max), createdAt datetime2 NOT NULL DEFAULT SYSUTCDATETIME()
+ );
+GO
+CREATE OR ALTER TRIGGER dbo.queueInvoicePosting ON dbo.Invoices AFTER INSERT AS
+BEGIN
+ SET NOCOUNT ON;
+ INSERT INTO dbo.InvoicePosting(invoiceId,settings)
+ SELECT i.id,c.settings FROM inserted i CROSS JOIN dbo.AccountingSetup c
+ WHERE c.id=1 AND ISNULL(i.isExcelImport,0)=0 AND JSON_VALUE(c.settings,'$.mode') IN ('review','auto');
+END;
+GO
+
+GO
+
+
+-- ==========================================
 -- Procedimiento Standalone: ReservasFacturacion.sql
 -- ==========================================
 
@@ -9771,8 +9879,10 @@ BEGIN
     SELECT TOP 1 @err_missing_provider = 'ERROR: La factura ' + ISNULL(e.internalNumber, 'FAC-' + CAST(e.id AS VARCHAR)) + ' contiene un ítem (' + COALESCE(NULLIF(LTRIM(RTRIM(ep.ticketCode)), ''), NULLIF(LTRIM(RTRIM(ep.servicios)), ''), NULLIF(LTRIM(RTRIM(ep.descripcion)), ''), 'ID ' + CAST(ep.id AS VARCHAR)) + ') sin proveedor válido registrado en Korex.'
     FROM dbo.[InvoicesProduct] ep
     JOIN dbo.[Invoices] e ON ep.invoiceId = e.id
+    LEFT JOIN dbo.[Product] prod_chk ON ep.productId = prod_chk.id
     LEFT JOIN dbo.[Provider] prv ON ep.providerId = prv.id
     WHERE e.id IN (SELECT id FROM @idsTable)
+      AND ISNULL(prod_chk.requiresProvider, 1) = 1
       AND (
           ISNULL(ep.price, 0) > 0
           OR ISNULL(ep.cost, 0) > 0
@@ -10049,10 +10159,10 @@ BEGIN
                     ISNULL(ep.providerInvoice, '') AS [cd_facturaproveedor],
                     CONVERT(VARCHAR(19), ISNULL(ep.providerDueDate, ISNULL(ep.checkInDate, e.date)), 120) AS [dt_fechavencimientoproveedor],
                     CASE 
-                        WHEN ep.nights IS NOT NULL AND ep.nights > 0 THEN ep.nights
-                        WHEN ep.checkInDate IS NOT NULL AND ep.checkOutDate IS NOT NULL AND DATEDIFF(day, ep.checkInDate, ep.checkOutDate) > 0 
+                        WHEN ep.nights IS NOT NULL AND ep.nights >= 0 THEN ep.nights
+                        WHEN ep.checkInDate IS NOT NULL AND ep.checkOutDate IS NOT NULL AND DATEDIFF(day, ep.checkInDate, ep.checkOutDate) >= 0 
                             THEN DATEDIFF(day, ep.checkInDate, ep.checkOutDate)
-                        ELSE 1 
+                        ELSE 0 
                     END AS [in_noches],
                     CASE 
                         WHEN ep.nights IS NOT NULL AND ep.nights > 0 THEN ep.nights
@@ -10279,8 +10389,34 @@ BEGIN
                             e.id AS [id_factura],
                             ep.id AS [id_item],
                             3 AS [in_tipoitem],
-                            'NCH' AS [cd_tiposfacturacionhoteles],
-                            'Noches' AS [ds_tiposfacturacionhoteles],
+                            CASE UPPER(ISNULL(LTRIM(RTRIM(ep.hotelBillingType)), 'NCH'))
+                                WHEN 'ADT' THEN 'ADT'
+                                WHEN 'ADULTO' THEN 'ADT'
+                                WHEN 'CHD' THEN 'CHD'
+                                WHEN 'NIÑO' THEN 'CHD'
+                                WHEN 'NINO' THEN 'CHD'
+                                WHEN 'HAB' THEN 'HAB'
+                                WHEN 'HABITACIÓN' THEN 'HAB'
+                                WHEN 'HABITACION' THEN 'HAB'
+                                WHEN 'CAN' THEN 'CAN'
+                                WHEN 'CANTIDADES' THEN 'CAN'
+                                WHEN 'CANTIDAD' THEN 'CAN'
+                                ELSE 'NCH'
+                            END AS [cd_tiposfacturacionhoteles],
+                            CASE UPPER(ISNULL(LTRIM(RTRIM(ep.hotelBillingType)), 'NCH'))
+                                WHEN 'ADT' THEN 'Adulto'
+                                WHEN 'ADULTO' THEN 'Adulto'
+                                WHEN 'CHD' THEN 'Niño'
+                                WHEN 'NIÑO' THEN 'Niño'
+                                WHEN 'NINO' THEN 'Niño'
+                                WHEN 'HAB' THEN 'Habitación'
+                                WHEN 'HABITACIÓN' THEN 'Habitación'
+                                WHEN 'HABITACION' THEN 'Habitación'
+                                WHEN 'CAN' THEN 'Cantidades'
+                                WHEN 'CANTIDADES' THEN 'Cantidades'
+                                WHEN 'CANTIDAD' THEN 'Cantidades'
+                                ELSE 'Noches'
+                            END AS [ds_tiposfacturacionhoteles],
                             nh.eff_qty AS [in_cantidad],
                             nh.unit_val AS [am_valor],
                             CASE 
@@ -10327,14 +10463,17 @@ BEGIN
                         CROSS APPLY (
                             SELECT
                                 CASE
+                                    WHEN NULLIF(LTRIM(RTRIM(ep.hotelBillingType)), '') IS NOT NULL AND ISNULL(ep.quantity, 0) > 0 THEN ep.quantity
                                     WHEN ISNULL(ep.quantity, 0) > 1 AND ISNULL(ep.price, 0) > 0 THEN ep.quantity
                                     WHEN ep.nights IS NOT NULL AND ep.nights > 0 THEN ep.nights
                                     WHEN ep.checkInDate IS NOT NULL AND ep.checkOutDate IS NOT NULL
                                          AND DATEDIFF(day, ep.checkInDate, ep.checkOutDate) > 0
                                     THEN DATEDIFF(day, ep.checkInDate, ep.checkOutDate)
+                                    WHEN NULLIF(LTRIM(RTRIM(ep.hotelBillingType)), '') IS NOT NULL THEN 1
                                     ELSE 0
                                 END AS eff_qty,
                                 CASE
+                                    WHEN NULLIF(LTRIM(RTRIM(ep.hotelBillingType)), '') IS NOT NULL AND ISNULL(ep.quantity, 0) > 0 THEN CAST(ROUND(ep.price, 2) AS DECIMAL(18,2))
                                     WHEN ISNULL(ep.quantity, 0) > 1 AND ISNULL(ep.price, 0) > 0 THEN CAST(ROUND(ep.price, 2) AS DECIMAL(18,2))
                                     ELSE CAST(ROUND(
                                         CAST(ISNULL(ep.price, 0) * ISNULL(NULLIF(ep.quantity, 0), 1) AS DECIMAL(18,2)) /
@@ -10344,7 +10483,7 @@ BEGIN
                                                 WHEN ep.checkInDate IS NOT NULL AND ep.checkOutDate IS NOT NULL
                                                      AND DATEDIFF(day, ep.checkInDate, ep.checkOutDate) > 0
                                                 THEN DATEDIFF(day, ep.checkInDate, ep.checkOutDate)
-                                                ELSE 0
+                                                ELSE 1
                                             END AS DECIMAL(18,4)), 0)
                                     , 2) AS DECIMAL(18,2))
                                 END AS unit_val,
@@ -11158,8 +11297,10 @@ BEGIN
     SELECT TOP 1 @err_missing_provider = 'ERROR: La factura ' + ISNULL(e.internalNumber, 'FAC-' + CAST(e.id AS VARCHAR)) + ' contiene un ítem (' + COALESCE(NULLIF(LTRIM(RTRIM(ep.ticketCode)), ''), NULLIF(LTRIM(RTRIM(ep.servicios)), ''), NULLIF(LTRIM(RTRIM(ep.descripcion)), ''), 'ID ' + CAST(ep.id AS VARCHAR)) + ') sin proveedor válido registrado en Korex.'
     FROM dbo.[InvoicesProduct] ep
     JOIN dbo.[Invoices] e ON ep.invoiceId = e.id
+    LEFT JOIN dbo.[Product] prod_chk ON ep.productId = prod_chk.id
     LEFT JOIN dbo.[Provider] prv ON ep.providerId = prv.id
     WHERE e.id IN (SELECT id FROM @idsTable)
+      AND ISNULL(prod_chk.requiresProvider, 1) = 1
       AND (
           ISNULL(ep.price, 0) > 0
           OR ISNULL(ep.cost, 0) > 0
@@ -11436,10 +11577,10 @@ BEGIN
                     ISNULL(ep.providerInvoice, '') AS [cd_facturaproveedor],
                     CONVERT(VARCHAR(19), ISNULL(ep.providerDueDate, ISNULL(ep.checkInDate, e.date)), 120) AS [dt_fechavencimientoproveedor],
                     CASE 
-                        WHEN ep.nights IS NOT NULL AND ep.nights > 0 THEN ep.nights
-                        WHEN ep.checkInDate IS NOT NULL AND ep.checkOutDate IS NOT NULL AND DATEDIFF(day, ep.checkInDate, ep.checkOutDate) > 0 
+                        WHEN ep.nights IS NOT NULL AND ep.nights >= 0 THEN ep.nights
+                        WHEN ep.checkInDate IS NOT NULL AND ep.checkOutDate IS NOT NULL AND DATEDIFF(day, ep.checkInDate, ep.checkOutDate) >= 0 
                             THEN DATEDIFF(day, ep.checkInDate, ep.checkOutDate)
-                        ELSE 1 
+                        ELSE 0 
                     END AS [in_noches],
                     CASE 
                         WHEN ep.nights IS NOT NULL AND ep.nights > 0 THEN ep.nights
@@ -11666,8 +11807,34 @@ BEGIN
                             e.id AS [id_factura],
                             ep.id AS [id_item],
                             3 AS [in_tipoitem],
-                            'NCH' AS [cd_tiposfacturacionhoteles],
-                            'Noches' AS [ds_tiposfacturacionhoteles],
+                            CASE UPPER(ISNULL(LTRIM(RTRIM(ep.hotelBillingType)), 'NCH'))
+                                WHEN 'ADT' THEN 'ADT'
+                                WHEN 'ADULTO' THEN 'ADT'
+                                WHEN 'CHD' THEN 'CHD'
+                                WHEN 'NIÑO' THEN 'CHD'
+                                WHEN 'NINO' THEN 'CHD'
+                                WHEN 'HAB' THEN 'HAB'
+                                WHEN 'HABITACIÓN' THEN 'HAB'
+                                WHEN 'HABITACION' THEN 'HAB'
+                                WHEN 'CAN' THEN 'CAN'
+                                WHEN 'CANTIDADES' THEN 'CAN'
+                                WHEN 'CANTIDAD' THEN 'CAN'
+                                ELSE 'NCH'
+                            END AS [cd_tiposfacturacionhoteles],
+                            CASE UPPER(ISNULL(LTRIM(RTRIM(ep.hotelBillingType)), 'NCH'))
+                                WHEN 'ADT' THEN 'Adulto'
+                                WHEN 'ADULTO' THEN 'Adulto'
+                                WHEN 'CHD' THEN 'Niño'
+                                WHEN 'NIÑO' THEN 'Niño'
+                                WHEN 'NINO' THEN 'Niño'
+                                WHEN 'HAB' THEN 'Habitación'
+                                WHEN 'HABITACIÓN' THEN 'Habitación'
+                                WHEN 'HABITACION' THEN 'Habitación'
+                                WHEN 'CAN' THEN 'Cantidades'
+                                WHEN 'CANTIDADES' THEN 'Cantidades'
+                                WHEN 'CANTIDAD' THEN 'Cantidades'
+                                ELSE 'Noches'
+                            END AS [ds_tiposfacturacionhoteles],
                             nh.eff_qty AS [in_cantidad],
                             nh.unit_val AS [am_valor],
                             CASE 
@@ -11714,14 +11881,17 @@ BEGIN
                         CROSS APPLY (
                             SELECT
                                 CASE
+                                    WHEN NULLIF(LTRIM(RTRIM(ep.hotelBillingType)), '') IS NOT NULL AND ISNULL(ep.quantity, 0) > 0 THEN ep.quantity
                                     WHEN ISNULL(ep.quantity, 0) > 1 AND ISNULL(ep.price, 0) > 0 THEN ep.quantity
                                     WHEN ep.nights IS NOT NULL AND ep.nights > 0 THEN ep.nights
                                     WHEN ep.checkInDate IS NOT NULL AND ep.checkOutDate IS NOT NULL
                                          AND DATEDIFF(day, ep.checkInDate, ep.checkOutDate) > 0
                                     THEN DATEDIFF(day, ep.checkInDate, ep.checkOutDate)
+                                    WHEN NULLIF(LTRIM(RTRIM(ep.hotelBillingType)), '') IS NOT NULL THEN 1
                                     ELSE 0
                                 END AS eff_qty,
                                 CASE
+                                    WHEN NULLIF(LTRIM(RTRIM(ep.hotelBillingType)), '') IS NOT NULL AND ISNULL(ep.quantity, 0) > 0 THEN CAST(ROUND(ep.price, 2) AS DECIMAL(18,2))
                                     WHEN ISNULL(ep.quantity, 0) > 1 AND ISNULL(ep.price, 0) > 0 THEN CAST(ROUND(ep.price, 2) AS DECIMAL(18,2))
                                     ELSE CAST(ROUND(
                                         CAST(ISNULL(ep.price, 0) * ISNULL(NULLIF(ep.quantity, 0), 1) AS DECIMAL(18,2)) /
@@ -11731,7 +11901,7 @@ BEGIN
                                                 WHEN ep.checkInDate IS NOT NULL AND ep.checkOutDate IS NOT NULL
                                                      AND DATEDIFF(day, ep.checkInDate, ep.checkOutDate) > 0
                                                 THEN DATEDIFF(day, ep.checkInDate, ep.checkOutDate)
-                                                ELSE 0
+                                                ELSE 1
                                             END AS DECIMAL(18,4)), 0)
                                     , 2) AS DECIMAL(18,2))
                                 END AS unit_val,
@@ -11788,35 +11958,4 @@ GO
 GO
 
 
-GO
-
-GO
--- KOREX: comprobantes de venta. Sin cambios en bases externas.
-IF OBJECT_ID('dbo.AccountingSetup','U') IS NULL
- CREATE TABLE dbo.AccountingSetup (id int PRIMARY KEY CHECK (id=1), settings nvarchar(max) NOT NULL, revision int NOT NULL DEFAULT 1);
-IF NOT EXISTS (SELECT 1 FROM dbo.AccountingSetup WHERE id=1)
- INSERT INTO dbo.AccountingSetup(id,settings) VALUES(1,N'{"mode":"off"}');
-IF OBJECT_ID('dbo.InvoicePosting','U') IS NULL
- CREATE TABLE dbo.InvoicePosting (
-   invoiceId int NOT NULL, kind varchar(12) NOT NULL DEFAULT 'SALE',
-   phase varchar(20) NOT NULL DEFAULT 'PENDING', revision int NOT NULL DEFAULT 1,
-   settings nvarchar(max) NOT NULL, corrections nvarchar(max), payload nvarchar(max), receipt nvarchar(max),
-   remoteKey varchar(64), note nvarchar(max), updatedAt datetime2 NOT NULL DEFAULT SYSUTCDATETIME(),
-   PRIMARY KEY (invoiceId,kind)
- );
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.InvoicePosting') AND name='UX_PostingReceipt')
- CREATE UNIQUE INDEX UX_PostingReceipt ON dbo.InvoicePosting(remoteKey) WHERE remoteKey IS NOT NULL;
-IF OBJECT_ID('dbo.PostingEvent','U') IS NULL
- CREATE TABLE dbo.PostingEvent (
-   id bigint IDENTITY PRIMARY KEY, invoiceId int, kind varchar(12), userId int,
-   phase varchar(20) NOT NULL, detail nvarchar(max), createdAt datetime2 NOT NULL DEFAULT SYSUTCDATETIME()
- );
-GO
-CREATE OR ALTER TRIGGER dbo.queueInvoicePosting ON dbo.Invoices AFTER INSERT AS
-BEGIN
- SET NOCOUNT ON;
- INSERT INTO dbo.InvoicePosting(invoiceId,settings)
- SELECT i.id,c.settings FROM inserted i CROSS JOIN dbo.AccountingSetup c
- WHERE c.id=1 AND ISNULL(i.isExcelImport,0)=0 AND JSON_VALUE(c.settings,'$.mode') IN ('review','auto');
-END;
 GO

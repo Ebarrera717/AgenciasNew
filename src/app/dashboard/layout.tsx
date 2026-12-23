@@ -7,6 +7,7 @@ import { useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { UnsavedChangesProvider, useUnsavedChanges } from '@/context/UnsavedChangesContext'
 import SessionRecoveryModal from '@/components/SessionRecoveryModal'
+import ScreenHelp from '@/components/ScreenHelp'
 
 interface MenuItemData {
     id: number
@@ -222,6 +223,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     if (pathname === '/dashboard/quotations/print') {
         return (
             <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
+                <ScreenHelp />
                 {children}
             </div>
         )
@@ -310,6 +312,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
 
             {/* Main Content */}
             <div className="flex-1 overflow-auto">
+                <ScreenHelp />
                 {children}
             </div>
 

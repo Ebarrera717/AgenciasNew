@@ -1,3 +1,5 @@
+import { lesson } from './lessons';
+
 export interface ManualField {
     name: string;
     type: string;
@@ -10,6 +12,8 @@ export interface ManualStep {
     description: string;
     codeSnippet?: string;
     tip?: string;
+    image?: string;
+    caption?: string;
 }
 
 export interface ManualProcedure {
@@ -21,6 +25,9 @@ export interface ManualProcedure {
     fields?: ManualField[];
     steps: ManualStep[];
     businessRules?: string[];
+    result?: string;
+    example?: [string, string, string];
+    faq?: [string, string][];
 }
 
 export interface ManualModule {
@@ -33,7 +40,24 @@ export interface ManualModule {
     procedures: ManualProcedure[];
 }
 
-export const MANUAL_MODULES: ManualModule[] = [
+const chapters: ManualModule[] = [
+    {
+        id: 'inicio', title: 'Primeros pasos', iconName: 'BookOpen', category: 'Ayuda',
+        description: 'Aprende a orientarte en las pantallas y a volver a tu trabajo.',
+        overview: 'El manual se consulta sin cambiar los documentos de la agencia.',
+        procedures: [{
+            code: 'GUI-01', name: 'Encontrar una guía mientras trabajas',
+            summary: 'Abre la ayuda, sigue los pasos y regresa al formulario original.',
+            concept: 'Identifica el módulo y la tarea que deseas realizar.',
+            steps: [
+                {number:1,title:'Abre la ayuda',description:'Pulsa ¿Cómo utilizar esta pantalla? Se abrirá otra pestaña con la guía correspondiente.'},
+                {number:2,title:'Busca otra tarea si la necesitas',description:'Pulsa Volver al manual. Escribe una palabra como pasajero o selecciona un módulo del índice.'},
+                {number:3,title:'Compara las imágenes con tu pantalla',description:'Lee las indicaciones numeradas, amplía la imagen y marca los pasos a medida que avanzas. Consulta las preguntas frecuentes al final.'},
+                {number:4,title:'Vuelve al documento',description:'Cierra la pestaña de ayuda o cambia a la pestaña de la operación. Los pasos marcados se reinician al salir de la guía.'}
+            ],
+            result:'Puedes seguir consultando el manual mientras completas la operación original.',
+        }]
+    },
     {
         id: 'prequotations',
         title: 'Gestión de Pre-Cotizaciones y Trazabilidad',
@@ -44,7 +68,7 @@ export const MANUAL_MODULES: ManualModule[] = [
         procedures: [
             {
                 code: 'PRE-01',
-                name: 'Registro de Nueva Pre-Cotización',
+                name: 'Crear una pre-cotización',
                 summary: 'Captura rápida de solicitudes preliminares asignando automáticamente el consecutivo unificado.',
                 concept: 'Permite registrar la solicitud de un cliente (nombre digitado libremente o seleccionado), adjuntando datos de encabezado, avisos especiales de atención para el cotizador y fechas estimadas.',
                 fields: [
@@ -59,8 +83,8 @@ export const MANUAL_MODULES: ManualModule[] = [
                     'Si el cliente fue digitado como texto libre, la validación y selección del cliente en la base de datos se requerirá al convertir la solicitud en Cotización.'
                 ],
                 steps: [
-                    { number: 1, title: 'Ingresar a Pre-Cotizaciones', description: 'Haga clic en la opción "Pre-Cotizaciones" del menú lateral principal.' },
-                    { number: 2, title: 'Crear Registro', description: 'Haga clic en "+ Nueva Pre-Cotización", complete la sucursal y los datos del cliente.' },
+                    { number: 1, title: 'Ingresar a Pre-Cotizaciones', image: 'prequotations', caption: 'Pulsa Nueva Pre-Cotización en la parte superior.', description: 'Haga clic en la opción "Pre-Cotizaciones" del menú lateral principal.' },
+                    { number: 2, title: 'Crear Registro', image: 'solicitud', caption: 'Completa la solicitud antes de crearla.', description: 'Haga clic en "+ Nueva Pre-Cotización", complete la sucursal y los datos del cliente.' },
                     { number: 3, title: 'Guardar Solicitud', description: 'Haga clic en "Crear Pre-Cotización". El sistema asignará el número consecutivo correspondiente.' }
                 ]
             },
@@ -208,7 +232,7 @@ export const MANUAL_MODULES: ManualModule[] = [
             },
             {
                 code: 'COT-02',
-                name: 'Formulario de Creación de Cotizaciones',
+                name: 'Preparar una cotización',
                 summary: 'Registro detallado de cliente, divisa, productos, liquidación de costos, utilidades e itinerarios.',
                 concept: 'Calcula en tiempo real los costos, precios de venta, utilidades, comisiones de asesores e impuestos aplicables.',
                 fields: [
@@ -267,9 +291,10 @@ export const MANUAL_MODULES: ManualModule[] = [
         procedures: [
             {
                 code: 'FAC-01',
-                name: 'Emisión e Historial de Facturas',
-                summary: 'Gestión del historial de facturación de venta, validación de variables obligatorias, importación Excel y estado contable.',
-                concept: 'Registra los movimientos contables de venta, cartera, cuentas por cobrar e impuestos a partir de las cotizaciones aprobadas o facturación directa. Permite la descarga directa de la plantilla Excel oficial de facturas (.xlsx) y la carga masiva. La asignación de cuentas contables para Cargos sigue la prioridad estricta en 3 niveles: 1) Tipo de Servicio, 2) Concepto de Facturación, 3) Cargo. Para Impuestos, la cuenta se asigna de forma directa desde la tabla de Impuestos. Valida de forma estricta las variables adicionales obligatorias para factura definidas en el cliente y almacena la información del proveedor (Fecha de Vencimiento y Factura Proveedor).',
+                name: 'Crear y consultar una factura',
+                summary: 'Registra una venta y comprueba que aparezca en el historial de facturas.',
+                concept: 'Ten a mano los datos del cliente, el detalle de servicios y los documentos de los pasajeros.',
+                result: 'La venta queda identificada con un número de factura. El envío contable se verifica por separado.',
                 fields: [
                     { name: 'Buscador de Facturas', type: 'Texto', description: 'Busca facturas por número de consecutivo, cliente o estado.' },
                     { name: 'Botón Descargar Plantilla', type: 'Botón Acción', description: 'Descarga de forma instantánea la plantilla Excel (.xlsx) estructurada con los campos y filas de ejemplo requeridos para la importación masiva de facturas.' },
@@ -295,52 +320,10 @@ export const MANUAL_MODULES: ManualModule[] = [
                     'Para servicios de terceros y hotelería exportados a Zeus ERP, el envío del desglose de Tipos Facturación de Hoteles (Fac_Servicios_TiposFacturacionHoteles) se controla mediante el parámetro general del sistema "EnviarTiposFacturacionHotelesZeus" (1 = Sí, 0 = No). Cuando está habilitado y la cantidad de noches es mayor a cero, Korex calcula automáticamente el valor unitario por noche dividiendo el valor total del servicio entre la cantidad de noches (Valor por noche = Valor del servicio / Cantidad de noches), conservando el valor total sin alteraciones.'
                 ],
                 steps: [
-                    {
-                        number: 1,
-                        title: 'Descargar Plantilla o Cargar Facturas Masivas',
-                        description: 'En el encabezado del Historial de Facturas, haga clic en "Descargar Plantilla" para obtener el formato oficial .xlsx o "Importar Excel" para procesar el lote.'
-                    },
-                    {
-                        number: 2,
-                        title: 'Facturar desde Cotización o Nueva Factura',
-                        description: 'En el historial de cotizaciones ubique una propuesta aprobada y presione "Facturar", o cree una nueva factura directa.'
-                    },
-                    {
-                        number: 3,
-                        title: 'Confirmar Datos, Variables de Factura y Emitir',
-                        description: 'Verifique los valores, complete las variables adicionales obligatorias de factura y emita la factura oficial.'
-                    }
-                ]
-            },
-            {
-                code: 'FAC-03',
-                name: 'Facturación Directa desde Reservas GDS',
-                summary: 'Búsqueda multiterminal y precarga automática de facturas a partir de reservas procesadas por la interfaz Amadeus/Sabre.',
-                concept: 'Permite buscar reservas en base de datos combinando 5 filtros (Cliente, Pasajero, Record/PNR, Tiquete, Aerolínea) y precargar automáticamente la factura desglosando la Tarifa Base neta ($1.953.300) y los cargos/impuestos leídos (IVA, Tasas Aer y Otros), asignando el producto configurado por parámetro, el proveedor aerolínea por sigla, el itinerario editable y calculando Fecha Inicial y Fecha Final.',
-                fields: [
-                    { name: 'Cargar desde Reserva / GDS', type: 'Botonera', description: 'Abre el modal de búsqueda multiterminal de reservas GDS por tiquete individual.' },
-                    { name: 'Filtro Cliente / PNR / Tiquete', type: 'Texto', description: 'Filtra los tiquetes por código PNR, cliente, tiquete o aerolínea.' },
-                    { name: 'Selección Múltiple de Tiquetes', type: 'Casilla de Selección', description: 'Permite seleccionar uno o varios tiquetes individuales para facturarlos en lote.' },
-                    { name: 'Desglose Tarifa e Impuestos', type: 'Cálculo Automático', description: 'Calcula la Tarifa Base neta como precio base e inserta IVA, Tasas (TUA) y Otros (OTR) con sus montos leídos por tiquete.' },
-                    { name: 'Fecha Inicial / Fecha Final', type: 'Fecha', description: 'Fechas del primer y último tramo del itinerario de vuelo.' },
-                    { name: 'Itinerario de Vuelo', type: 'Tabla Editable', description: 'Detalle de tramos aéreos (Origen, Destino, Aerolínea, Clase, Vuelo, Fechas, Farebasis).' }
-                ],
-                steps: [
-                    {
-                        number: 1,
-                        title: 'Abrir Búsqueda de Reservas / Tiquetes',
-                        description: 'En la pantalla de Facturación Nueva (/dashboard/invoices/new), presione el botón "Cargar desde Reserva / GDS".'
-                    },
-                    {
-                        number: 2,
-                        title: 'Aplicar Filtros Combinados y Selección',
-                        description: 'Ingrese los criterios de búsqueda (Cliente, Pasajero, PNR, Tiquete o Aerolínea) y presione "Buscar Reservas". Marque las casillas de los tiquetes que desea facturar.'
-                    },
-                    {
-                        number: 3,
-                        title: 'Importar y Marcar como Vendido',
-                        description: 'Presione "Importar Tiquetes Seleccionados". Al guardar la factura, la base de datos marcará automáticamente dichos tiquetes como FACTURADOS e indicará el ID de factura generado, excluyéndolos de futuras búsquedas.'
-                    }
+                    { number: 1, title: 'Abre el historial', description: 'En Facturación, comprueba que la venta no esté registrada. Pulsa Nueva Factura.', image: 'invoices-history', caption: 'Nueva Factura está en la parte superior del historial.' },
+                    { number: 2, title: 'Identifica al cliente', description: 'Selecciona el cliente, la sucursal, la fecha y la moneda. Si ya tienes una reserva, pulsa Cargar desde Reserva / GDS para aprovechar sus datos.', image: 'invoices-new', caption: 'Revisa el cliente y el origen de la venta.' },
+                    { number: 3, title: 'Comprueba los servicios', description: 'Revisa producto, proveedor, cantidades y precios. Comprueba los nombres y documentos de los pasajeros y completa los campos obligatorios del cliente.' },
+                    { number: 4, title: 'Guarda y comprueba el resultado', description: 'Compara el resumen de cargos e impuestos con el total de la venta. Pulsa Guardar y busca el número asignado en el historial.', tip: 'Si se interrumpe la conexión, consulta primero el historial para evitar duplicar la venta.' }
                 ]
             },
             {
@@ -365,6 +348,90 @@ export const MANUAL_MODULES: ManualModule[] = [
                 ]
             }
         ]
+    },
+    {
+        id: 'reservas', title: 'Reservas', iconName: 'BookOpen', category: 'Ventas',
+        description: 'Consulta los servicios pendientes y prepara una factura para uno o varios pasajeros.',
+        overview: 'Puedes comenzar en Reservas o agregar servicios a una factura que ya estés preparando.',
+        procedures: [{
+            code: 'FAC-03', name: 'Facturar reservas de varios pasajeros',
+            summary: 'Busca por localizador, documento o tiquete y lleva los servicios elegidos a una sola factura.',
+            concept: 'Ten a mano los documentos de los pasajeros y confirma a qué cliente se le debe cobrar.',
+            fields: [
+                { name: 'Localizador', type: 'Filtro', description: 'Código de la reserva, también llamado PNR.' },
+                { name: 'Por facturar', type: 'Saldo', description: 'Valor de los servicios pendientes de la reserva. El total final puede incluir tarifas e impuestos adicionales.' }
+            ],
+            steps: [
+                { number: 1, title: 'Busca los servicios pendientes', description: 'Abre Reservas. Si ya tienes una factura abierta, pulsa Cargar desde Reserva / GDS. Escribe el localizador o el documento y pulsa Buscar.' },
+                { number: 2, title: 'Comprueba quién viaja', description: 'Despliega cada reserva. Compara el nombre, el documento y el número de tiquete. Marca solo los servicios que se cobrarán juntos.', image: 'reservas', caption: 'Comprueba los pasajeros seleccionados en la parte inferior.' },
+                { number: 3, title: 'Confirma la selección', description: 'Si son pasajeros distintos, marca la confirmación solo después de revisar sus documentos. Pulsa Preparar factura o, si entraste desde Facturación, Agregar a factura.', tip: 'Si un mismo documento aparece con nombres distintos, corrige la reserva de origen y vuelve a buscarla. La casilla de confirmación no resuelve esa inconsistencia.' },
+                { number: 4, title: 'Revisa el importe y guarda', description: 'Verifica el cliente, la sucursal, los productos y los proveedores. Compara el total con los tiquetes, las tarifas administrativas y el IVA que correspondan. Pulsa Guardar una sola vez.', image: 'invoices-new', caption: 'En la factura revisa el resumen de cargos antes de guardar.' },
+                { number: 5, title: 'Verifica la factura', description: 'Anota el número que devuelve el sistema. Vuelve a Reservas y busca el localizador. Si quedan servicios por cobrar, selecciona Parcial. Si se incluyeron todos, selecciona Facturada.' }
+            ],
+            result: 'Cada servicio elegido queda asociado a la factura y deja de estar disponible para una nueva venta.',
+            businessRules: ['Para combinar reservas, cada pasajero debe tener documento.', 'Un mismo tiquete no puede repetirse para el mismo pasajero.']
+        }]
+    },
+    {
+        id: 'contabilidad', title: 'Contabilidad', iconName: 'BookOpen', category: 'Administración',
+        description: 'Configura la plantilla, revisa un asiento y resuelve errores de envío a KOREX.',
+        overview: 'Distingue la factura de venta del comprobante que recibe KOREX Contabilidad.',
+        procedures: [{
+            code: 'CON-01', name: 'Revisar y confirmar un comprobante',
+            summary: 'Comprueba la empresa, las cuentas y los importes antes de enviar la factura a KOREX.',
+            concept: 'Necesitas permiso de envío y una factura asignada a KOREX Contabilidad.',
+            fields: [{ name: 'Ver asiento', type: 'Botón', description: 'Muestra las líneas del comprobante y el historial de acciones.' }],
+            steps: [
+                { number: 1, title: 'Ubica la factura', description: 'Abre Contabilidad y localiza el número de factura. Comprueba el cliente, la fecha y el total. Pulsa Ver asiento.', image: 'contabilidad', caption: 'El estado de cada factura indica si requiere tu intervención.' },
+                { number: 2, title: 'Compara los débitos y créditos', image: 'asiento', caption: 'Revisa cada línea y compara los dos totales al final del asiento. Las cuentas de esta imagen son ilustrativas.', description: 'Revisa las cuentas, los terceros y los centros de costos. Comprueba que el total de débitos sea igual al de créditos y que ambos coincidan con la factura.', tip: 'En una venta de $400.000 con dos tarifas de $52.800 e IVA de $10.032 por tarifa, el comprobante suma $525.664 en cada columna.' },
+                { number: 3, title: 'Confirma el envío', description: 'Si figura Por confirmar, pulsa Confirmar y enviar. Lee la empresa, el tipo y el importe de la ventana de confirmación antes de aceptar.' },
+                { number: 4, title: 'Verifica la respuesta', description: 'Busca el estado Contabilizado y el número de comprobante de KOREX. Si figura Recibido o Por conciliar, consulta el estado antes de intentar otro envío.' }
+            ],
+            result: 'La factura se identifica en la lista con su comprobante definitivo cuando KOREX confirma la contabilización.',
+            businessRules: ['Recibido indica recepción del envío. Espera la confirmación definitiva antes de dar el proceso por terminado.']
+        },{
+            code: 'CON-02', name: 'Corregir un asiento y reenviarlo',
+            summary: 'Distingue un error de datos de un envío cuya respuesta aún no ha llegado.',
+            concept: 'Ten a mano el número de factura y el mensaje de KOREX.',
+            fields: [{ name: 'Aplicar plantilla', type: 'Botón', description: 'Reemplaza las correcciones individuales por la configuración vigente.' }],
+            steps: [
+                { number: 1, title: 'Lee el estado y el detalle', image: 'contabilidad', caption: 'Busca el estado Requiere corrección y abre Ver asiento.', description: 'Entra en Contabilidad, busca la factura y pulsa Ver asiento. Lee el mensaje y localiza la línea afectada.' },
+                { number: 2, title: 'Si requiere corrección, ajusta la línea', image: 'corregir', caption: 'En este ejemplo falta la cuenta del IVA. Valida la corrección antes de reenviar.', description: 'Selecciona la cuenta, el tercero o el centro de costos correcto. Pulsa Validar y guardar. Si no ves la opción, solicita ayuda al responsable contable.' },
+                { number: 3, title: 'Reenvía solo el comprobante corregido', description: 'Comprueba nuevamente los totales y pulsa Validar y reenviar. Verifica el número devuelto por KOREX.' },
+                { number: 4, title: 'Si está por conciliar, consulta primero', description: 'En lugar de reenviar, utiliza Consultar estado en KOREX. Si la respuesta no es concluyente, revisa con contabilidad si el registro ya existe.', tip: 'No crees una segunda factura para resolver un error contable.' }
+            ],
+            result: 'El historial conserva la respuesta de cada intento. Confirma que haya un único comprobante definitivo.',
+            businessRules: ['Las correcciones del asiento solo afectan esa factura. Para futuras ventas, modifica la plantilla.']
+        },{
+            code: 'CON-03', name: 'Configurar la plantilla de facturación',
+            summary: 'Selecciona empresa, tipo de comprobante, cuentas y centros de costos.',
+            concept: 'Solicita al responsable contable la distribución aprobada para ventas, impuestos y cartera.',
+            fields: [{ name: 'Modalidad', type: 'Selección', description: 'Confirmar antes de enviar permite revisar cada comprobante individualmente.' }],
+            steps: [
+                { number: 1, title: 'Selecciona el destino', description: 'En Contabilidad pulsa Configuración. Comprueba el identificador de la empresa y selecciona el tipo de comprobante.', image: 'plantilla', caption: 'Revisa la modalidad y la empresa antes de seleccionar las cuentas.' },
+                { number: 2, title: 'Asigna las cuentas', description: 'Consulta el plan de cuentas desde cada campo. Define cartera y las reglas por producto e impuesto según las indicaciones de contabilidad.' },
+                { number: 3, title: 'Guarda y verifica', description: 'Selecciona Confirmar antes de enviar y pulsa Guardar configuración. Revisa el asiento de la siguiente factura antes de autorizarlo.' }
+            ],
+            result: 'Las siguientes facturas usan la plantilla guardada.',
+            businessRules: ['Solo los usuarios autorizados pueden cambiar esta configuración.']
+        }]
+    },
+    {
+        id: 'commissions', title: 'Comisiones', iconName: 'Receipt', category: 'Administración',
+        description: 'Revisa las ventas y los valores antes de liquidar comisiones.',
+        overview: 'Las condiciones de liquidación dependen de las reglas de la agencia.',
+        procedures: [{
+            code: 'COM-01', name: 'Revisar una liquidación de comisiones', summary: 'Identifica los documentos que entran en el cálculo.',
+            concept: 'Confirma el período y la regla de comisión que corresponde al asesor.',
+            fields: [{ name: 'Liquidar con Valor', type: 'Botón', description: 'Abre la revisión de la liquidación con importe.' }],
+            steps: [
+                { number: 1, title: 'Delimita la consulta', description: 'En Comisiones revisa el período y los filtros antes de elegir las facturas.' },
+                { number: 2, title: 'Comprueba las ventas', description: 'Contrasta los importes y los porcentajes. Si falta una venta, revisa si la regla exige que la factura esté pagada.' },
+                { number: 3, title: 'Revisa antes de liquidar', description: 'Selecciona los documentos y pulsa Liquidar con Valor. Comprueba el importe y el beneficiario antes de confirmar.' }
+            ],
+            result: 'Puedes comparar el total de la liquidación con las ventas seleccionadas.',
+            businessRules: ['La liquidación en cero requiere autorización.']
+        }]
     },
     {
         id: 'executions',
@@ -443,6 +510,39 @@ export const MANUAL_MODULES: ManualModule[] = [
         overview: 'El módulo de Configuración (/dashboard/settings) administra todas las tablas maestras de la plataforma. Cuenta con selector dinámico de ordenamiento y filtrado por estado (Activos primero, Inactivos primero, Solo Activos, Solo Inactivos) tanto en los controles principales como haciendo clic directo en el encabezado de la columna "Estado" de las tablas.',
         procedures: [
             {
+                code:'MAE-32', name:'Asignar una clasificación contable a productos',
+                summary:'Agrupa los productos que comparten el tratamiento y las cuentas aprobadas.',
+                concept:'Confirma las cuentas con la persona responsable de contabilidad.',
+                steps:[
+                    {number:1,title:'Identifica la clasificación',description:'En Configuración abre Clasificaciones Contables. Comprueba si ya existe una clasificación adecuada.'},
+                    {number:2,title:'Revisa las cuentas',description:'Si debes crearla, pulsa Nueva Clasificación, completa sus datos, selecciona las cuentas y pulsa Guardar.'},
+                    {number:3,title:'Asocia los productos',description:'Elige la clasificación, filtra los productos y marca únicamente los correspondientes. Revisa el número junto a Asignar a seleccionados antes de pulsar el botón.'}
+                ],
+                result:'Comprueba la clasificación en cada producto seleccionado antes de registrar nuevas ventas.',
+                example:['Dos productos de tarifa administrativa comparten el mismo tratamiento aprobado.','Busca la clasificación de tarifas y selecciona los dos productos. Comprueba que no se haya marcado ningún tiquete. Pulsa Asignar a seleccionados.','Vuelve a consultar ambos productos y revisa las cuentas propuestas en el siguiente asiento de prueba.'],
+                faq:[['¿Puedo asignar varios productos a la vez?','Sí. Verifica la selección y la cantidad antes de confirmar. Los productos con tratamiento diferente deben quedar fuera del grupo.']]
+            },
+            {
+                code:'MAE-30', name:'Revisar las tarifas administrativas',
+                summary:'Comprueba los productos y valores aplicables a cada tipo de tiquete.',
+                concept:'Ten a mano las tarifas aprobadas por la agencia.',
+                steps:[
+                    {number:1,title:'Abre Tarifa Admin',description:'En Configuración, localiza Tarifa Admin en el grupo de opciones.'},
+                    {number:2,title:'Comprueba el trayecto',description:'Distingue solo ida de ida y vuelta. Para vuelos internacionales consulta los rangos aplicables.'},
+                    {number:3,title:'Comprueba el producto y sus impuestos',description:'Revisa el producto de tarifa y los impuestos asociados. Si tienes autorización, pulsa Guardar Cambios y verifica una factura de prueba.'}
+                ],result:'El desglose debe incluir las tarifas que correspondan sin duplicar el tiquete.'
+            },
+            {
+                code:'MAE-31', name:'Probar una regla de productos automáticos',
+                summary:'Comprueba en qué operaciones se agrega un servicio adicional.',
+                concept:'Identifica el producto de origen y el que se debe generar.',
+                steps:[
+                    {number:1,title:'Abre Productos Automáticos',description:'Selecciona la pestaña en Configuración y revisa las reglas existentes.'},
+                    {number:2,title:'Delimita la regla',description:'Revisa las condiciones de aplicación y el producto adicional.'},
+                    {number:3,title:'Simula la operación',description:'En Simular Generación Automática, pulsa Simular y revisa el resultado antes de pulsar Guardar Regla.'}
+                ],result:'El producto adicional se genera solo en las operaciones previstas.'
+            },
+            {
                 code: 'MAE-01',
                 masterCode: 'User',
                 name: 'Maestro de Usuarios y Control de Acceso',
@@ -508,8 +608,8 @@ export const MANUAL_MODULES: ManualModule[] = [
                     'El sistema mantiene 100% de compatibilidad hacia atrás con registros de clientes anteriores que poseían la lista de variables en formato legado.'
                 ],
                 steps: [
-                    { number: 1, title: 'Registrar o Editar Cliente', description: 'En la pestaña "Clientes", presione "+ Nuevo Cliente" o el icono de editar en un cliente existente.' },
-                    { number: 2, title: 'Configurar Variables Obligatorias', description: 'En la sección "Variables Adicionales Obligatorias", marque la columna "Cotización" (azul) y/o "Factura" (verde) según los requerimientos del cliente y presione Guardar.' }
+                    { number: 1, title: 'Registrar o Editar Cliente', image: 'MAE-04', caption: 'En Clientes, comprueba primero si ya existe el documento.', description: 'En la pestaña "Clientes", presione "+ Nuevo Cliente" o el icono de editar en un cliente existente.' },
+                    { number: 2, title: 'Configurar Variables Obligatorias', image: 'alta-04', caption: 'Revisa el formulario del cliente antes de confirmar el registro.', description: 'En la sección "Variables Adicionales Obligatorias", marque la columna "Cotización" (azul) y/o "Factura" (verde) según los requerimientos del cliente y presione Guardar.' }
                 ]
             },
             {
@@ -578,7 +678,9 @@ export const MANUAL_MODULES: ManualModule[] = [
                     'Si no se asignan impuestos a un producto, estará sujeto a los impuestos globales configurados.'
                 ],
                 steps: [
-                    { number: 1, title: 'Gestionar Producto', description: 'En la pestaña "Productos", configure las tarifas base del catálogo y asigne los cargos/impuestos correspondientes.' }
+                    { number: 1, title: 'Configura el producto', description: 'En Productos, busca el código antes de pulsar Nuevo Producto.', image: 'MAE-07' },
+                    { number: 2, title: 'Completa el formulario', description: 'Define el tipo de servicio, el código y la descripción. Revisa el precio base y los impuestos asociados.', image: 'alta-07', caption: 'Ejemplo de la pantalla de registro.' },
+                    { number: 3, title: 'Verifica el registro', description: 'Pulsa Confirmar Registro. Busca nuevamente el código y comprueba que los datos sean correctos.' }
                 ]
             },
             {
@@ -624,7 +726,9 @@ export const MANUAL_MODULES: ManualModule[] = [
                     'Si un código de impuesto procedente de un tiquete/reserva GDS no cuenta con equivalencia asignada en la tabla EquivalencesInterfaces, se asignará y sumará automáticamente al impuesto con código "OTR" (Otros Impuestos).'
                 ],
                 steps: [
-                    { number: 1, title: 'Crear Impuesto', description: 'En la pestaña "Cargos e Impuestos", defina el nombre, orden de presentación y valor del cargo.' }
+                    { number: 1, title: 'Identifica el cargo o impuesto', description: 'En Cargos e Impuestos, comprueba si ya existe el concepto y pulsa Nuevo Cargo/Impuesto para registrarlo.', image: 'MAE-10' },
+                    { number: 2, title: 'Completa el formulario', description: 'Indica el código, el nombre y el tipo de cálculo. Comprueba si el valor corresponde a un porcentaje o a un importe fijo.', image: 'alta-10', caption: 'Ejemplo de la pantalla de registro.' },
+                    { number: 3, title: 'Verifica el registro', description: 'Pulsa Confirmar Registro. Busca nuevamente el código y comprueba que los datos sean correctos.' }
                 ]
             },
             {
@@ -684,7 +788,7 @@ export const MANUAL_MODULES: ManualModule[] = [
                 ]
             },
             {
-                code: 'MAE-16',
+                code: 'MAE-14B',
                 masterCode: 'InterfaceExtractParam',
                 name: 'Parámetros de Extracción de Interfaces (PNR/GDS)',
                 summary: 'Configuración dinámica de prefijos y constantes en archivos de interfaz (Amadeus, Sabre, Galileo) para extraer Cliente, Vendedor, Tiqueteador, Sucursal, Implante y Variables Adicionales del Sistema (ej. centro de costo, Fecha de Facturación).',
@@ -1338,6 +1442,11 @@ export const MANUAL_MODULES: ManualModule[] = [
         ]
     }
 ];
+
+export const MANUAL_MODULES: ManualModule[] = chapters.map(chapter => ({
+    ...chapter,
+    procedures: chapter.procedures.map(procedure => ({ ...procedure, ...lesson(chapter.id, procedure) })),
+}));
 
 
 

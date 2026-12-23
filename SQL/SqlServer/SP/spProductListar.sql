@@ -28,6 +28,7 @@ BEGIN
         pr.[incomeAccount],
         pr.[costAccount],
         pr.[thirdPartyAccount],
+        pr.[accountingClassificationId],
         ISNULL(pr.[isActive], 1) AS [isActive]
     FROM dbo.[Product] pr
     WHERE (@p_type IS NULL OR pr.[type] = @p_type)
