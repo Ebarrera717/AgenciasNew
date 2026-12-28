@@ -1406,6 +1406,8 @@ BEGIN
             'orden', COALESCE(t.orden, 0),
             'productIds', COALESCE(t."productIds", '[]'::jsonb),
             'targetTaxId', t."targetTaxId",
+            'calculationBaseTaxId', t."calculationBaseTaxId",
+            'accountingAccount', t."accountingAccount",
             'isActive', COALESCE(t."isActive", true),
             'gdsEquivalences', COALESCE((
                 SELECT string_agg(DISTINCT eq."cd_codigointe", ', ')
@@ -15683,7 +15685,8 @@ DECLARE
         'Quotation', 'QuotationProduct', 'QuotationProductTax', 'QuotationProductVariable', 
         'QuotationProductPassenger', 'QuotationProductPayment', 'QuotationCombo', 'QuotationInvoice', 
         'QuotationStateHistory', 'QuotationPrintCustomization', 'QuotationManualService', 'PreQuotation', 
-        'PreQuotationStateHistory', 'Invoices', 'Invoice', 'InvoicesProduct', 'InvoicesProductTax', 
+        'PreQuotationStateHistory', 'PostingEvent', 'InvoicePosting', 'AutoProductGenerationLog',
+        'Invoices', 'Invoice', 'InvoicesProduct', 'InvoicesProductTax', 
         'InvoicesProductVariable', 'InvoicesProductPasenger', 'InvoicesProductPayment', 
         'InvoicesProductCombo', 'InvoicesProductItinerary', 'BookingGDS', 'BookingsGDS_log', 
         'BookingProductGDS', 'BookingProductItineraryGDS', 'BookingProductPassangerGDS', 

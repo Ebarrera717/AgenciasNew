@@ -392,31 +392,70 @@ export default function InvoicesListPage() {
                 router.push('/login');
                 return;
             }
-            const res = await fetch('/api/invoices/export', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-User-Id': String(loggedUser.id)
-                },
-                body: JSON.stringify({
-                    ids: selectedIds,
-                    userId: Number(loggedUser.id)
-                })
-            });
+            const BATCH_SIZE = 10;
+            const totalSelected = selectedIds.length;
+            const okMessages: string[] = [];
+            const errMessages: string[] = [];
+            let successCount = 0;
 
-            const data = await res.json();
+            const readJsonSafe = async (res: Response) => {
+                const raw = await res.text();
+                try {
+                    return JSON.parse(raw);
+                } catch {
+                    return {
+                        success: false,
+                        message: `El servidor devolvió una respuesta no JSON (HTTP ${res.status}). Posible timeout o error de proxy/IIS al procesar el lote.`
+                    };
+                }
+            };
 
-            if (!res.ok) {
-                alert("ERROR DE SERVIDOR: " + (data.message || "Error desconocido") + (data.details ? "\nDetalles: " + data.details : ""));
-                return;
+            for (let i = 0; i < totalSelected; i += BATCH_SIZE) {
+                const chunk = selectedIds.slice(i, i + BATCH_SIZE);
+                const loteLabel = `Lote ${Math.floor(i / BATCH_SIZE) + 1}/${Math.ceil(totalSelected / BATCH_SIZE)} (${chunk.length} factura${chunk.length === 1 ? '' : 's'})`;
+                try {
+                    const res = await fetch('/api/invoices/export', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-User-Id': String(loggedUser.id)
+                        },
+                        body: JSON.stringify({
+                            ids: chunk,
+                            userId: Number(loggedUser.id)
+                        })
+                    });
+
+                    const data = await readJsonSafe(res);
+
+                    if (!res.ok) {
+                        errMessages.push(`${loteLabel}: ${data.message || 'Error de servidor'}${data.details ? ' — ' + data.details : ''}`);
+                        continue;
+                    }
+
+                    if (data.success) {
+                        successCount += chunk.length;
+                        if (data.message) okMessages.push(`${loteLabel}: ${data.message}`);
+                    } else {
+                        errMessages.push(`${loteLabel}: ${data.message || 'Error reportado por Zeus ERP'}`);
+                    }
+                } catch (batchErr: any) {
+                    errMessages.push(`${loteLabel}: ${batchErr?.message || 'Error de conexión'}`);
+                }
             }
 
-            if (data.success) {
-                alert("EXPORTACIÓN EXITOSA A ZEUS ERP:\n" + data.message);
+            if (errMessages.length === 0) {
+                alert(`EXPORTACIÓN EXITOSA A ZEUS ERP (${successCount}/${totalSelected} facturas):\n` + okMessages.slice(0, 5).join('\n'));
                 setSelectedIds([]);
                 loadInvoices();
             } else {
-                alert("ATENCIÓN: " + data.message);
+                alert(
+                    `RESUMEN DE EXPORTACIÓN A ZEUS ERP:\n` +
+                    `• Lotes exitosos (${successCount} facturas estimadas): ${okMessages.length}\n` +
+                    `• Lotes con error/atención: ${errMessages.length}\n\n` +
+                    errMessages.slice(0, 10).join('\n')
+                );
+                loadInvoices();
             }
         } catch (err: any) {
             console.error(err);
@@ -446,7 +485,14 @@ export default function InvoicesListPage() {
                 })
             });
 
-            const data = await res.json();
+            const raw = await res.text();
+            let data: any;
+            try {
+                data = JSON.parse(raw);
+            } catch {
+                alert(`ERROR DE SERVIDOR (HTTP ${res.status}): El servidor devolvió HTML en lugar de JSON (posible timeout o error interno en IIS/Next.js).`);
+                return;
+            }
 
             if (!res.ok) {
                 alert("ERROR DE SERVIDOR: " + (data.message || "Error desconocido") + (data.details ? "\nDetalles: " + data.details : ""));

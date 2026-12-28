@@ -1432,3 +1432,5 @@ INSERT INTO public."SystemParameter" (code, name, value) VALUES ('PRODUCTO_TARIF
 INSERT INTO public."SystemParameter" (code, name, value) VALUES ('EXIGIR_TARIFA_ADMIN_TIQUETES', 'Exigir producto de Tarifa Administrativa asociado al generar Tiquete Nacional o Internacional (1: S?, 0: No)', '0') ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO public."SystemParameter" (code, name, value) VALUES ('SISTEMA_CONTABLE', 'Sistema de Interfase Contable (NINGUNA / ZEUS / KOREX_CONTABILIDAD)', 'NINGUNA') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('VALIDAR_COMPROBANTE_ANTES_FACTURAR', 'Validar y previsualizar el comprobante contable antes de generar la factura (1: Encendido, 0: Apagado)', '0') ON CONFLICT (code) DO NOTHING;

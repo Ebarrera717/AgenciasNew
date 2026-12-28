@@ -4126,6 +4126,25 @@ CREATE TRIGGER trg_prevent_comm_rev_delete BEFORE DELETE ON public."CommissionRe
 DROP TRIGGER IF EXISTS trg_prevent_comm_pay_delete ON public."CommissionPayment";
 CREATE TRIGGER trg_prevent_comm_pay_delete BEFORE DELETE ON public."CommissionPayment" FOR EACH ROW EXECUTE FUNCTION public.trg_prevent_commission_history_delete();
 
+
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('MOSTRAR_COMBOS_VENTA', 'Mostrar sección de Combos de Venta en Cotizaciones y Facturación (1: Sí, 0: No)', '1') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('MonedaDefecto', 'C?digo de moneda por defecto para nuevas facturas y cotizaciones (ej. COP, USD, EUR)', 'COP') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('PRODUCTO_TIQUETE_NACIONAL', 'Producto por defecto para Tiquete A?reo Nacional (c?digo, ID o concepto de facturaci?n)', '') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('PRODUCTO_TIQUETE_INTERNACIONAL', 'Producto por defecto para Tiquete A?reo Internacional (c?digo, ID o concepto de facturaci?n)', '') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('PRODUCTO_TARIFA_ADMIN_NACIONAL', 'Producto por Defecto para Tarifa Administrativa Nacional', '') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('PRODUCTO_TARIFA_ADMIN_INTERNACIONAL', 'Producto por Defecto para Tarifa Administrativa Internacional', '') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('EXIGIR_TARIFA_ADMIN_TIQUETES', 'Exigir producto de Tarifa Administrativa asociado al generar Tiquete Nacional o Internacional (1: S?, 0: No)', '0') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('SISTEMA_CONTABLE', 'Sistema de Interfase Contable (NINGUNA / ZEUS / KOREX_CONTABILIDAD)', 'NINGUNA') ON CONFLICT (code) DO NOTHING;
+
+
 -- Campos contables consultados por Usuarios y Productos
 ALTER TABLE public."Branch" ADD COLUMN IF NOT EXISTS "costCenter" VARCHAR(50);
 ALTER TABLE public."Implant" ADD COLUMN IF NOT EXISTS "costCenter" VARCHAR(50);
@@ -4153,8 +4172,14 @@ CREATE TABLE IF NOT EXISTS public."AccountingClassification" (
 ALTER TABLE public."Product"
 ADD COLUMN IF NOT EXISTS "accountingClassificationId" INT;
 
+-- Cuenta contable propia en Cargos e Impuestos (prevalece sobre conceptos y plantillas)
+ALTER TABLE public."ChargeAndTax"
+ADD COLUMN IF NOT EXISTS "accountingAccount" VARCHAR(30);
 
-
+-- Parámetro general para validar comprobante contable antes de generar la factura
+INSERT INTO public."SystemParameter" (code, name, value)
+VALUES ('VALIDAR_COMPROBANTE_ANTES_FACTURAR', 'Validar y previsualizar el comprobante contable antes de generar la factura (1: Encendido, 0: Apagado)', '0')
+ON CONFLICT (code) DO NOTHING;
 
 
 -- >>> 2. SEMILLAS Y CONFIGURACIÓN INICIAL <<<
@@ -5613,6 +5638,22 @@ INSERT INTO public."SystemParameter" (code, name, value) VALUES ('ComisionesPoli
 
 INSERT INTO public."Menu" (code, name, action, activo) VALUES ('COMISIONES', 'Comisiones', '/dashboard/commissions', true) ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, action = EXCLUDED.action;
 
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('MOSTRAR_COMBOS_VENTA', 'Mostrar sección de Combos de Venta en Cotizaciones y Facturación (1: Sí, 0: No)', '1') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('MonedaDefecto', 'C?digo de moneda por defecto para nuevas facturas y cotizaciones (ej. COP, USD, EUR)', 'COP') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('PRODUCTO_TIQUETE_NACIONAL', 'Producto por defecto para Tiquete A?reo Nacional (c?digo, ID o concepto de facturaci?n)', '') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('PRODUCTO_TIQUETE_INTERNACIONAL', 'Producto por defecto para Tiquete A?reo Internacional (c?digo, ID o concepto de facturaci?n)', '') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('PRODUCTO_TARIFA_ADMIN_NACIONAL', 'Producto por Defecto para Tarifa Administrativa Nacional', '') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('PRODUCTO_TARIFA_ADMIN_INTERNACIONAL', 'Producto por Defecto para Tarifa Administrativa Internacional', '') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('EXIGIR_TARIFA_ADMIN_TIQUETES', 'Exigir producto de Tarifa Administrativa asociado al generar Tiquete Nacional o Internacional (1: S?, 0: No)', '0') ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."SystemParameter" (code, name, value) VALUES ('SISTEMA_CONTABLE', 'Sistema de Interfase Contable (NINGUNA / ZEUS / KOREX_CONTABILIDAD)', 'NINGUNA') ON CONFLICT (code) DO NOTHING;
+
 
 -- >>> 3. PROCEDIMIENTOS ALMACENADOS Y FUNCIONES <<<
 -- ============================================================================
@@ -7023,6 +7064,8 @@ BEGIN
             'orden', COALESCE(t.orden, 0),
             'productIds', COALESCE(t."productIds", '[]'::jsonb),
             'targetTaxId', t."targetTaxId",
+            'calculationBaseTaxId', t."calculationBaseTaxId",
+            'accountingAccount', t."accountingAccount",
             'isActive', COALESCE(t."isActive", true),
             'gdsEquivalences', COALESCE((
                 SELECT string_agg(DISTINCT eq."cd_codigointe", ', ')
@@ -21300,7 +21343,8 @@ DECLARE
         'Quotation', 'QuotationProduct', 'QuotationProductTax', 'QuotationProductVariable', 
         'QuotationProductPassenger', 'QuotationProductPayment', 'QuotationCombo', 'QuotationInvoice', 
         'QuotationStateHistory', 'QuotationPrintCustomization', 'QuotationManualService', 'PreQuotation', 
-        'PreQuotationStateHistory', 'Invoices', 'Invoice', 'InvoicesProduct', 'InvoicesProductTax', 
+        'PreQuotationStateHistory', 'PostingEvent', 'InvoicePosting', 'AutoProductGenerationLog',
+        'Invoices', 'Invoice', 'InvoicesProduct', 'InvoicesProductTax', 
         'InvoicesProductVariable', 'InvoicesProductPasenger', 'InvoicesProductPayment', 
         'InvoicesProductCombo', 'InvoicesProductItinerary', 'BookingGDS', 'BookingsGDS_log', 
         'BookingProductGDS', 'BookingProductItineraryGDS', 'BookingProductPassangerGDS', 
