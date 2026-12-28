@@ -73,6 +73,9 @@ export async function GET(req: NextRequest) {
                 if (module.id === 'config' && activeMasters.length > 0) {
                     const activeProcedures = module.procedures.filter(proc => {
                         if (!proc.masterCode) return true;
+                        // Las pestañas de sistema no tienen filas propias en Master.
+                        if (isSuperAdmin && (proc.code === 'MAE-25' || proc.code === 'MAE-26')) return true;
+                        if (proc.code === 'MAE-29' && activeMasters.some(m => (m.code || '').toLowerCase() === 'systemparameter')) return true;
                         return activeMasters.some(m => (m.code || '').toLowerCase() === proc.masterCode?.toLowerCase());
                     });
                     return { ...module, procedures: activeProcedures };

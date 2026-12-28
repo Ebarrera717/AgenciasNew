@@ -68,6 +68,7 @@ type Props = {
   name?: string
   disabled: boolean
   onChange: (code: string) => void
+  onSelectItem?: (item: CatalogItem) => void
 }
 const btn =
   'inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-200 px-3 py-2 text-sm font-semibold hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:hover:bg-zinc-800'
@@ -108,7 +109,7 @@ export function CatalogField(props: Props) {
   )
 }
 
-function CatalogDialog({ kind, company, label, value, onChange, close }: Props & { close: () => void }) {
+function CatalogDialog({ kind, company, label, value, onChange, onSelectItem, close }: Props & { close: () => void }) {
   const meta = catalogs[kind]
   const placeholder =
     kind === 'thirdParty'
@@ -220,6 +221,7 @@ function CatalogDialog({ kind, company, label, value, onChange, close }: Props &
                 className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-blue-50 focus-visible:bg-blue-50 dark:hover:bg-zinc-800 dark:focus-visible:bg-zinc-800"
                 onClick={() => {
                   onChange(a.code)
+                  if (onSelectItem) onSelectItem(a)
                   close()
                 }}
               >

@@ -29,6 +29,8 @@ BEGIN
             'orden', COALESCE(t.orden, 0),
             'productIds', COALESCE(t."productIds", '[]'::jsonb),
             'targetTaxId', t."targetTaxId",
+            'calculationBaseTaxId', t."calculationBaseTaxId",
+            'accountingAccount', t."accountingAccount",
             'isActive', COALESCE(t."isActive", true),
             'gdsEquivalences', COALESCE((
                 SELECT string_agg(DISTINCT eq."cd_codigointe", ', ')

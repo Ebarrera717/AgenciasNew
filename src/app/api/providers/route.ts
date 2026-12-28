@@ -9,6 +9,12 @@ export async function GET(req: NextRequest) {
     try {
         const { searchParams } = new URL(req.url)
         const includeInactive = searchParams.get('includeInactive') === 'true'
+        const { syncKorexThirdPartiesIntoDb } = await import('@/lib/accounting/service')
+        const korexSync = await syncKorexThirdPartiesIntoDb('providers')
+        const filterKorexProviders = (list: any[]) =>
+            korexSync.synced
+                ? (list || []).filter((p: any) => korexSync.activeCodes.has(String(p?.code || '').trim().toUpperCase()))
+                : (list || [])
 
         if (isSQLServerMode()) {
             let pool;
@@ -16,7 +22,7 @@ export async function GET(req: NextRequest) {
                 pool = await getSQLServerConnection();
                 const res = await pool.request().execute('dbo.spProviderListar');
                 await pool.close();
-                let providers: any[] = (res.recordset as any[]) || [];
+                let providers: any[] = filterKorexProviders((res.recordset as any[]) || []);
                 if (!includeInactive) {
                     providers = providers.filter((p: any) => p.isActive !== false && p.isActive !== 0);
                 }
@@ -30,7 +36,7 @@ export async function GET(req: NextRequest) {
         const results: any[] = await prisma.$queryRawUnsafe(
             `SELECT * FROM public.fnProveedorListar()`
         );
-        let providers = results.map(row => row.fnproveedorlistar);
+        let providers = filterKorexProviders(results.map(row => row.fnproveedorlistar));
         if (!includeInactive) {
             providers = providers.filter(p => p.isActive !== false);
         }

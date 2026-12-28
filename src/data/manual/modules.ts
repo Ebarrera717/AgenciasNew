@@ -515,7 +515,7 @@ const chapters: ManualModule[] = [
                 concept:'Confirma las cuentas con la persona responsable de contabilidad.',
                 steps:[
                     {number:1,title:'Identifica la clasificación',description:'En Configuración abre Clasificaciones Contables. Comprueba si ya existe una clasificación adecuada.'},
-                    {number:2,title:'Revisa las cuentas',description:'Si debes crearla, pulsa Nueva Clasificación, completa sus datos, selecciona las cuentas y pulsa Guardar.'},
+                    {number:2,title:'Revisa las cuentas',description:'Pulsa «Nueva Clasificación» en el encabezado de Configuración o en el panel de plantillas. Ambos botones abren «Nueva Clasificación Contable». Indica el código, el nombre y el tratamiento. Revisa las cuentas de ingreso, costo y terceros antes de pulsar Guardar. Si pulsas Cancelar, al volver a abrir el formulario los campos estarán limpios.'},
                     {number:3,title:'Asocia los productos',description:'Elige la clasificación, filtra los productos y marca únicamente los correspondientes. Revisa el número junto a Asignar a seleccionados antes de pulsar el botón.'}
                 ],
                 result:'Comprueba la clasificación en cada producto seleccionado antes de registrar nuevas ventas.',

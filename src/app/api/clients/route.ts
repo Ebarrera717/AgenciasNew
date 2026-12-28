@@ -9,6 +9,12 @@ export async function GET(req: NextRequest) {
     try {
         const { searchParams } = new URL(req.url)
         const idParam = searchParams.get('id')
+        const { syncKorexThirdPartiesIntoDb } = await import('@/lib/accounting/service')
+        const korexSync = idParam ? { synced: false, activeCodes: new Set<string>() } : await syncKorexThirdPartiesIntoDb('clients')
+        const filterKorexClients = (list: any[]) =>
+            korexSync.synced
+                ? (list || []).filter((c: any) => korexSync.activeCodes.has(String(c?.document || '').trim().toUpperCase()))
+                : (list || [])
 
         if (isSQLServerMode()) {
             let pool;
@@ -26,7 +32,7 @@ export async function GET(req: NextRequest) {
 
                 const res = await pool.request().execute('dbo.spClienteListar');
                 await pool.close();
-                let clients: any[] = (res.recordset as any[]) || [];
+                let clients: any[] = filterKorexClients((res.recordset as any[]) || []);
                 const includeInactive = searchParams.get('includeInactive') === 'true';
                 if (!includeInactive) {
                     clients = clients.filter((c: any) => c.isActive !== false && c.isActive !== 0);
@@ -55,7 +61,7 @@ export async function GET(req: NextRequest) {
         if (!includeInactive) {
             clients = clients.filter(c => c.isActive !== false)
         }
-        return NextResponse.json(paginateArray(req, clients, c => [c.name, c.document]))
+        return NextResponse.json(paginateArray(req, filterKorexClients(clients), c => [c.name, c.document]))
     } catch (error: any) {
         console.error('Error retrieving clients:', error);
         return NextResponse.json({ message: 'Error al obtener clientes: ' + (error?.message || error) }, { status: 500 })

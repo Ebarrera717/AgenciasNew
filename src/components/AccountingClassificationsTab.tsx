@@ -37,7 +37,9 @@ const TREATMENT_LABELS: Record<string, string> = {
   MIXED: 'Operación mixta',
 }
 
-export default function AccountingClassificationsTab() {
+export type ClassificationActions = { openNew: () => void }
+
+export default function AccountingClassificationsTab({ ref }: { ref?: React.Ref<ClassificationActions> }) {
   const [items, setItems] = useState<AccClass[]>([])
   const [products, setProducts] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -121,6 +123,8 @@ export default function AccountingClassificationsTab() {
     setError('')
     setShowModal(true)
   }
+
+  React.useImperativeHandle(ref, () => ({ openNew }))
 
   const openEdit = (item: AccClass) => {
     setForm({

@@ -15,7 +15,13 @@ export type Settings = {
   requireProductRule?: boolean
   binding?: string
 }
-export type Line = Mapping & { key: string; label: string; debit: number; credit: number }
+export type Line = Mapping & {
+  key: string
+  label: string
+  debit: number
+  credit: number
+  accountSource?: 'CARGO_IMPUESTO' | 'PRODUCTO' | 'REGLA' | 'PLANTILLA' | 'CLIENTE' | 'CORRECCION'
+}
 export type Voucher = {
   reference: string
   date: string
@@ -94,25 +100,78 @@ export function buildVoucher(
   if (invoice.zeusInvoiceNumber) errors.push('La factura ya tiene un documento en Zeus.')
   if (/ANUL|CANCEL|VOID|REVERS/i.test(invoice.state || '')) errors.push('La factura ya no está vigente.')
   if (!products.length) errors.push('Factura sin productos.')
-  function add(key: string, label: string, value: number, account: string, rule?: Rule, debit = false) {
+  function add(
+    key: string,
+    label: string,
+    value: number,
+    account: string,
+    rule?: Rule,
+    debit = false,
+    overrideAccount?: string,
+    defaultSource: Line['accountSource'] = 'PLANTILLA',
+    thirdPartyOverride?: string,
+    requireExplicitThirdParty = false,
+  ) {
     if (!Number.isSafeInteger(value) || value <= 0) {
       errors.push('Importe no válido en ' + label)
       return
     }
     const defaultCenter = trim(invoice.implantCostCenter) || trim(invoice.branchCostCenter) || cfg.center
+    const forced = trim(overrideAccount)
+    const resolvedAccount = forced || rule?.account || account
+    const accountSource: Line['accountSource'] = corrections[key]
+      ? 'CORRECCION'
+      : forced
+        ? 'CARGO_IMPUESTO'
+        : rule?.account
+          ? 'REGLA'
+          : defaultSource
+    const resolvedThirdParty = requireExplicitThirdParty
+      ? trim(rule?.thirdParty) || trim(thirdPartyOverride)
+      : trim(rule?.thirdParty) || trim(thirdPartyOverride) || (rule?.treatment === 'intermediary' ? '' : trim(invoice.document))
     const m = corrections[key] || {
-      account: rule?.account || account,
-      thirdParty: rule?.thirdParty || (rule?.treatment === 'intermediary' ? '' : trim(invoice.document)),
+      account: resolvedAccount,
+      thirdParty: resolvedThirdParty,
       center: rule?.center || defaultCenter,
     }
     if (!m.account || m.account.length > 30) errors.push('Revise la cuenta de ' + label)
-    if (!m.thirdParty || m.thirdParty.length > 50) errors.push('Revise el tercero de ' + label)
+    if (!m.thirdParty || m.thirdParty.length > 50) {
+      if (requireExplicitThirdParty && !corrections[key]) {
+        errors.push(
+          'El producto "' +
+            label +
+            '" usa cuenta de terceros / por pagar (' +
+            (m.account || 'sin cuenta') +
+            '), pero no tiene un proveedor válido con código/NIT en la transacción.',
+        )
+      } else {
+        errors.push('Revise el tercero de ' + label)
+      }
+    }
     if (m.center.length > 50) errors.push('Revise el centro de costo de ' + label)
-    lines.push({ key, label, ...m, debit: debit ? value / 100 : 0, credit: debit ? 0 : value / 100 })
+    lines.push({
+      key,
+      label,
+      ...m,
+      debit: debit ? value / 100 : 0,
+      credit: debit ? 0 : value / 100,
+      accountSource,
+    })
   }
-  add('client', 'Cartera del cliente', amount, trim(invoice.clientAccountingAccount) || cfg.receivable, undefined, true)
+  const clientAccount = trim(invoice.clientAccountingAccount)
+  add(
+    'client',
+    'Cartera del cliente',
+    amount,
+    clientAccount || cfg.receivable,
+    undefined,
+    true,
+    undefined,
+    clientAccount ? 'CLIENTE' : 'PLANTILLA',
+  )
   for (const p of products) {
     const code = p.code || String(p.productId)
+    const mainTaxAccount = trim(p.mainTaxAccountingAccount)
     const explicitRule = cfg.rules['product:' + code]
     const prodTreatmentRaw = trim(p.accountingTreatment).toUpperCase()
     const prodTreatment: Rule['treatment'] =
@@ -122,17 +181,24 @@ export function buildVoucher(
     const prodAccount =
       prodTreatment === 'intermediary'
         ? trim(p.thirdPartyAccount) || trim(p.incomeAccount)
-        : prodTreatmentRaw === 'MIXED'
-          ? trim(p.incomeAccount) || trim(p.thirdPartyAccount)
-          : trim(p.incomeAccount)
+        : prodTreatment === 'own'
+          ? trim(p.incomeAccount)
+          : trim(p.incomeAccount) || trim(p.thirdPartyAccount)
     const rule: Rule | undefined = explicitRule || (prodTreatment || prodAccount
       ? { account: prodAccount, thirdParty: '', center: '', ...(prodTreatment ? { treatment: prodTreatment } : {}) }
       : undefined)
-    const concept = rule?.treatment === 'intermediary' ? 'Valor para terceros'
+    const finalCandidateAccount = mainTaxAccount || rule?.account || (cfg.requireProductRule || rule?.treatment ? '' : cfg.sales)
+    const usesThirdPartyAccount = Boolean(trim(p.thirdPartyAccount)) && finalCandidateAccount === trim(p.thirdPartyAccount)
+    const isThirdPartyLine =
+      prodTreatment === 'intermediary' ||
+      rule?.treatment === 'intermediary' ||
+      usesThirdPartyAccount
+    const providerThirdParty = trim(p.providerDocument) || trim(p.providerCode)
+    const concept = rule?.treatment === 'intermediary' || isThirdPartyLine ? 'Valor para terceros'
       : rule?.treatment === 'own' ? 'Ingreso propio'
       : prodTreatmentRaw === 'MIXED' ? 'Operación mixta' : 'Producto'
     const label = concept + ' ' + code + ' · ' + (p.description || '') + (p.ticketCode ? ' · ' + p.ticketCode : '')
-    if (cfg.requireProductRule && !rule?.treatment && prodTreatmentRaw !== 'MIXED')
+    if (cfg.requireProductRule && !mainTaxAccount && !rule?.treatment && prodTreatmentRaw !== 'MIXED')
       errors.push('Clasifique ' + label + ' en el maestro de productos o en la plantilla y vuelva a aplicarla.')
     add(
       'p' + p.id,
@@ -140,17 +206,26 @@ export function buildVoucher(
       cents(p.price * p.quantity),
       cfg.requireProductRule || rule?.treatment ? '' : cfg.sales,
       rule,
+      false,
+      mainTaxAccount,
+      prodAccount && !explicitRule ? 'PRODUCTO' : 'PLANTILLA',
+      isThirdPartyLine ? providerThirdParty : undefined,
+      isThirdPartyLine,
     )
   }
   for (const t of taxes) {
     if (t.isMain || t.chargeAndTaxId === t.mainTaxId || Number(t.explicitAmount) === 0) continue
     const code = t.code || String(t.chargeAndTaxId)
+    const taxMasterAccount = trim(t.accountingAccount)
     add(
       't' + t.id,
-      'Impuesto ' + code + ' · ' + (t.name || ''),
+      'Impuesto/Cargo ' + code + ' · ' + (t.name || ''),
       cents(Number(t.explicitAmount)),
       '',
       cfg.rules['tax:' + code],
+      false,
+      taxMasterAccount,
+      'PLANTILLA',
     )
   }
   if (Number(invoice.chargesAndTaxes))
@@ -169,14 +244,59 @@ export function buildVoucher(
   }
 }
 
-export function destination(source: string) {
-  if (process.env.KOREX_ACCOUNTING_SOURCE !== source)
-    throw new PostingError('El origen contable configurado no coincide con ' + source + '.')
+export type DbConnection = {
+  url: string
+  secret: string
+  userId: number
+  company?: number
+}
+
+/**
+ * Decodifica un código de enlace en 1 paso generado por KOREX Contabilidad.
+ * Acepta formato `KXPAIR:<base64url>` o JSON directo `{ url, secret, userId, company? }`.
+ */
+export function parsePairingCode(raw: string): DbConnection {
+  const input = trim(raw)
+  if (!input) throw new PostingError('Pegue el código de enlace generado en KOREX Contabilidad.')
+  let jsonText = input
+  if (input.toUpperCase().startsWith('KXPAIR:')) {
+    const encoded = input.slice(7).trim()
+    try {
+      const normalized = encoded.replace(/-/g, '+').replace(/_/g, '/')
+      jsonText = Buffer.from(normalized, 'base64').toString('utf8')
+    } catch {
+      throw new PostingError('El código de enlace no es válido (error de codificación).')
+    }
+  }
+  let parsed: any
+  try {
+    parsed = JSON.parse(jsonText)
+  } catch {
+    throw new PostingError('El código de enlace no tiene un formato válido. Cópielo completo desde KOREX Contabilidad.')
+  }
+  const url = trim(parsed?.url || parsed?.accountingUrl)
+  const secret = trim(parsed?.secret || parsed?.webhookSecret)
+  const userId = Number(parsed?.userId ?? parsed?.integrationUserId ?? 1)
+  const company = Number(parsed?.company ?? parsed?.companyId ?? 0)
+  validateServiceUrl(url)
+  if (!secret || secret.length < 8)
+    throw new PostingError('El código de enlace no contiene un secreto válido.')
+  if (!Number.isSafeInteger(userId) || userId <= 0)
+    throw new PostingError('El código de enlace no contiene un usuario de integración válido.')
+  return {
+    url: url.replace(/\/$/, ''),
+    secret,
+    userId,
+    ...(Number.isSafeInteger(company) && company > 0 ? { company } : {}),
+  }
+}
+
+function validateServiceUrl(rawUrl: string): URL {
   let base: URL
   try {
-    base = new URL(process.env.KOREX_ACCOUNTING_URL || '')
+    base = new URL(rawUrl || '')
   } catch {
-    throw new PostingError('Falta la dirección del servicio contable.')
+    throw new PostingError('Falta la dirección del servicio contable (ej. http://localhost:3003).')
   }
   if (
     base.username ||
@@ -187,8 +307,23 @@ export function destination(source: string) {
       base.protocol === 'https:' ||
       (base.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(base.hostname))
     )
-  )
-    throw new PostingError('Utilice HTTPS para el servicio contable.')
+  ) {
+    throw new PostingError('Utilice HTTPS para el servicio contable (o HTTP solo en localhost/127.0.0.1).')
+  }
+  return base
+}
+
+export function destination(source: string, dbConn?: DbConnection | null) {
+  if (dbConn && trim(dbConn.url) && trim(dbConn.secret) && Number.isSafeInteger(Number(dbConn.userId)) && Number(dbConn.userId) > 0) {
+    const base = validateServiceUrl(trim(dbConn.url))
+    const secret = trim(dbConn.secret)
+    const userId = Number(dbConn.userId)
+    const url = base.href.replace(/\/$/, '') + '/api/interfaces/external/agency'
+    return { source, url, userId, secret, binding: digest([source, url, userId]) }
+  }
+  if (process.env.KOREX_ACCOUNTING_SOURCE !== source)
+    throw new PostingError('Configure la conexión con KOREX Contabilidad usando el Código de enlace (sin editar .env).')
+  const base = validateServiceUrl(process.env.KOREX_ACCOUNTING_URL || '')
   const secret = process.env.KOREX_WEBHOOK_SECRET
   const userId = Number(process.env.KOREX_ACCOUNTING_USER_ID)
   if (!secret || !Number.isSafeInteger(userId) || userId <= 0)
@@ -252,18 +387,47 @@ export async function transmit(
       redirect: 'error',
       cache: 'no-store',
     })
-    const result = await response.json()
+    let result: any = null
+    try {
+      result = await response.json()
+    } catch {
+      result = null
+    }
+    const serverDetail = String(
+      result?.errors?.[0]?.error || result?.error || result?.message || '',
+    ).trim()
     if (response.status === 401 || response.status === 403)
-      return { phase: 'ERROR', note: 'Autenticación rechazada. Revise las credenciales del servicio.' }
-    if (!response.ok || result.totalRows !== 1) return unknown
+      return {
+        phase: 'ERROR',
+        note:
+          `Autenticación/autorización rechazada (HTTP ${response.status})` +
+          (serverDetail ? `: ${serverDetail}` : '. Revise las credenciales y la autorización de empresa/usuario/origen.'),
+      }
+    if (!response.ok || result?.totalRows !== 1)
+      return {
+        phase: 'UNKNOWN',
+        note:
+          (serverDetail
+            ? `KOREX Contabilidad (HTTP ${response.status}): ${serverDetail}. `
+            : `Respuesta no verificable de KOREX Contabilidad (HTTP ${response.status}). `) +
+          `Referencia: ${v.reference}.`,
+      }
     if (result.success === false && result.successRows === 0 && result.failedRows === 1) {
       return {
         phase: 'ERROR',
-        note: String(result.errors?.[0]?.error || 'Comprobante rechazado por Contabilidad.').slice(0, 450),
+        note: String(result.errors?.[0]?.error || result.error || 'Comprobante rechazado por Contabilidad.').slice(0, 450),
         receipt: { txCode: trim(result.txCode) },
       }
     }
-    if (result.success !== true || result.successRows !== 1 || result.failedRows !== 0) return unknown
+    if (result.success !== true || result.successRows !== 1 || result.failedRows !== 0)
+      return {
+        phase: 'UNKNOWN',
+        note:
+          (serverDetail
+            ? `KOREX Contabilidad: ${serverDetail}. `
+            : 'Resultado incompleto de KOREX Contabilidad. ') +
+          `Referencia: ${v.reference}.`,
+      }
     const a = result.receipt
     if (
       a?.status === 'POSTED' &&
@@ -294,8 +458,18 @@ export async function transmit(
       note: 'Lote aceptado. Verifique el número y el estado del comprobante en Contabilidad.',
       receipt: { txCode: trim(result.txCode) },
     }
-  } catch {
-    return unknown
+  } catch (err: any) {
+    const code = err?.cause?.code || ''
+    const reason =
+      err?.name === 'TimeoutError'
+        ? 'Tiempo de espera agotado al contactar KOREX Contabilidad.'
+        : code === 'ECONNREFUSED'
+          ? 'Conexión rechazada (verifique que KOREX Contabilidad esté encendido).'
+          : err?.message || 'Error de red al contactar KOREX Contabilidad.'
+    return {
+      phase: 'UNKNOWN',
+      note: `${reason} Referencia: ${v.reference}.`,
+    }
   }
 }
 
@@ -344,22 +518,35 @@ export async function queryCatalog(
       method: 'POST',
       body: data,
       headers: { 'Content-Type': 'application/json', 'x-korex-signature': signature },
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(15000),
       redirect: 'error',
       cache: 'no-store',
     })
+    let result: any = null
+    try {
+      result = await response.json()
+    } catch {
+      result = null
+    }
+    const serverDetail = String(result?.error || result?.message || '').trim()
     if (response.status === 401 || response.status === 403)
-      throw new PostingError('KOREX rechazó la consulta. Revise la empresa y los datos de integración.')
-    const result = await response.json()
-    const items: CatalogItem[] = kind === 'account' ? result.accounts : result.items
+      throw new PostingError(
+        `KOREX rechazó la consulta (HTTP ${response.status})` +
+          (serverDetail ? `: ${serverDetail}` : '. Revise la empresa, el usuario y el origen.'),
+      )
+    const items: CatalogItem[] = kind === 'account' ? result?.accounts : result?.items
     if (
       !response.ok ||
-      !result.success ||
-      result.companyId !== companyId ||
+      !result?.success ||
+      result?.companyId !== companyId ||
       !Array.isArray(items) ||
-      (result.eventType !== eventType && !(kind === 'account' && !result.eventType))
+      (result?.eventType !== eventType && !(kind === 'account' && !result?.eventType))
     )
-      throw new PostingError(result.error || 'No se pudo verificar el catálogo en KOREX.')
+      throw new PostingError(
+        serverDetail
+          ? `KOREX Contabilidad (HTTP ${response.status}): ${serverDetail}`
+          : `No se pudo verificar el catálogo en KOREX (HTTP ${response.status}).`,
+      )
     const max = kind === 'thirdParty' ? 50 : kind === 'document' ? 20 : 30
     if (
       !items.every(
@@ -369,9 +556,14 @@ export async function queryCatalog(
     )
       throw new PostingError('Respuesta de catálogo inválida.')
     return { items, more: result.more === true }
-  } catch (e) {
+  } catch (e: any) {
     if (e instanceof PostingError) throw e
-    throw new PostingError('No se pudo contactar el catálogo de KOREX. Vuelva a intentar.')
+    const code = e?.cause?.code || ''
+    if (e?.name === 'TimeoutError')
+      throw new PostingError('Tiempo de espera agotado al consultar el catálogo de KOREX Contabilidad.')
+    if (code === 'ECONNREFUSED')
+      throw new PostingError('No se pudo conectar con KOREX Contabilidad (conexión rechazada). Verifique que esté encendido.')
+    throw new PostingError('No se pudo contactar el catálogo de KOREX. ' + (e?.message || 'Vuelva a intentar.'))
   }
 }
 export async function planAccounts(
@@ -381,4 +573,40 @@ export async function planAccounts(
 ) {
   const { items, more } = await queryCatalog(dest, companyId, filter, 'account')
   return { accounts: items, more }
+}
+
+/**
+ * Valida en vivo las cuentas, terceros, centros de costo y tipo de comprobante
+ * de un comprobante contra los catálogos activos de KOREX Contabilidad.
+ */
+export async function validateVoucherAgainstCatalog(
+  dest: ReturnType<typeof destination>,
+  voucher: Voucher,
+): Promise<string[]> {
+  const errs: string[] = []
+  if (!voucher.company || voucher.company <= 0) return errs
+
+  const checkCodes = async (kind: CatalogKind, rawCodes: string[], label: string) => {
+    const unique = [...new Set(rawCodes.map((c) => trim(c)).filter(Boolean))]
+    if (!unique.length) return
+    for (let i = 0; i < unique.length; i += 100) {
+      const batch = unique.slice(i, i + 100)
+      const { items } = await queryCatalog(dest, voucher.company, { codes: batch }, kind)
+      const found = new Set(items.map((it) => trim(it.code)))
+      const missing = batch.filter((c) => !found.has(c))
+      if (missing.length) {
+        errs.push(`${label} en KOREX Contabilidad: ${missing.join(', ')}.`)
+      }
+    }
+  }
+
+  try {
+    await checkCodes('document', [voucher.document], 'Tipo de comprobante inactivo, inexistente o sin numeración automática')
+    await checkCodes('account', voucher.lines.map((l) => l.account), 'Cuenta(s) contable(s) inexistente(s), inactiva(s) o sin movimiento')
+    await checkCodes('thirdParty', voucher.lines.map((l) => l.thirdParty), 'Tercero(s) no registrado(s) o inactivo(s)')
+    await checkCodes('center', voucher.lines.map((l) => l.center), 'Centro(s) de costo inexistente(s) o inactivo(s)')
+  } catch (e: any) {
+    errs.push('Validación en vivo con KOREX Contabilidad: ' + (e?.message || 'No fue posible consultar el catálogo.'))
+  }
+  return errs
 }

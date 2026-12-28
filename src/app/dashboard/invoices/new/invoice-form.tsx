@@ -14,6 +14,7 @@ import SearchBookingModal from './SearchBookingModal';
 import { CreditCard } from 'lucide-react';
 import { norm, validateSelection, validatePassengerMix } from '@/lib/booking-rules';
 import { useUnsavedChanges, preventImplicitFormSubmit } from '@/context/UnsavedChangesContext';
+import AccountingVoucherPreviewModal, { type AccountingVoucherPreviewData } from '@/components/AccountingVoucherPreviewModal';
 
 
 interface InvoiceFormData {
@@ -149,6 +150,9 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
         observations: ''
     })
     const [saving, setSaving] = useState(false)
+    const [accountingPreviewOpen, setAccountingPreviewOpen] = useState(false)
+    const [accountingPreviewData, setAccountingPreviewData] = useState<AccountingVoucherPreviewData | null>(null)
+    const [pendingDownloadPdf, setPendingDownloadPdf] = useState(false)
     const [isGlobalPaymentOpen, setIsGlobalPaymentOpen] = useState(false)
     const [isSearchBookingOpen, setIsSearchBookingOpen] = useState(false)
     const [attachments, setAttachments] = useState<any[]>([])
@@ -877,37 +881,14 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
         const selectedClient = data?.clients?.find((c: any) => String(c.id) === String(formData.clientId));
 
         // Validación de variables adicionales obligatorias del cliente para facturas
-        let clientMandatoryIds: any[] = [];
-        if (selectedClient?.mandatoryVariables) {
-            let mv = selectedClient.mandatoryVariables;
-            if (typeof mv === 'string') {
-                try { mv = JSON.parse(mv); } catch (e) {}
+        const mandatoryError = getMandatoryVariablesError(selectedClient);
+        if (mandatoryError) {
+            alert(mandatoryError);
+            setSaving(false);
+            if (printWindow) {
+                try { printWindow.close(); } catch (e) {}
             }
-            if (Array.isArray(mv)) {
-                clientMandatoryIds = [];
-            } else if (mv && typeof mv === 'object') {
-                clientMandatoryIds = Array.isArray(mv.invoice) ? mv.invoice : (Array.isArray(mv.invoices) ? mv.invoices : []);
-            }
-        }
-
-        if (clientMandatoryIds.length > 0) {
-            for (let i = 0; i < (formData.items || []).length; i++) {
-                const item = formData.items[i];
-                const prodName = data?.products?.find((p: any) => String(p.id) === String(item.productId))?.description || `Producto #${i + 1}`;
-                for (const reqVarId of clientMandatoryIds) {
-                    const vMaster = (data?.variables || []).find((v: any) => String(v.id) === String(reqVarId) || String(v.code) === String(reqVarId));
-                    const varName = vMaster?.name || `Variable #${reqVarId}`;
-                    const assigned = (item.variables || []).find((v: any) => String(v.masterVariableId) === String(vMaster?.id || reqVarId));
-                    if (!assigned || !assigned.value || !assigned.value.trim()) {
-                        alert(`ERROR: El cliente requiere completar la variable adicional "${varName}" en el producto "${prodName}".`);
-                        setSaving(false);
-                        if (printWindow) {
-                            try { printWindow.close(); } catch (e) {}
-                        }
-                        return false;
-                    }
-                }
-            }
+            return false;
         }
 
         try {
@@ -1069,8 +1050,102 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
         }
     }
 
+    const getMandatoryVariablesError = (selectedClient: any): string | null => {
+        let clientMandatoryIds: any[] = [];
+        if (selectedClient?.mandatoryVariables) {
+            let mv = selectedClient.mandatoryVariables;
+            if (typeof mv === 'string') {
+                try { mv = JSON.parse(mv); } catch (e) {}
+            }
+            if (Array.isArray(mv)) {
+                clientMandatoryIds = mv;
+            } else if (mv && typeof mv === 'object') {
+                clientMandatoryIds = Array.isArray(mv.invoice)
+                    ? mv.invoice
+                    : (Array.isArray(mv.invoices) ? mv.invoices : []);
+            }
+        }
+        if (clientMandatoryIds.length === 0) return null;
+        for (let i = 0; i < (formData.items || []).length; i++) {
+            const item = formData.items[i];
+            const prodName = data?.products?.find((p: any) => String(p.id) === String(item.productId))?.description || `Producto #${i + 1}`;
+            for (const reqVarId of clientMandatoryIds) {
+                const vMaster = (data?.variables || []).find((v: any) => String(v.id) === String(reqVarId) || String(v.code) === String(reqVarId));
+                const varName = vMaster?.name || vMaster?.code || `Variable #${reqVarId}`;
+                const assigned = (item.variables || []).find((v: any) => String(v.masterVariableId) === String(vMaster?.id || reqVarId));
+                if (!assigned || !assigned.value || !String(assigned.value).trim()) {
+                    return `ERROR: El cliente requiere completar la variable adicional "${varName}" en el producto "${prodName}" antes de generar la factura.`;
+                }
+            }
+        }
+        return null;
+    };
+
     const handleSave = async (e: React.FormEvent, downloadPdf = false) => {
         e.preventDefault();
+        const selectedClient = data?.clients?.find((c: any) => String(c.id) === String(formData.clientId));
+        const mandatoryError = getMandatoryVariablesError(selectedClient);
+        if (mandatoryError) {
+            alert(mandatoryError);
+            return;
+        }
+        if (!invoiceId && formData.items.length > 0 && formData.clientId) {
+            try {
+                const loggedUser = JSON.parse(localStorage.getItem('user') || '{}');
+                if (loggedUser?.id && Number(loggedUser.id) > 0) {
+                    const draft = {
+                        clientId: formData.clientId || null,
+                        branchId: formData.branchId || null,
+                        implantId: formData.implantId || null,
+                        date: formData.date,
+                        currency: formData.currency,
+                        totalAmount: total,
+                        chargesAndTaxes: formData.chargesAndTaxes || 0,
+                        items: formData.items.map(item => {
+                            const taxes: any[] = [];
+                            if (item.mainTaxId) {
+                                taxes.push({ chargeAndTaxId: item.mainTaxId, explicitAmount: item.price * item.quantity, isMain: true });
+                            }
+                            (item.appliedTaxes || []).forEach(t => {
+                                const taxId = t.id || (t as any).chargeAndTaxId;
+                                if (taxId && taxId !== item.mainTaxId) {
+                                    taxes.push({ chargeAndTaxId: taxId, explicitAmount: t.amount, name: (t as any).name });
+                                }
+                            });
+                            return {
+                                productId: item.productId || null,
+                                providerId: item.providerId || null,
+                                mainTaxId: item.mainTaxId || null,
+                                descripcion: item.descripcion || null,
+                                ticketCode: item.ticketCode || null,
+                                quantity: item.quantity,
+                                price: item.price,
+                                appliedTaxes: taxes,
+                            };
+                        }),
+                    };
+                    const pRes = await fetch('/api/accounting', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-User-Id': String(loggedUser.id),
+                        },
+                        body: JSON.stringify({ action: 'previewDraft', draft }),
+                    });
+                    if (pRes.ok) {
+                        const pData: AccountingVoucherPreviewData = await pRes.json();
+                        if (pData?.enabled) {
+                            setPendingDownloadPdf(downloadPdf);
+                            setAccountingPreviewData(pData);
+                            setAccountingPreviewOpen(true);
+                            return;
+                        }
+                    }
+                }
+            } catch (previewErr) {
+                console.warn('Error en prevalidación contable:', previewErr);
+            }
+        }
         await executeSave(downloadPdf, false);
     }
 
@@ -3506,6 +3581,20 @@ export default function InvoiceForm({ invoiceId, quotationId, initialData, onCan
                     </div>
                 )}
             </AnimatePresence>
+
+            <AccountingVoucherPreviewModal
+                open={accountingPreviewOpen}
+                data={accountingPreviewData}
+                saving={saving}
+                onCancel={() => {
+                    setAccountingPreviewOpen(false);
+                    setAccountingPreviewData(null);
+                }}
+                onConfirm={async () => {
+                    setAccountingPreviewOpen(false);
+                    await executeSave(pendingDownloadPdf, false);
+                }}
+            />
         </>
     )
 }

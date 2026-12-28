@@ -5,6 +5,7 @@ import ScreenHelp from '@/components/ScreenHelp'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useUnsavedChanges, preventImplicitFormSubmit } from '@/context/UnsavedChangesContext'
 import { ACCOUNTING_SYSTEM_PARAM_CODE, ACCOUNTING_SYSTEM_OPTIONS, getAccountingSystemFromParams, getAccountingSystemLabel } from '@/lib/accounting-system'
+import { AccountingCatalogInput } from '@/components/AccountingCatalogInput'
 import {
     Settings,
     Users,
@@ -48,7 +49,7 @@ import RoleManagerTab from '@/components/RoleManagerTab'
 import LicenseStatusCard from '@/components/LicenseStatusCard'
 import { AdministrativeFeeTab } from '@/components/AdministrativeFeeTab'
 import { AutoProductRulesTab } from '@/components/AutoProductRulesTab'
-import AccountingClassificationsTab from '@/components/AccountingClassificationsTab'
+import AccountingClassificationsTab, { type ClassificationActions } from '@/components/AccountingClassificationsTab'
 import ZeusExportConfigTab from '@/components/ZeusExportConfigTab'
 import ErrorDiagnosticModal, { DiagnosticErrorData } from '@/components/ErrorDiagnosticModal'
 import { isSuperAdminRole } from '@/lib/permissions'
@@ -140,6 +141,7 @@ export default function SettingsPage() {
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [submitting, setSubmitting] = useState(false)
     const [uploading, setUploading] = useState(false)
+    const classificationRef = useRef<ClassificationActions>(null)
     const fileInputRef = React.useRef<HTMLInputElement>(null)
 
     const [currentUserRole, setCurrentUserRole] = useState<string>('')
@@ -1162,6 +1164,10 @@ export default function SettingsPage() {
     );
 
     const handleOpenModal = (item?: any) => {
+        if (activeTab === 'clasificaciones-contables' && !item) {
+            classificationRef.current?.openNew()
+            return
+        }
         fetchLookupData(activeTab);
         if (item) {
             if (activeTab === 'combos' && item.products) {
@@ -2047,7 +2053,7 @@ export default function SettingsPage() {
                     </div>
                 ) : activeTab === 'clasificaciones-contables' ? (
                     <div className="p-0">
-                        <AccountingClassificationsTab />
+                        <AccountingClassificationsTab ref={classificationRef} />
                     </div>
                 ) : activeTab === 'parametros' && paramSubTab === 'zeus_textos' ? (
                     <div className="p-8">
@@ -3133,6 +3139,13 @@ export default function SettingsPage() {
                                                 Ingresa los códigos de impuestos de tiquetes/reservas GDS (Amadeus/Sabre) que deben mapearse automáticamente a este impuesto del sistema. Si un código GDS no se encuentra mapeado, se sumará automáticamente bajo el impuesto <strong>OTR</strong>.
                                             </p>
                                         </div>
+
+                                        <div className="p-4 bg-violet-50/60 dark:bg-violet-900/10 border border-violet-200 dark:border-violet-800/40 rounded-2xl space-y-2">
+                                            <AccountingCatalogInput kind="account" label="Cuenta Contable (Prevalece sobre conceptos y plantillas)" value={formData.accountingAccount || ''} onChange={(v: string) => setFormData({ ...formData, accountingAccount: v })} placeholder="Ej. 240805 / 414505 (Opcional)" />
+                                            <p className="text-[11px] text-zinc-500 pl-1">
+                                                Si se configura una cuenta contable aquí, el valor de este cargo o impuesto <strong>siempre</strong> se contabilizará en esta cuenta, prevaleciendo sobre la cuenta del concepto, producto, clasificación o plantilla.
+                                            </p>
+                                        </div>
                                     </>
                                 ) : activeTab === 'vendedores' || activeTab === 'tiqueteadores' ? (
                                     <>
@@ -3163,7 +3176,7 @@ export default function SettingsPage() {
                                     <>
                                         <Input label="Código Único" value={formData.code || ''} onChange={(v: string) => setFormData({ ...formData, code: v })} required placeholder="Ej. BOG-01" />
                                         <Input label="Nombre / Descripción" value={formData.name || ''} onChange={(v: string) => setFormData({ ...formData, name: v })} required placeholder="Ej. Sede Norte Bogotá" />
-                                        <Input label="Centro de Costos Contable" value={formData.costCenter || ''} onChange={(v: string) => setFormData({ ...formData, costCenter: v })} placeholder="Ej. CC-BOG-01 (Opcional — hereda de la sucursal si se deja vacío)" />
+                                        <AccountingCatalogInput kind="center" label="Centro de Costos Contable" value={formData.costCenter || ''} onChange={(v: string) => setFormData({ ...formData, costCenter: v })} placeholder="Ej. CC-BOG-01 (Opcional — hereda de la sucursal si se deja vacío)" />
                                         <div className="space-y-2">
                                             <label className="text-xs font-black text-zinc-400 uppercase tracking-widest pl-1">Sucursal Asociada</label>
                                             <SearchSelect
@@ -3523,10 +3536,26 @@ export default function SettingsPage() {
                                     <>
                                         {activeTab === 'clientes' || activeTab === 'proveedores' ? (
                                             <>
-                                                {activeTab === 'clientes' && <Input label="Documento / NIT" value={formData.document || ''} onChange={(v: string) => setFormData({ ...formData, document: v })} required placeholder="No. de Documento" />}
+                                                {activeTab === 'clientes' && (
+                                                    <AccountingCatalogInput
+                                                        kind="thirdParty"
+                                                        label="Documento / NIT"
+                                                        value={formData.document || ''}
+                                                        onChange={(v: string) => setFormData({ ...formData, document: v })}
+                                                        onSelectItem={(item) => setFormData((prev: any) => ({ ...prev, document: item.code, name: prev.name || item.name }))}
+                                                        placeholder="No. de Documento"
+                                                    />
+                                                )}
                                                 {activeTab === 'proveedores' && (
                                                      <>
-                                                         <Input label="Código del Proveedor" value={formData.code || ''} onChange={(v: string) => setFormData({ ...formData, code: v })} placeholder="Ej. AMADEUS" />
+                                                         <AccountingCatalogInput
+                                                             kind="thirdParty"
+                                                             label="Código / NIT del Proveedor"
+                                                             value={formData.code || ''}
+                                                             onChange={(v: string) => setFormData({ ...formData, code: v })}
+                                                             onSelectItem={(item) => setFormData((prev: any) => ({ ...prev, code: item.code, name: prev.name || item.name }))}
+                                                             placeholder="Ej. 890100577 / AMADEUS"
+                                                         />
                                                          <div>
                                                              <label className="text-xs font-black text-zinc-400 uppercase tracking-widest pl-1">Tipo de Proveedor</label>
                                                              <select
@@ -3563,7 +3592,7 @@ export default function SettingsPage() {
                                                     <Input label="Email de Contacto" value={formData.email || ''} onChange={(v: string) => setFormData({ ...formData, email: v })} type="email" placeholder="Opcional" />
                                                     <Input label="Teléfono / Contacto" value={formData.contactInfo || formData.phone || ''} onChange={(v: string) => setFormData({ ...formData, contactInfo: v, phone: v })} placeholder="Opcional" />
                                                 </div>
-                                                <Input label={activeTab === 'clientes' ? 'Cuenta Contable (Cuenta por Cobrar)' : 'Cuenta Contable (Cuenta por Pagar)'} value={formData.accountingAccount || ''} onChange={(v: string) => setFormData({ ...formData, accountingAccount: v })} placeholder={activeTab === 'clientes' ? 'Ej. 130505 (Opcional — si se deja vacío usa la predeterminada)' : 'Ej. 220505 / 281505 (Opcional)'} />
+                                                <AccountingCatalogInput kind="account" label={activeTab === 'clientes' ? 'Cuenta Contable (Cuenta por Cobrar)' : 'Cuenta Contable (Cuenta por Pagar)'} value={formData.accountingAccount || ''} onChange={(v: string) => setFormData({ ...formData, accountingAccount: v })} placeholder={activeTab === 'clientes' ? 'Ej. 130505 (Opcional — si se deja vacío usa la predeterminada)' : 'Ej. 220505 / 281505 (Opcional)'} />
                                                 {activeTab === 'clientes' && <Input label="Dirección" value={formData.address || ''} onChange={(v: string) => setFormData({ ...formData, address: v })} placeholder="Opcional" />}
                                                 {activeTab === 'clientes' && (
                                                     <div className="grid grid-cols-2 gap-4">
@@ -3745,9 +3774,9 @@ export default function SettingsPage() {
                                                         </select>
                                                     </div>
                                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                                        <Input label="Cuenta de Ingreso" value={formData.incomeAccount || ''} onChange={(v: string) => setFormData({ ...formData, incomeAccount: v })} placeholder="Ej. 415595" />
-                                                        <Input label="Cuenta de Costo" value={formData.costAccount || ''} onChange={(v: string) => setFormData({ ...formData, costAccount: v })} placeholder="Ej. 615595" />
-                                                        <Input label="Cuenta de Terceros" value={formData.thirdPartyAccount || ''} onChange={(v: string) => setFormData({ ...formData, thirdPartyAccount: v })} placeholder="Ej. 281505" />
+                                                        <AccountingCatalogInput kind="account" label="Cuenta de Ingreso" value={formData.incomeAccount || ''} onChange={(v: string) => setFormData({ ...formData, incomeAccount: v })} placeholder="Ej. 415595" />
+                                                        <AccountingCatalogInput kind="account" label="Cuenta de Costo" value={formData.costAccount || ''} onChange={(v: string) => setFormData({ ...formData, costAccount: v })} placeholder="Ej. 615595" />
+                                                        <AccountingCatalogInput kind="account" label="Cuenta de Terceros" value={formData.thirdPartyAccount || ''} onChange={(v: string) => setFormData({ ...formData, thirdPartyAccount: v })} placeholder="Ej. 281505" />
                                                     </div>
                                                     <p className="text-[10px] text-zinc-500 dark:text-zinc-400 italic">
                                                         Opcional. Si no se define una regla específica en la plantilla contable, el motor utilizará esta clasificación y cuentas al generar el comprobante.
@@ -4636,7 +4665,7 @@ export default function SettingsPage() {
                                             <Input label="Nombre / Descripción" value={formData.name || ''} onChange={(v: string) => setFormData({ ...formData, name: v })} required placeholder="Ej. Sede Norte Bogotá" />
                                             {activeTab === 'sucursales' && (
                                                 <>
-                                                    <Input label="Centro de Costos Contable" value={formData.costCenter || ''} onChange={(v: string) => setFormData({ ...formData, costCenter: v })} placeholder="Ej. CC-01 (Opcional)" />
+                                                    <AccountingCatalogInput kind="center" label="Centro de Costos Contable" value={formData.costCenter || ''} onChange={(v: string) => setFormData({ ...formData, costCenter: v })} placeholder="Ej. CC-01 (Opcional)" />
                                                     <div className="space-y-2 mt-4">
                                                         <label className="text-xs font-black text-zinc-400 uppercase tracking-widest pl-1">Logo de Sucursal (Opcional)</label>
                                                         <div className="flex items-center gap-4">

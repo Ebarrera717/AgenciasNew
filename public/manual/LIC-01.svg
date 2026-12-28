@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="566" viewBox="0 0 600 283" font-family="Arial, sans-serif">
+<rect width="600" height="283" fill="#f1f6ff"/>
+<rect width="600" height="47" fill="#173769"/>
+<text x="20" y="30" font-size="18" font-weight="bold" fill="white">Licencia de la agencia</text>
+<text x="580" y="29" text-anchor="end" font-size="11" fill="#dbeafe">KOREX  /  LIC-01</text>
+<path d="M30 91V235" stroke="#9db4d5" stroke-width="2" stroke-dasharray="4 4"/>
+<g transform="translate(82 60)">
+<rect width="502" height="62" rx="9" fill="white" stroke="#cbd9ec"/>
+<rect x="12" y="13" width="4" height="36" rx="2" fill="#2563eb"/>
+<text x="26" y="25" font-weight="bold" font-size="15" fill="#142f55">Contrato</text>
+<text x="26" y="45" font-size="12" fill="#374d68">Contrasta la razón social y el NIT.</text>
+<rect x="365" y="17" width="126" height="28" rx="14" fill="#e9f0ff"/>
+<text x="428" y="35" text-anchor="middle" font-size="11" font-weight="bold" fill="#204da5">Proveedor</text>
+</g>
+<g transform="translate(82 132)">
+<rect width="502" height="62" rx="9" fill="white" stroke="#cbd9ec"/>
+<rect x="12" y="13" width="4" height="36" rx="2" fill="#2563eb"/>
+<text x="26" y="25" font-weight="bold" font-size="15" fill="#142f55">Vigencia</text>
+<text x="26" y="45" font-size="12" fill="#374d68">Verifica la fecha final acordada.</text>
+<rect x="365" y="17" width="126" height="28" rx="14" fill="#e9f0ff"/>
+<text x="428" y="35" text-anchor="middle" font-size="11" font-weight="bold" fill="#204da5">Fecha de corte</text>
+</g>
+<g transform="translate(82 204)">
+<rect width="502" height="62" rx="9" fill="white" stroke="#cbd9ec"/>
+<rect x="12" y="13" width="4" height="36" rx="2" fill="#0d9488"/>
+<text x="26" y="25" font-weight="bold" font-size="15" fill="#142f55">Certificado</text>
+<text x="26" y="45" font-size="12" fill="#374d68">Entrega la clave al contacto autorizado.</text>
+<rect x="365" y="17" width="126" height="28" rx="14" fill="#cef5ea"/>
+<text x="428" y="35" text-anchor="middle" font-size="11" font-weight="bold" fill="#115e59">Canal privado</text>
+</g>
+</svg>

@@ -118,6 +118,11 @@ export async function GET(req: NextRequest) {
                         INSERT INTO dbo.[SystemParameter] ([code], [name], [value])
                         VALUES (N'MonedaDefecto', N'Código de moneda por defecto para nuevas facturas y cotizaciones (ej. COP, USD, EUR)', N'COP');
                     END;
+                    IF NOT EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE [code] = N'VALIDAR_COMPROBANTE_ANTES_FACTURAR')
+                    BEGIN
+                        INSERT INTO dbo.[SystemParameter] ([code], [name], [value])
+                        VALUES (N'VALIDAR_COMPROBANTE_ANTES_FACTURAR', N'Validar y previsualizar el comprobante contable antes de generar la factura (1: Encendido, 0: Apagado)', N'0');
+                    END;
                 `);
                 const res = await pool.request().query(`
                     SELECT [id], [code], [name], [value]
@@ -139,7 +144,8 @@ export async function GET(req: NextRequest) {
                 ('ValidarVendedorAsociadoClienteCotizaciones', 'Controla que el vendedor utilizado en las cotizaciones corresponda exclusivamente al vendedor asociado al cliente seleccionado, impidiendo su modificación manual.', '0'),
                 ('SISTEMA_CONTABLE', 'Sistema de Interfase Contable (NINGUNA / ZEUS / KOREX_CONTABILIDAD)', 'NINGUNA'),
                 ('MOSTRAR_COMBOS_VENTA', 'Mostrar sección de Combos de Venta en Cotizaciones y Facturación (1: Sí, 0: No)', '1'),
-                ('MonedaDefecto', 'Código de moneda por defecto para nuevas facturas y cotizaciones (ej. COP, USD, EUR)', 'COP')
+                ('MonedaDefecto', 'Código de moneda por defecto para nuevas facturas y cotizaciones (ej. COP, USD, EUR)', 'COP'),
+                ('VALIDAR_COMPROBANTE_ANTES_FACTURAR', 'Validar y previsualizar el comprobante contable antes de generar la factura (1: Encendido, 0: Apagado)', '0')
             ON CONFLICT (code) DO NOTHING;
         `).catch(() => {});
         const parameters = await prisma.$queryRawUnsafe<any[]>(`SELECT * FROM public.fnParameterListar()`)

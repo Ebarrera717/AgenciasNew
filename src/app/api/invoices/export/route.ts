@@ -37,6 +37,33 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ message: 'No valid invoice IDs provided' }, { status: 400 });
         }
 
+        // Regla estricta de destino único: si SISTEMA_CONTABLE es KOREX_CONTABILIDAD,
+        // impedir cualquier exportación hacia Zeus ERP.
+        try {
+            let activeSystem = '';
+            if (isSQLServerMode()) {
+                const sysPool = await getSQLServerConnection();
+                const sysRes = await sysPool.request().query(`SELECT TOP 1 [value] FROM dbo.[SystemParameter] WHERE UPPER([code]) = N'SISTEMA_CONTABLE'`);
+                await sysPool.close();
+                activeSystem = String(sysRes.recordset?.[0]?.value || '').trim().toUpperCase();
+            } else {
+                const sysRows = await executePostgresQuery(`SELECT value FROM public."SystemParameter" WHERE UPPER(code) = 'SISTEMA_CONTABLE' LIMIT 1`);
+                activeSystem = String(sysRows?.[0]?.value || '').trim().toUpperCase();
+            }
+            if (activeSystem === 'KOREX_CONTABILIDAD') {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: 'El sistema está configurado para KOREX Contabilidad (SISTEMA_CONTABLE = KOREX_CONTABILIDAD). La exportación a Zeus ERP está deshabilitada; contabilice las facturas desde el módulo Contabilidad.',
+                        traceCode,
+                    },
+                    { status: 409 },
+                );
+            }
+        } catch (sysErr: any) {
+            console.warn('[EXPORT_API] No se pudo verificar SISTEMA_CONTABLE:', sysErr?.message);
+        }
+
         const { protectedInvoice } = await import('@/lib/accounting/service')
         if (await protectedInvoice(idArray)) {
             return NextResponse.json({ message: 'El lote incluye facturas asignadas a KOREX Contabilidad. Retírelas antes de exportar.' }, { status: 409 })

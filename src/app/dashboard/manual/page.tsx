@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import type { ManualModule, ManualProcedure } from '@/data/manual/modules'
-import { MarkedScreen, annotations } from './marked-screen'
+import { MarkedScreen, annotations, captures, diagrams, imageSource } from './marked-screen'
 
 const sections: Record<string, string> = {
   inicio: 'Primeros pasos',
@@ -31,6 +31,7 @@ const sections: Record<string, string> = {
   licensing: 'Licencias',
 }
 const covers: Record<string, string> = {
+  ...Object.fromEntries(Object.keys(diagrams).map(code => [code, code])),
   'COT-01': 'quotations-history',
   'COT-02': 'quotations-new',
   'FAC-01': 'invoices-new',
@@ -355,7 +356,7 @@ export default function ManualInteractivoPage() {
                       >
                         <div className="h-32 overflow-hidden border-b border-zinc-200 bg-zinc-50">
                           <img
-                            src={'/manual/' + cover(m, p) + '.webp'}
+                            src={imageSource(cover(m, p))}
                             className="h-full w-full object-cover object-top"
                             alt=""
                           />
@@ -414,6 +415,7 @@ function Article({
 }) {
   const [done, mark] = useState<number[]>([])
   const file = cover(m, p)
+  const capture = captures[p.code || '']
   const route = heading(m)
   const tab = (
     {
@@ -549,7 +551,10 @@ function Article({
                     )}
                   </div>
                 </div>
-                {picture && <Figure file={picture} caption={step.caption || 'Vista de ' + where + '.'} />}
+                {capture?.step === i + 1 && (
+                  <Figure file={'app-' + p.code} caption={capture.caption} />
+                )}
+                {picture && <Figure file={picture} caption={step.caption || (diagrams[picture] ? 'Esquema del procedimiento · ' + p.name : 'Vista de ' + where + '.')} />}
                 <label
                   className={
                     'mt-4 inline-flex cursor-pointer items-center gap-2 text-sm font-semibold print:hidden ' +

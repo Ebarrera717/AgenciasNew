@@ -45,7 +45,17 @@ if (!envMap.has('PORT')) envMap.set('PORT', '3001');
 if (!envMap.has('NEXTAUTH_SECRET')) envMap.set('NEXTAUTH_SECRET', 'KorexProductionSecretKey2024_Security');
 if (!envMap.has('LICENSE_SECRET')) envMap.set('LICENSE_SECRET', 'Korex_Master_License_Secret_Key_2026_Secure');
 
-// Reconstruir .env preservando estructura
+const CORE_KEYS = new Set([
+    'DATABASE_PROVIDER',
+    'DATABASE_URL',
+    'DATABASE_URL_SQLSERVER',
+    'DATABASE_URL_POSTGRES',
+    'NEXTAUTH_SECRET',
+    'LICENSE_SECRET',
+    'PORT'
+]);
+
+// Reconstruir .env preservando estructura y todas las variables adicionales (ej. KOREX_*)
 let outLines = [
     '# ============================================================================',
     '# KOREX - AGENCIASNEW - CONFIGURACION OFICIAL DEL SISTEMA',
@@ -61,6 +71,15 @@ let outLines = [
     `PORT="${envMap.get('PORT')}"`,
     ''
 ];
+
+const extraEntries = [...envMap.entries()].filter(([k]) => !CORE_KEYS.has(k));
+if (extraEntries.length > 0) {
+    outLines.push('# Variables adicionales preservadas (Integraciones / KOREX Contabilidad)');
+    for (const [k, v] of extraEntries) {
+        outLines.push(`${k}="${v}"`);
+    }
+    outLines.push('');
+}
 
 fs.writeFileSync(envPath, outLines.join('\n'), 'utf8');
 console.log(`✅ Motor activo actualizado a [${provider.toUpperCase()}] sin alterar credenciales.`);

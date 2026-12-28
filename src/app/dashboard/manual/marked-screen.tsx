@@ -29,13 +29,137 @@ for(const [id,[x,y]] of Object.entries(positions)){
 }
 marks['MAE-30']=[[70,275,70,242,'Elige Tarifa Admin en el menú de Configuración.']]
 marks['MAE-31']=[[163,275,163,242,'Elige Productos Automáticos en el menú de Configuración.']]
+export const diagrams: Record<string,string[]> = {
+ 'GUI-01': ["Ayuda en la pantalla","Buscar en el manual","Volver al formulario"],
+ 'LIC-01': ["Contrato","Vigencia","Certificado"],
+ 'MAE-32': ["Clasificación de tarifas","Cuentas asociadas","Asignar a seleccionados"],
+ 'SQL-01': ["Respaldo de origen","Base de destino","Aplicativo"],
+ 'SQL-02': ["Origen en PostgreSQL","Destino en SQL Server","Control de resultados"],
+ 'SQL-03': ["Preparar el paquete","Aplicar en una copia","Repetir y comparar"],
+ 'VAR-01': ["Variable en KOREX","Catálogo de referencia","Revisión previa"],
+ 'PERF-01': ["Medición inicial","Diagnóstico","Nueva medición"],
+ 'EXEC-01': ["Tarea programada","Informe de diagnóstico","Comprobación final"],
+ 'GOV-01': ["Entorno local","Carpeta de entrega","Prueba aislada"],
+ 'SEC-01': ["Parámetro del sistema","Configuración local","Conexión de prueba"],
+}
+for(const [code, labels] of Object.entries(diagrams)) {
+ marks[code]=labels.map((label,i):Mark=>[30,91+72*i,81,91+72*i,label])
+}
+// Las capturas complementan el esquema en el paso que se realiza dentro del aplicativo.
+export const captures: Record<string, { step: number; height: number; caption: string; marks: Mark[] }> = {
+  'GUI-01': {
+    step: 2, height: 286,
+    caption: 'El índice del Manual Operativo permite buscar por tarea o por módulo.',
+    marks: [
+      [440,13,482,13,"Abre la ayuda de la pantalla."],
+      [348,71,348,89,"Escribe la tarea que quieres consultar."],
+      [259,177,217,180,"Elige un módulo para limitar los resultados."],
+    ],
+  },
+  'VAR-01': {
+    step: 1, height: 557.14,
+    caption: 'Configuración → Variables Adic. → Nueva Variable. El código permite identificar la correspondencia.',
+    marks: [
+      [53,212,101,212,"Indica el código acordado."],
+      [547,298,499,298,"Escribe un nombre que identifique el dato."],
+      [56,368,103,368,"Marca esta opción solo si aplica a todos los clientes."],
+    ],
+  },
+  'EXEC-01': {
+    step: 3, height: 390.18,
+    caption: 'Al terminar el reinicio autorizado, abre la dirección del aplicativo y verifica el acceso.',
+    marks: [
+      [26,204,72,204,"Usa el correo de una cuenta autorizada."],
+      [350,267,306,267,"Introduce la contraseña sin compartirla."],
+      [28,313,72,313,"Inicia sesión y comprueba que abre el menú."],
+    ],
+  },
+  'PERF-01': {
+    step: 2, height: 349.38,
+    caption: 'Trazabilidad y Diagnóstico permite contrastar un evento con el informe de rendimiento. No cambies el nivel de registro para consultar.',
+    marks: [
+      [460,130,500,130,"Comprueba qué nivel de trazabilidad está activo."],
+      [78,207,78,233,"Si tienes un código de traza, búscalo aquí."],
+      [456,281,456,307,"Consulta el tiempo del evento en milisegundos."],
+    ],
+  },
+  'MAE-32': {
+    step: 2, height: 478.32,
+    caption: 'Configuración → Clasificaciones Contables. Los botones «Nueva Clasificación» del encabezado y del panel de plantillas abren este mismo formulario.',
+    marks: [
+      [34,155,69,155,"Identifica la clasificación con un código."],
+      [506,105,506,134,"Comprueba el tratamiento aprobado."],
+      [31,300,69,300,"Revisa las cuentas de ingreso, costo y terceros antes de guardar."],
+    ],
+  },
+  'LIC-01': {
+    step: 2, height: 136.82,
+    caption: 'Referencia para el proveedor. En Configuración se consulta la licencia actual antes de generar el certificado fuera del aplicativo.',
+    marks: [
+      [157,74,157,100,"Localiza la licencia de funcionamiento de la agencia."],
+      [274,78,237,104,"Revisa el estado y la fecha de vencimiento. La nueva vigencia depende del contrato."],
+    ],
+  },
+  'SQL-01': {
+    step: 3, height: 284,
+    caption: 'Después de instalar, comprueba el motor activo y abre Configuración. La restauración del respaldo se realiza en SQL Server.',
+    marks: [
+      [63,16,63,33,"Confirma que el motor activo indica SQL Server."],
+      [122,225,97,225,"Abre Configuración con una cuenta autorizada."],
+      [175,20,175,41,"Verifica que se muestre el panel del sistema."],
+    ],
+  },
+  'SQL-03': {
+    step: 2, height: 240.25,
+    caption: 'Control posterior a la actualización. Consulta un producto conocido y contrasta sus datos con la copia de prueba.',
+    marks: [
+      [92,88,117,111,"Abre Productos en Configuración."],
+      [62,189,62,210,"Busca por nombre o código."],
+      [507,186,507,208,"Incluye los inactivos si necesitas comparar el catálogo completo."],
+    ],
+  },
+  'SEC-01': {
+    step: 1, height: 331.94,
+    caption: 'Configuración → Parámetros. Busca EncriptarClaves antes de modificar su valor. Las filas con datos están ocultas.',
+    marks: [
+      [465,60,492,80,"Abre Parámetros."],
+      [239,237,210,237,"Selecciona Todos los Parámetros."],
+      [135,298,110,274,"Busca EncriptarClaves y comprueba el resultado con el administrador."],
+    ],
+  },
+  'GOV-01': {
+    step: 3, height: 218.73,
+    caption: 'Después de instalar, compara el destino de la licencia con el registrado antes de actualizar. No introduzcas una clave para esta comprobación.',
+    marks: [
+      [62,17,62,33,"Comprueba el motor activo en la barra lateral."],
+      [305,137,267,137,"Revisa el motor y la base de destino de la licencia."],
+      [503,109,538,109,"Cierra el panel con Ocultar sin modificar la licencia."],
+    ],
+  },
+  'SQL-02': {
+    step: 3, height: 153,
+    caption: 'Después de migrar, consulta documentos de muestra en el historial y compáralos con los originales. No selecciones Exportar.',
+    marks: [
+      [63,17,63,33,"Verifica que estás en el motor de destino."],
+      [118,138,97,138,"Abre Facturación y consulta el historial."],
+      [270,48,270,69,"Busca por ID o cliente para comparar el documento."],
+    ],
+  },
+}
+for (const [code, capture] of Object.entries(captures)) marks['app-' + code] = capture.marks
+
+export function imageSource(file?:string) {
+ if(!file) return undefined
+ const key=['MAE-30','MAE-31'].includes(file)?'MAE-07':file
+ return '/manual/'+key+(diagrams[file]?'.svg':'.webp')
+}
 export function annotations(file:string){return marks[file]||[]}
 
 export function MarkedScreen({file,caption,visible,zoom}:{file:string;caption:string;visible:boolean;zoom?:'fit'|'full'}){
- const height = file.startsWith('MAE-')?387:file==='plantilla'?370:
+ const height = file.startsWith('app-') ? captures[file.slice(4)].height : diagrams[file]?283:file.startsWith('MAE-')?387:file==='plantilla'?370:
  ['solicitud','asiento','corregir','reservas','alta-04','alta-07','alta-10'].includes(file)?409:283
  return <span className="relative mx-auto block" style={{width:zoom==='full'?'1380px':zoom==='fit'?'min(94vw, '+(78*600/height)+'dvh)':'100%',maxWidth:zoom?undefined:470*600/height}}>
- <img src={'/manual/'+(['MAE-30','MAE-31'].includes(file)?'MAE-07':file)+'.webp'} alt={caption} className="block h-auto w-full"/>
+ <img src={imageSource(file)} alt={caption} className="block h-auto w-full"/>
  {visible&&<svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" viewBox={'0 0 600 '+height} preserveAspectRatio="none">
  {annotations(file).map(([x,y,tx,ty],i)=>{
  const angle=Math.atan2(ty-y,tx-x)*180/Math.PI

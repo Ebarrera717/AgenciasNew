@@ -4126,6 +4126,34 @@ CREATE TRIGGER trg_prevent_comm_rev_delete BEFORE DELETE ON public."CommissionRe
 DROP TRIGGER IF EXISTS trg_prevent_comm_pay_delete ON public."CommissionPayment";
 CREATE TRIGGER trg_prevent_comm_pay_delete BEFORE DELETE ON public."CommissionPayment" FOR EACH ROW EXECUTE FUNCTION public.trg_prevent_commission_history_delete();
 
+-- Campos contables consultados por Usuarios y Productos
+ALTER TABLE public."Branch" ADD COLUMN IF NOT EXISTS "costCenter" VARCHAR(50);
+ALTER TABLE public."Implant" ADD COLUMN IF NOT EXISTS "costCenter" VARCHAR(50);
+ALTER TABLE public."Product"
+    ADD COLUMN IF NOT EXISTS "accountingTreatment" VARCHAR(20),
+    ADD COLUMN IF NOT EXISTS "incomeAccount" VARCHAR(30),
+    ADD COLUMN IF NOT EXISTS "costAccount" VARCHAR(30),
+    ADD COLUMN IF NOT EXISTS "thirdPartyAccount" VARCHAR(30);
+-- Maestro de Clasificaciones / Plantillas Contables (PostgreSQL)
+CREATE TABLE IF NOT EXISTS public."AccountingClassification" (
+    id SERIAL PRIMARY KEY,
+    code VARCHAR(40) NOT NULL UNIQUE,
+    name VARCHAR(150) NOT NULL,
+    treatment VARCHAR(20) NOT NULL DEFAULT 'OWN', -- OWN / INTERMEDIARY / MIXED
+    "incomeAccount" VARCHAR(30),
+    "costAccount" VARCHAR(30),
+    "thirdPartyAccount" VARCHAR(30),
+    description VARCHAR(300),
+    "isDefault" BOOLEAN NOT NULL DEFAULT false,
+    "isActive" BOOLEAN NOT NULL DEFAULT true,
+    "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE public."Product"
+ADD COLUMN IF NOT EXISTS "accountingClassificationId" INT;
+
+
 
 
 

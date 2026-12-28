@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { CatalogField, useCatalogNames } from './account-picker'
 import ScreenHelp from '@/components/ScreenHelp'
+import AccountingPairingCard from '@/components/AccountingPairingCard'
 import {
   BookOpen,
   CheckCircle2,
@@ -441,12 +442,20 @@ export default function Accounting() {
       </header>
       {!d && alertBox}
       {config && manage ? (
-        <Config
-          key={view.revision}
-          current={view.config}
-          busy={busy}
-          save={(cfg) => act('configure', { config: cfg })}
-        />
+        <div className="space-y-6">
+          <AccountingPairingCard
+            status={view.connectionStatus}
+            canManage={manage}
+            onConnected={() => load()}
+          />
+          <Config
+            key={view.revision}
+            current={view.config}
+            busy={busy}
+            save={(cfg) => act('configure', { config: cfg })}
+          />
+          {alertBox}
+        </div>
       ) : (
         <section className={card + ' overflow-hidden'}>
           <div className="space-y-4 p-5">

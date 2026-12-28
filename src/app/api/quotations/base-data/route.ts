@@ -6,6 +6,17 @@ export const dynamic = 'force-dynamic'
 
 export async function GET(req: NextRequest) {
     try {
+        const { syncKorexThirdPartiesIntoDb } = await import('@/lib/accounting/service');
+        const korexSync = await syncKorexThirdPartiesIntoDb('both');
+        const filterProviders = (list: any[]) =>
+            korexSync.synced
+                ? (list || []).filter((p: any) => korexSync.activeCodes.has(String(p?.code || '').trim().toUpperCase()))
+                : (list || []);
+        const filterClients = (list: any[]) =>
+            korexSync.synced
+                ? (list || []).filter((c: any) => korexSync.activeCodes.has(String(c?.document || '').trim().toUpperCase()))
+                : (list || []);
+
         if (isSQLServerMode()) {
             let pool;
             try {
@@ -21,7 +32,7 @@ export async function GET(req: NextRequest) {
                 };
 
                 const [
-                    providers, prestadoras, branches, implants, products,
+                    providersRaw, prestadoras, branches, implants, products,
                     taxes, sellers, ticketPrinters, variables, currencies,
                     creditCards, payments, quotationStates, parameters, cities
                 ] = await Promise.all([
@@ -48,7 +59,7 @@ export async function GET(req: NextRequest) {
 
                 return NextResponse.json({
                     clients: [],
-                    providers,
+                    providers: filterProviders(providersRaw),
                     prestadoras,
                     branches,
                     implants,
@@ -65,7 +76,8 @@ export async function GET(req: NextRequest) {
                     quotationStates,
                     showTotals,
                     parameters,
-                    cities
+                    cities,
+                    korexThirdPartiesSynced: korexSync.synced
                 });
             } catch (err: any) {
                 if (pool) await pool.close();
@@ -158,8 +170,8 @@ export async function GET(req: NextRequest) {
         }
 
         return NextResponse.json({
-            clients,
-            providers,
+            clients: filterClients(clients),
+            providers: filterProviders(providers),
             prestadoras,
             branches,
             implants,
@@ -176,7 +188,8 @@ export async function GET(req: NextRequest) {
             quotationStates,
             showTotals,
             parameters,
-            cities
+            cities,
+            korexThirdPartiesSynced: korexSync.synced
         })
     } catch (error: any) {
         console.error('Data fetch error:', error)

@@ -349,6 +349,7 @@ model ChargeAndTax {
   productIds  Json?                 @default("[]")
   targetTaxId          Int?
   calculationBaseTaxId Int?
+  accountingAccount    String?               @db.VarChar(30)
   isActive             Boolean               @default(true)
   comboTaxes  ComboProductTax[]
   appliedTo   QuotationProductTax[]

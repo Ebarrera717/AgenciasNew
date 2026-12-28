@@ -69,10 +69,119 @@ const cases:Record<string,Lesson> = {
  example:['Se quiere agregar un servicio solo a las ventas de una sucursal.','Define el producto de origen, el producto adicional y la sucursal. Simula una venta que cumpla la condición y otra de una sucursal diferente.','El servicio adicional debe aparecer únicamente en la primera simulación. Guarda la regla solo después de comprobar ambos casos.'],
  faq:[['¿Por qué se repite un servicio?','Revisa si dos reglas activas coinciden con la misma operación y si el producto ya se incorpora por otra configuración.']]},
 }
-export function lesson(moduleId:string,p:ManualProcedure):Lesson|undefined{
+const examples: Record<string, Lesson['example']> = {
+  'LIC-01': [
+    'El contrato de Agencia Demo vence el 30 de junio y se necesita un certificado para esa fecha.',
+    'En la herramienta del proveedor, compara el nombre, el NIT y el año del contrato con la solicitud. Genera el certificado solo después de confirmar los tres datos.',
+    'Comprueba que la vigencia corresponde al 30 de junio del año contratado. Entrega el certificado únicamente al contacto autorizado.',
+  ],
+  'LIC-02': [
+    'La licencia de Agencia Demo está por vencer. Hay una base de pruebas y otra de producción.',
+    'En la pantalla de licencia confirma agencia, motor y base de destino. Si corresponden a la solicitud, introduce la clave entregada por el proveedor y confirma la activación.',
+    'Vuelve a consultar el estado. Debe aparecer activa con la fecha contratada. Si el destino difiere, detente antes de aplicar la clave.',
+  ],
+  'MAE-24': [
+    'Un cliente cambió de dirección ayer entre las 10 y las 11 de la mañana.',
+    'Abre Logs del Sistema y localiza las entradas de ese intervalo. Busca el identificador del cliente y revisa la acción y el usuario que figuran en el registro.',
+    'Distingue la modificación de las consultas. Conserva la fecha y el identificador del evento sin copiar datos personales.',
+  ],
+  'MAE-25': [
+    'Una oficina de pruebas necesita ver Reservas en el menú.',
+    'En Módulos del Sitio localiza Reservas, anota su estado y actívalo si está autorizado. Abre una sesión con un perfil que tenga acceso.',
+    'Comprueba que Reservas aparece y se abre. Si falta, revisa los permisos del perfil antes de cambiar otros módulos.',
+  ],
+  'MAE-26': [
+    'Una auxiliar debe consultar cotizaciones sin poder anularlas.',
+    'En Roles y Permisos crea un rol de consulta en pruebas. Habilita la lectura de Cotizaciones y deja desactivada la anulación. Asigna el rol a una cuenta de prueba.',
+    'Abre una nueva sesión con esa cuenta. Comprueba que puede consultar una cotización y que la acción de anular no está disponible.',
+  ],
+  'MAE-27': [
+    'La oficina recibe una resolución de prueba con prefijo DEM y rango del 1001 al 1500.',
+    'En Resoluciones elige el tipo de documento. Copia el número, el prefijo, la vigencia y los límites del soporte de prueba. Comprueba que el rango no se superponga con otro activo.',
+    'Vuelve a abrir el registro y verifica ambos extremos del rango y la fecha final. No emitas documentos para probarlo.',
+  ],
+  'MAE-28': [
+    'El último documento de prueba de la serie CT es CT-0087.',
+    'En Consecutivos identifica el tipo de transacción y la serie. Compara el último número usado con el historial. Distingue si el campo solicita el último utilizado o el siguiente disponible.',
+    'La secuencia esperada continúa con CT-0088. Si ese número ya existe, detén el ajuste y revisa la serie antes de guardar.',
+  ],
+  'MAE-29': [
+    'El área contable quiere identificar la ruta y el localizador en una descripción.',
+    'En Parámetros revisa la configuración de textos. Para el ejemplo selecciona primero la ruta y después el localizador, con un guion como separador. Simula el resultado con BOG–MDE y ABC123.',
+    'El texto esperado es «BOG–MDE - ABC123». Comprueba el orden y que la descripción no incluya datos personales. No hace falta exportar.',
+  ],
+  'SQL-01': [
+    'Una sede nueva necesita una instalación aislada denominada AgenciaDemo_QA.',
+    'Restaura el respaldo aprobado en una base nueva con ese nombre. Verifica las rutas de archivos y los permisos de la cuenta del aplicativo antes de configurar la conexión.',
+    'Inicia sesión y comprueba que el motor sea SQL Server, la base sea AgenciaDemo_QA y el catálogo de productos abra sin errores.',
+  ],
+  'SQL-02': [
+    'En el mes de muestra hay 120 facturas de PostgreSQL por $18.400.000.',
+    'Registra el período y los estados incluidos. Migra a una base vacía de pruebas en SQL Server y consulta el mismo período con idénticos filtros.',
+    'Deben coincidir las 120 facturas y los $18.400.000. Si falta una, compara los consecutivos antes de autorizar el cambio de motor.',
+  ],
+  'SQL-03': [
+    'Una actualización agrega campos contables a Productos.',
+    'Guarda un respaldo y aplica el paquete aprobado en una copia de pruebas. Revisa el registro, abre Productos y ejecuta de nuevo el mismo paquete en esa copia.',
+    'Verifica que no se repitan columnas, no cambie la cantidad de productos y ambas ejecuciones terminen sin errores.',
+  ],
+  'VAR-01': [
+    'El código AREAT identifica un área en el catálogo suministrado por el cliente.',
+    'Busca AREAT en Variables y compara su descripción y maestro con una copia autorizada del catálogo de referencia. Anota cualquier segunda coincidencia.',
+    'Debe existir una sola correspondencia válida para el maestro elegido. Si hay dos, pide aclaración antes de exportar. Esta revisión no requiere conexión externa.',
+  ],
+  'PERF-01': [
+    'Una consulta de abril tarda en promedio 4,2 segundos en tres intentos.',
+    'Registra el motor, la base, los filtros y la cantidad de filas. Revisa Diagnósticos y, después del mantenimiento autorizado, repite tres veces la misma consulta.',
+    'Si el promedio baja a 2,8 segundos, ahorras 1,4 segundos por consulta. Comprueba que los resultados sigan siendo los mismos.',
+  ],
+  'EXEC-01': [
+    'Tras reiniciar el equipo de pruebas, el aplicativo no abre.',
+    'Consulta el estado y la última ejecución de la tarea programada. Genera el informe de diagnóstico. Si el servicio está detenido, solicita al responsable que lo reinicie una sola vez.',
+    'Confirma que la tarea esté activa y que la pantalla de acceso cargue. Si falla, conserva el informe y la hora del intento.',
+  ],
+  'GOV-01': [
+    'Vas a entregar una actualización a una sede que ya tiene su propia configuración.',
+    'Genera el paquete en una carpeta separada. Revisa que no contenga el archivo .env ni copias con credenciales. Instálalo en un entorno de ensayo con parámetros propios.',
+    'Al terminar, el motor y la base de ensayo deben seguir siendo los mismos. Si el paquete incluye secretos, descártalo y genera otro.',
+  ],
+  'SEC-01': [
+    'La sede quiere proteger las credenciales de una conexión de pruebas.',
+    'Con acceso autorizado, resguarda la configuración, comprueba EncriptarClaves y utiliza la herramienta de cifrado del aplicativo sobre el entorno de ensayo.',
+    'Abre el catálogo de productos de la base prevista. Confirma que la conexión funciona y que los registros de diagnóstico no exponen contraseñas.',
+  ],
+  'COT-ATT-01': [
+    'La cotización COT-104 incluye un itinerario y una propuesta de hotel.',
+    'Abre COT-104, entra en Adjuntos y carga los dos PDF de ejemplo. Cuando ambos figuren en la lista, utiliza la descarga en lote.',
+    'Abre la descarga y comprueba que contiene los dos documentos correctos, sin archivos de otras cotizaciones.',
+  ],
+  'COT-AUD-02': [
+    'El precio de un paquete pasó de $900.000 a $980.000 después de cambiar el hotel.',
+    'Abre el historial de la cotización. Compara el hotel y el total de las versiones 1 y 2. Revisa el usuario y la hora del cambio.',
+    'La diferencia debe ser $80.000. Comprueba que la versión actual siga siendo la 2 después de consultar la anterior.',
+  ],
+  'FAC-EXP-01': [
+    'La factura F-101 ya aparece procesada y F-102 sigue pendiente.',
+    'Localiza ambas en el historial y revisa su estado. Intenta seleccionar la procesada y comprueba la selección de la pendiente sin pulsar el botón de envío.',
+    'Solo F-102 debe poder marcarse. Si F-101 sigue disponible, detén el proceso y verifica su estado antes de continuar.',
+  ],
+  'FAC-EXP-02': [
+    'Tienes diez facturas de ejemplo. Ocho están pendientes y dos ya fueron procesadas.',
+    'Filtra las pendientes y compara su lista con los ocho consecutivos esperados. Revisa la selección y detente antes de confirmar un envío.',
+    'El lote debe contener ocho documentos distintos. Desmarca la selección al terminar. Ningún estado debe cambiar durante esta revisión.',
+  ],
+  'FAC-EXP-03': [
+    'Un asesor necesita consultar las facturas de una sucursal para la primera semana de mayo.',
+    'Filtra por sucursal y por fechas del 1 al 7 de mayo. Anota cuántas filas coinciden y utiliza la opción de copiar o descargar en Excel.',
+    'Comprueba el número de filas y las fechas en el archivo. Limpia los filtros y verifica que reaparezcan las demás sucursales.',
+  ],
+}
+
+export function lesson(moduleId:string,p:ManualProcedure):Lesson|Pick<Lesson,"example">|undefined{
  if(p.example && p.faq)return undefined
  const code=p.code||''
  if(cases[code])return cases[code]
+ if(examples[code])return {example:examples[code]}
  if(moduleId==='config' && !['MAE-24','MAE-25','MAE-26','MAE-27','MAE-28','MAE-29'].includes(code)){
  const title=p.name.replace(/^Maestro de /,'')
  return { example:[`Necesitas comprobar un registro de ${title} antes de utilizarlo en una operación.`,`Abre Configuración y selecciona ${title}. Busca el código o nombre. Si no aparece entre los activos, revisa los inactivos antes de crear otro registro.`,'Compara el código, el nombre y el estado. Si encuentras dos coincidencias, confirma cuál corresponde antes de continuar.'],

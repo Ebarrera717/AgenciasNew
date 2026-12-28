@@ -1,5 +1,6 @@
 import { withAgencyDB, type DB } from '../agency-db'
 import { isSuperAdminRole, normalizeRolePermissions } from '../permissions'
+import { encryptPassword, decryptPassword } from '../security'
 import {
   buildVoucher,
   planAccounts,
@@ -7,9 +8,12 @@ import {
   destination,
   digest,
   mapping,
+  parsePairingCode,
   PostingError,
   settings,
   transmit,
+  validateVoucherAgainstCatalog,
+  type DbConnection,
   type Mapping,
   type Settings,
   type Voucher,
@@ -61,14 +65,144 @@ async function event(db: DB, user: number, id: number | null, phase: string, det
     detail,
   )
 }
-async function setup(db: DB) {
+async function setupRaw(db: DB) {
   const [row] = await db.query('SELECT settings,revision FROM @schema."AccountingSetup" WHERE id=1')
   if (!row) throw new PostingError('Falta la configuración de contabilidad.')
-  return { config: settings(parse(row.settings)), revision: row.revision }
+  return { raw: parse(row.settings) || {}, revision: row.revision }
+}
+async function setup(db: DB) {
+  const { raw, revision } = await setupRaw(db)
+  return { config: settings(raw), revision, raw }
+}
+async function loadDbConnection(db: DB): Promise<DbConnection | null> {
+  try {
+    const [row] = await db.query('SELECT settings FROM @schema."AccountingSetup" WHERE id=1')
+    const raw = row?.settings ? parse(row.settings) : null
+    const conn = raw?.connection
+    if (conn && conn.url && conn.secret && Number(conn.userId) > 0) {
+      return {
+        url: String(conn.url).trim().replace(/\/$/, ''),
+        secret: decryptPassword(String(conn.secret).trim()),
+        userId: Number(conn.userId),
+        ...(Number(conn.company) > 0 ? { company: Number(conn.company) } : {}),
+      }
+    }
+  } catch {}
+  return null
+}
+export async function resolveDestination(db: DB) {
+  const source = await sourceOf(db)
+  const dbConn = await loadDbConnection(db)
+  return destination(source, dbConn)
+}
+export async function getConnectionStatus(db: DB) {
+  const source = await sourceOf(db)
+  const dbConn = await loadDbConnection(db)
+  if (dbConn) {
+    return {
+      configured: true,
+      origin: 'db' as const,
+      source,
+      url: dbConn.url,
+      userId: dbConn.userId,
+      company: dbConn.company || 0,
+    }
+  }
+  const envUrl = String(process.env.KOREX_ACCOUNTING_URL || '').trim().replace(/\/$/, '')
+  const envSecret = String(process.env.KOREX_WEBHOOK_SECRET || '').trim()
+  const envUserId = Number(process.env.KOREX_ACCOUNTING_USER_ID || 0)
+  const envSource = String(process.env.KOREX_ACCOUNTING_SOURCE || '').trim()
+  if (envUrl && envSecret && envUserId > 0 && envSource === source) {
+    return {
+      configured: true,
+      origin: 'env' as const,
+      source,
+      url: envUrl,
+      userId: envUserId,
+      company: 0,
+    }
+  }
+  return { configured: false, origin: 'none' as const, source, url: '', userId: 0, company: 0 }
+}
+export async function savePairingConnection(
+  db: DB,
+  user: number,
+  input: { pairingCode?: string; url?: string; secret?: string; userId?: number; company?: number },
+) {
+  requireCheck((await scope(db, user)).manage, 'Sin permiso para configurar contabilidad.')
+  const existingDbConn = await loadDbConnection(db)
+  let conn: DbConnection
+  if (input.pairingCode && String(input.pairingCode).trim()) {
+    conn = parsePairingCode(String(input.pairingCode))
+  } else {
+    const url = String(input.url || existingDbConn?.url || '').trim().replace(/\/$/, '')
+    const secret = String(input.secret || existingDbConn?.secret || '').trim()
+    const userId = Number(input.userId || existingDbConn?.userId || 1)
+    const company = Number(input.company || existingDbConn?.company || 0)
+    if (!url) throw new PostingError('Indique la URL de KOREX Contabilidad (ej. http://localhost:3003).')
+    if (!secret || secret.length < 8)
+      throw new PostingError('Indique el secreto/token de integración (mínimo 8 caracteres).')
+    if (!Number.isSafeInteger(userId) || userId <= 0)
+      throw new PostingError('Indique un ID de usuario de integración válido.')
+    conn = { url, secret, userId, ...(company > 0 ? { company } : {}) }
+  }
+
+  const { raw, revision } = await setupRaw(db)
+  const source = await sourceOf(db)
+  const dest = destination(source, conn)
+  const nextRaw = {
+    ...raw,
+    ...(conn.company && conn.company > 0 ? { company: conn.company } : {}),
+    ...(raw.mode && raw.mode !== 'off' ? { binding: dest.binding } : {}),
+    connection: {
+      url: conn.url,
+      secret: encryptPassword(conn.secret),
+      userId: conn.userId,
+      ...(conn.company && conn.company > 0 ? { company: conn.company } : {}),
+      updatedAt: new Date().toISOString(),
+    },
+  }
+  await db.query(
+    `UPDATE @schema."AccountingSetup" SET settings=?,revision=revision+1 WHERE id=1 AND revision=?`,
+    JSON.stringify(nextRaw),
+    revision,
+  )
+
+  // Activar automáticamente SISTEMA_CONTABLE = 'KOREX_CONTABILIDAD' en SystemParameter (multibase)
+  if (db.ms) {
+    await db.query(`
+      IF EXISTS (SELECT 1 FROM dbo.[SystemParameter] WHERE UPPER([code]) = N'SISTEMA_CONTABLE')
+        UPDATE dbo.[SystemParameter] SET [value] = N'KOREX_CONTABILIDAD' WHERE UPPER([code]) = N'SISTEMA_CONTABLE';
+      ELSE
+        INSERT INTO dbo.[SystemParameter] ([code], [name], [value])
+        VALUES (N'SISTEMA_CONTABLE', N'Sistema de Interfase Contable (NINGUNA / ZEUS / KOREX_CONTABILIDAD)', N'KOREX_CONTABILIDAD');
+    `)
+  } else {
+    await db.query(
+      `INSERT INTO public."SystemParameter" (code, name, value)
+       VALUES ('SISTEMA_CONTABLE', 'Sistema de Interfase Contable (NINGUNA / ZEUS / KOREX_CONTABILIDAD)', 'KOREX_CONTABILIDAD')
+       ON CONFLICT (code) DO UPDATE SET value = 'KOREX_CONTABILIDAD'`,
+    )
+  }
+
+  await event(db, user, null, 'PAIRING', JSON.stringify({ url: conn.url, userId: conn.userId, company: conn.company || 0 }))
+  return { dest, conn, status: await getConnectionStatus(db) }
+}
+export async function disconnectPairing(db: DB, user: number) {
+  requireCheck((await scope(db, user)).manage, 'Sin permiso para configurar contabilidad.')
+  const { raw, revision } = await setupRaw(db)
+  const { connection: _removed, ...rest } = raw
+  await db.query(
+    `UPDATE @schema."AccountingSetup" SET settings=?,revision=revision+1 WHERE id=1 AND revision=?`,
+    JSON.stringify(rest),
+    revision,
+  )
+  await event(db, user, null, 'UNPAIR', 'Conexión eliminada de BD.')
+  return getConnectionStatus(db)
 }
 export async function catalogDestination(db: DB, user: number) {
   requireCheck((await scope(db, user)).manage, 'Sin permiso para consultar cuentas.')
-  return destination(await sourceOf(db))
+  return resolveDestination(db)
 }
 
 export async function validateTemplate(user: number, input: unknown, run = withAgencyDB) {
@@ -81,10 +215,27 @@ export async function validateTemplate(user: number, input: unknown, run = withA
     ),
   ]
   requireCheck(!!cfg.receivable, 'Seleccione una cuenta de cartera.')
-  requireCheck(
-    !!cfg.sales || Object.keys(cfg.rules).some((k) => k.startsWith('product:') && cfg.rules[k].account),
-    'Seleccione la cuenta de ventas o defina reglas por producto.',
-  )
+  if (!cfg.sales && !Object.keys(cfg.rules).some((k) => k.startsWith('product:') && cfg.rules[k].account)) {
+    const hasMasterAccounts = await run(false, async (db) => {
+      try {
+        const [p] = await db.query(
+          `SELECT COUNT(*) AS cnt FROM @schema."Product" WHERE NULLIF(LTRIM(RTRIM(COALESCE("incomeAccount",''))),'') IS NOT NULL OR NULLIF(LTRIM(RTRIM(COALESCE("thirdPartyAccount",''))),'') IS NOT NULL`,
+        )
+        if (Number(p?.cnt) > 0) return true
+      } catch {}
+      try {
+        const [t] = await db.query(
+          `SELECT COUNT(*) AS cnt FROM @schema."ChargeAndTax" WHERE NULLIF(LTRIM(RTRIM(COALESCE("accountingAccount",''))),'') IS NOT NULL`,
+        )
+        if (Number(t?.cnt) > 0) return true
+      } catch {}
+      return false
+    })
+    requireCheck(
+      hasMasterAccounts,
+      'Seleccione la cuenta de ventas predeterminada, defina reglas por producto o configure cuentas en los maestros de Productos/Cargos.',
+    )
+  }
   for (let i = 0; i < codes.length; i += 100) {
     const batch = codes.slice(i, i + 100)
     const { accounts } = await planAccounts(dest, cfg.company, { codes: batch })
@@ -125,11 +276,13 @@ export async function validateTemplate(user: number, input: unknown, run = withA
 export async function configure(db: DB, user: number, data: any, binding?: string) {
   requireCheck((await scope(db, user)).manage, 'Sin permiso para configurar contabilidad.')
   const cfg = settings(data.config)
-  if (cfg.mode !== 'off') cfg.binding = destination(await sourceOf(db)).binding
+  if (cfg.mode !== 'off') cfg.binding = (await resolveDestination(db)).binding
   if (binding) requireCheck(binding === cfg.binding, 'Cambió el destino de la configuración.')
+  const { raw: currentRaw } = await setupRaw(db)
+  const merged = currentRaw.connection ? { ...cfg, connection: currentRaw.connection } : cfg
   const rows = await db.query(
     `UPDATE @schema."AccountingSetup" SET settings=?,revision=revision+1 ${db.ms ? 'OUTPUT inserted.revision' : ''} WHERE id=1 AND revision=? ${db.ms ? '' : 'RETURNING revision'}`,
-    JSON.stringify(cfg),
+    JSON.stringify(merged),
     Number(data.revision),
   )
   requireCheck(rows.length === 1, 'La configuración cambió. Actualice la pantalla.')
@@ -154,11 +307,11 @@ async function preview(db: DB, row: any, inv: any, edits?: any) {
   const source = await sourceOf(db)
   const cfg: Settings = parse(row.settings)
   const products = await db.query(
-    `SELECT p.id,p.quantity,p.price,p."productId",m.code,m.description,COALESCE(m."accountingTreatment",ac.treatment) AS "accountingTreatment",COALESCE(NULLIF(m."incomeAccount",''),ac."incomeAccount") AS "incomeAccount",COALESCE(NULLIF(m."costAccount",''),ac."costAccount") AS "costAccount",COALESCE(NULLIF(m."thirdPartyAccount",''),ac."thirdPartyAccount") AS "thirdPartyAccount" FROM @schema."InvoicesProduct" p LEFT JOIN @schema."Product" m ON m.id=p."productId" LEFT JOIN @schema."AccountingClassification" ac ON ac.id=m."accountingClassificationId" WHERE p."invoiceId"=? ORDER BY p.id`,
+    `SELECT p.id,p.quantity,p.price,p."productId",p."providerId",prov.code AS "providerCode",prov.name AS "providerName",m.code,m.description,COALESCE(m."accountingTreatment",ac.treatment) AS "accountingTreatment",COALESCE(NULLIF(m."incomeAccount",''),ac."incomeAccount") AS "incomeAccount",COALESCE(NULLIF(m."costAccount",''),ac."costAccount") AS "costAccount",COALESCE(NULLIF(m."thirdPartyAccount",''),ac."thirdPartyAccount") AS "thirdPartyAccount",mt."accountingAccount" AS "mainTaxAccountingAccount" FROM @schema."InvoicesProduct" p LEFT JOIN @schema."Product" m ON m.id=p."productId" LEFT JOIN @schema."AccountingClassification" ac ON ac.id=m."accountingClassificationId" LEFT JOIN @schema."ChargeAndTax" mt ON mt.id=p."mainTaxId" LEFT JOIN @schema."Provider" prov ON prov.id=p."providerId" WHERE p."invoiceId"=? ORDER BY p.id`,
     inv.id,
   )
   const taxes = await db.query(
-    `SELECT t.id,t."chargeAndTaxId",t."explicitAmount",t."isMain",p."mainTaxId",m.code,m.name FROM @schema."InvoicesProductTax" t JOIN @schema."InvoicesProduct" p ON p.id=t."invoiceProductId" LEFT JOIN @schema."ChargeAndTax" m ON m.id=t."chargeAndTaxId" WHERE p."invoiceId"=? ORDER BY t.id`,
+    `SELECT t.id,t."chargeAndTaxId",t."explicitAmount",t."isMain",p."mainTaxId",m.code,m.name,m."accountingAccount" FROM @schema."InvoicesProductTax" t JOIN @schema."InvoicesProduct" p ON p.id=t."invoiceProductId" LEFT JOIN @schema."ChargeAndTax" m ON m.id=t."chargeAndTaxId" WHERE p."invoiceId"=? ORDER BY t.id`,
     inv.id,
   )
   const corrections: Record<string, Mapping> = parse(row.corrections) || {}
@@ -238,6 +391,7 @@ export async function accountingView(
   return {
     source,
     access,
+    connectionStatus: await getConnectionStatus(db),
     enabled: config.mode !== 'off',
     config: access.manage ? config : undefined,
     revision,
@@ -335,7 +489,7 @@ export async function prepare(db: DB, user: number, id: number, cmd: any, automa
       access.manage && config.company === old.company && config.mode !== 'off',
       'Revise los permisos y la empresa de la plantilla.',
     )
-    const binding = destination(await sourceOf(db)).binding
+    const binding = (await resolveDestination(db)).binding
     requireCheck(old.binding === binding, 'El destino contable cambió.')
     return {
       state: await transition(db, row, user, 'PENDING', 'Se aplicó la plantilla actual.', {
@@ -371,7 +525,7 @@ export async function prepare(db: DB, user: number, id: number, cmd: any, automa
     config.mode !== 'off' && config.company === p.cfg.company,
     'Integración pausada o empresa diferente.',
   )
-  const dest = destination(p.source)
+  const dest = await resolveDestination(db)
   requireCheck(dest.binding === p.cfg.binding, 'Cambió el destino o el usuario contable. Envío bloqueado.')
   const state = await transition(db, row, user, 'SENDING', 'Envío iniciado.', {
     ...changed,
@@ -409,12 +563,16 @@ export async function processInvoice(
         row?.revision === cmd.revision && ['UNKNOWN', 'RECEIVED', 'SENDING'].includes(row.phase),
         'Actualice el comprobante.',
       )
-      const dest = destination(await sourceOf(db))
+      const dest = await resolveDestination(db)
       requireCheck(dest.binding === parse(row.settings).binding, 'El destino contable cambió.')
       return { row, dest }
     })
     const outcome = await transmit(parse(row.payload), dest, true)
-    if (outcome.phase !== 'POSTED') throw new PostingError(outcome.note)
+    if (outcome.phase !== 'POSTED') {
+      const diag = await validateVoucherAgainstCatalog(dest, parse(row.payload))
+      const enriched = diag.length ? `${outcome.note} | Diagnóstico: ${diag.join(' · ')}` : outcome.note
+      throw new PostingError(enriched)
+    }
     return run(true, (db) =>
       transition(db, row, user, 'POSTED', outcome.note, {
         receipt: JSON.stringify(outcome.receipt),
@@ -424,7 +582,25 @@ export async function processInvoice(
   }
   const result = await run(true, (db) => prepare(db, user, id, cmd, automatic))
   if (!result?.send) return result?.state || null
+  // Validación en vivo contra catálogos de KOREX antes de transmitir:
+  // si falta un tercero, cuenta, centro o tipo de comprobante, se detiene en ERROR
+  // (habilita reintento directo) con el motivo exacto en pantalla sin ir a Contabilidad.
+  const catalogErrors = await validateVoucherAgainstCatalog(result.send.dest, result.send.voucher)
+  if (catalogErrors.length > 0) {
+    return run(true, (db) =>
+      finish(db, user, id, result.state.revision, {
+        phase: 'ERROR',
+        note: catalogErrors.join(' · ').slice(0, 800),
+      }),
+    )
+  }
   const outcome = await transmit(result.send.voucher, result.send.dest)
+  if (outcome.phase === 'UNKNOWN') {
+    const diag = await validateVoucherAgainstCatalog(result.send.dest, result.send.voucher)
+    if (diag.length > 0) {
+      outcome.note = `${outcome.note} | Diagnóstico: ${diag.join(' · ')}`.slice(0, 800)
+    }
+  }
   return run(true, (db) => finish(db, user, id, result.state.revision, outcome))
 }
 export async function protectedInvoice(ids: number[], editing = false) {
@@ -440,4 +616,287 @@ export async function protectedInvoice(ids: number[], editing = false) {
     }
     return false
   })
+}
+
+export async function previewDraft(db: DB, user: number, draft: any) {
+  await scope(db, user)
+  const [paramRow] = await db.query(
+    `SELECT [value] FROM @schema."SystemParameter" WHERE UPPER([code]) = 'VALIDAR_COMPROBANTE_ANTES_FACTURAR'`.replace(
+      /\[value\]/g,
+      db.ms ? '[value]' : '"value"',
+    ).replace(/\[code\]/g, db.ms ? '[code]' : '"code"'),
+  )
+  const rawVal = String(paramRow?.value ?? '0').trim().toUpperCase()
+  const enabled = ['1', 'TRUE', 'SI', 'S', 'ON'].includes(rawVal)
+  if (!enabled) {
+    return { enabled: false }
+  }
+
+  let cfg: Settings
+  try {
+    const s = await setup(db)
+    cfg = s.config
+  } catch (e: any) {
+    return {
+      enabled: true,
+      balanced: false,
+      totalDebit: 0,
+      totalCredit: 0,
+      voucher: {
+        reference: 'PREVIEW',
+        date: draft?.date ? String(draft.date).slice(0, 10) : new Date().toISOString().slice(0, 10),
+        number: draft?.internalNumber || 'BORRADOR',
+        company: 0,
+        document: '',
+        amount: Number(draft?.totalAmount || 0),
+        lines: [],
+        errors: [e?.message || 'Falta la configuración de contabilidad (AccountingSetup).'],
+      },
+    }
+  }
+
+  const clientId = Number(draft?.clientId) || 0
+  const branchId = Number(draft?.branchId) || 0
+  const implantId = Number(draft?.implantId) || 0
+
+  const [client] = clientId
+    ? await db.query(`SELECT document, "accountingAccount" FROM @schema."Client" WHERE id=?`, clientId)
+    : [null]
+  const [branch] = branchId
+    ? await db.query(`SELECT "costCenter" FROM @schema."Branch" WHERE id=?`, branchId)
+    : [null]
+  const [implant] = implantId
+    ? await db.query(`SELECT "costCenter" FROM @schema."Implant" WHERE id=?`, implantId)
+    : [null]
+
+  const items: any[] = Array.isArray(draft?.items) ? draft.items : []
+  const productIds = Array.from(new Set(items.map((it) => Number(it.productId)).filter((n) => n > 0)))
+  const providerIds = Array.from(new Set(items.map((it) => Number(it.providerId)).filter((n) => n > 0)))
+  const taxIdsSet = new Set<number>()
+  for (const it of items) {
+    if (Number(it.mainTaxId) > 0) taxIdsSet.add(Number(it.mainTaxId))
+    for (const t of Array.isArray(it.appliedTaxes) ? it.appliedTaxes : []) {
+      const tid = Number(t.chargeAndTaxId ?? t.id)
+      if (tid > 0) taxIdsSet.add(tid)
+    }
+  }
+  const taxIds = Array.from(taxIdsSet)
+
+  const productMap = new Map<number, any>()
+  if (productIds.length > 0) {
+    const placeholders = productIds.map(() => '?').join(', ')
+    const rows = await db.query(
+      `SELECT m.id, m.code, m.description, COALESCE(m."accountingTreatment", ac.treatment) AS "accountingTreatment", COALESCE(NULLIF(m."incomeAccount",''), ac."incomeAccount") AS "incomeAccount", COALESCE(NULLIF(m."costAccount",''), ac."costAccount") AS "costAccount", COALESCE(NULLIF(m."thirdPartyAccount",''), ac."thirdPartyAccount") AS "thirdPartyAccount" FROM @schema."Product" m LEFT JOIN @schema."AccountingClassification" ac ON ac.id=m."accountingClassificationId" WHERE m.id IN (${placeholders})`,
+      ...productIds,
+    )
+    for (const r of rows || []) productMap.set(Number(r.id), r)
+  }
+
+  const providerMap = new Map<number, any>()
+  if (providerIds.length > 0) {
+    const placeholders = providerIds.map(() => '?').join(', ')
+    const rows = await db.query(
+      `SELECT id, code, name FROM @schema."Provider" WHERE id IN (${placeholders})`,
+      ...providerIds,
+    )
+    for (const r of rows || []) providerMap.set(Number(r.id), r)
+  }
+
+  const taxMap = new Map<number, any>()
+  if (taxIds.length > 0) {
+    const placeholders = taxIds.map(() => '?').join(', ')
+    const rows = await db.query(
+      `SELECT id, code, name, "accountingAccount" FROM @schema."ChargeAndTax" WHERE id IN (${placeholders})`,
+      ...taxIds,
+    )
+    for (const r of rows || []) taxMap.set(Number(r.id), r)
+  }
+
+  const products: any[] = []
+  const taxes: any[] = []
+  let taxSeq = 1
+
+  for (let idx = 0; idx < items.length; idx++) {
+    const it = items[idx]
+    const pid = Number(it.productId) || 0
+    const prid = Number(it.providerId) || 0
+    const pm = productMap.get(pid) || {}
+    const prv = providerMap.get(prid) || {}
+    const mainTaxId = Number(it.mainTaxId) || 0
+    const mainTax = mainTaxId ? taxMap.get(mainTaxId) : null
+    products.push({
+      id: idx + 1,
+      productId: pid,
+      providerId: prid || null,
+      providerCode: prv.code || '',
+      providerName: prv.name || '',
+      code: pm.code || String(pid || idx + 1),
+      description: it.descripcion || pm.description || '',
+      ticketCode: it.ticketCode || '',
+      quantity: Number(it.quantity) || 1,
+      price: Number(it.price) || 0,
+      accountingTreatment: pm.accountingTreatment || '',
+      incomeAccount: pm.incomeAccount || '',
+      costAccount: pm.costAccount || '',
+      thirdPartyAccount: pm.thirdPartyAccount || '',
+      mainTaxAccountingAccount: mainTax?.accountingAccount || '',
+    })
+    for (const t of Array.isArray(it.appliedTaxes) ? it.appliedTaxes : []) {
+      const tid = Number(t.chargeAndTaxId ?? t.id) || 0
+      const amt = Number(t.explicitAmount ?? t.amount ?? 0)
+      const tm = taxMap.get(tid) || {}
+      taxes.push({
+        id: taxSeq++,
+        chargeAndTaxId: tid,
+        explicitAmount: amt,
+        isMain: Boolean(t.isMain) || (mainTaxId > 0 && tid === mainTaxId),
+        mainTaxId,
+        code: tm.code || String(tid),
+        name: tm.name || t.name || '',
+        accountingAccount: tm.accountingAccount || '',
+      })
+    }
+  }
+
+  const inv = {
+    id: 0,
+    internalNumber: draft?.internalNumber || 'PREVISUALIZACIÓN',
+    date: draft?.date ? new Date(draft.date).toISOString() : new Date().toISOString(),
+    currency: draft?.currency || 'COP',
+    totalAmount: Number(draft?.totalAmount) || 0,
+    chargesAndTaxes: Number(draft?.chargesAndTaxes) || 0,
+    branchId: branchId || null,
+    implantId: implantId || null,
+    zeusInvoiceNumber: null,
+    state: 'NUEVO',
+    document: client?.document || '',
+    clientAccountingAccount: client?.accountingAccount || '',
+    branchCostCenter: branch?.costCenter || '',
+    implantCostCenter: implant?.costCenter || '',
+  }
+
+  const source = await sourceOf(db)
+  const voucher = buildVoucher(source, cfg, inv, products, taxes, {})
+
+  // Validación directa en vivo contra KOREX Contabilidad (comprobante, cuentas, terceros, centros de costo)
+  if (voucher.company > 0 && voucher.lines.length > 0 && !voucher.errors.length) {
+    try {
+      const dest = await resolveDestination(db)
+      const catalogErrors = await validateVoucherAgainstCatalog(dest, voucher)
+      if (catalogErrors.length > 0) {
+        voucher.errors.push(...catalogErrors)
+      }
+    } catch (err: any) {
+      voucher.errors.push(
+        'Validación con KOREX Contabilidad: ' + (err?.message || 'No se pudo conectar con Contabilidad.'),
+      )
+    }
+  }
+
+  const totalDebit = Number(voucher.lines.reduce((s, l) => s + Number(l.debit || 0), 0).toFixed(2))
+  const totalCredit = Number(voucher.lines.reduce((s, l) => s + Number(l.credit || 0), 0).toFixed(2))
+
+  return {
+    enabled: true,
+    mode: cfg.mode,
+    voucher,
+    totalDebit,
+    totalCredit,
+    balanced: Math.abs(totalDebit - totalCredit) < 0.005,
+  }
+}
+
+/**
+ * Sincroniza en tiempo real los terceros activos desde KOREX Contabilidad hacia
+ * las tablas locales Client y Provider (manteniendo integridad de FKs clientId/providerId).
+ * Retorna el conjunto de códigos activos en KOREX para filtrar los desplegables.
+ */
+let korexThirdPartiesCache: {
+  at: number
+  value: { synced: boolean; activeCodes: Set<string>; total: number; createdClients: number; createdProviders: number }
+} | null = null
+
+export async function syncKorexThirdPartiesIntoDb(
+  target: 'clients' | 'providers' | 'both' = 'both',
+  force = false,
+): Promise<{ synced: boolean; activeCodes: Set<string>; total: number; createdClients: number; createdProviders: number }> {
+  const empty = { synced: false, activeCodes: new Set<string>(), total: 0, createdClients: 0, createdProviders: 0 }
+  if (!force && korexThirdPartiesCache && Date.now() - korexThirdPartiesCache.at < 30_000) {
+    return korexThirdPartiesCache.value
+  }
+  try {
+    const result = await withAgencyDB(true, async (db) => {
+      const colCode = db.ms ? '[code]' : '"code"'
+      const colVal = db.ms ? '[value]' : '"value"'
+      const [param] = await db.query(
+        `SELECT ${colVal} AS val FROM @schema."SystemParameter" WHERE UPPER(${colCode}) = 'SISTEMA_CONTABLE'`,
+      )
+      const activeSystem = String(param?.val || '').trim().toUpperCase()
+      if (activeSystem !== 'KOREX_CONTABILIDAD') return empty
+
+      const [setupRow] = await db.query(`SELECT settings FROM @schema."AccountingSetup" WHERE id=1`)
+      const raw = setupRow?.settings ? parse(setupRow.settings) : null
+      const company = Number(raw?.company || raw?.connection?.company || 0)
+      if (!company || company <= 0) return empty
+
+      const dest = await resolveDestination(db)
+      const allItems: Array<{ code: string; name: string }> = []
+      let after = ''
+      for (let page = 0; page < 50; page++) {
+        const res = await queryCatalog(dest, company, { search: '', after }, 'thirdParty')
+        for (const it of res.items) {
+          if (it.code && it.name) allItems.push({ code: it.code.trim(), name: it.name.trim() })
+        }
+        if (!res.more || !res.items.length) break
+        after = res.items[res.items.length - 1].code
+      }
+
+      const activeCodes = new Set<string>()
+      let createdClients = 0
+      let createdProviders = 0
+      for (const item of allItems) {
+        activeCodes.add(item.code.toUpperCase())
+        if (target === 'clients' || target === 'both') {
+          const existing = await db.query(
+            `SELECT id FROM @schema."Client" WHERE UPPER(LTRIM(RTRIM(COALESCE(document,'')))) = UPPER(?)`,
+            item.code,
+          )
+          if (!existing?.length) {
+            await db.query(
+              db.ms
+                ? `INSERT INTO dbo.[Client] ([document], [name], [isActive]) VALUES (?, ?, 1)`
+                : `INSERT INTO public."Client" (document, name, "isActive") VALUES (?, ?, true)`,
+              item.code,
+              item.name,
+            )
+            createdClients++
+          }
+        }
+        if (target === 'providers' || target === 'both') {
+          const existing = await db.query(
+            `SELECT id FROM @schema."Provider" WHERE UPPER(LTRIM(RTRIM(COALESCE(code,'')))) = UPPER(?)`,
+            item.code,
+          )
+          if (!existing?.length) {
+            await db.query(
+              db.ms
+                ? `INSERT INTO dbo.[Provider] ([code], [name], [isActive]) VALUES (?, ?, 1)`
+                : `INSERT INTO public."Provider" (code, name, "isActive") VALUES (?, ?, true)`,
+              item.code,
+              item.name,
+            )
+            createdProviders++
+          }
+        }
+      }
+      return { synced: true, activeCodes, total: allItems.length, createdClients, createdProviders }
+    })
+    if (result.synced) {
+      korexThirdPartiesCache = { at: Date.now(), value: result }
+    }
+    return result
+  } catch (err: any) {
+    console.warn('[syncKorexThirdPartiesIntoDb]', err?.message || err)
+    return empty
+  }
 }

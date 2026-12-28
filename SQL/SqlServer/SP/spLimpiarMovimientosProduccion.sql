@@ -26,15 +26,25 @@ BEGIN
         ('QuotationStateHistory'), ('QuotationPrintCustomization'), ('QuotationManualService'),
         ('QuotationProduct'), ('Quotation'), 
         ('PreQuotationStateHistory'), ('PreQuotation'),
+        ('PostingEvent'), ('InvoicePosting'),
+        ('AutoProductGenerationLog'),
         ('InvoicesProductTax'), ('InvoicesProductVariable'), ('InvoicesProductPasenger'),
         ('InvoicesProductPayment'), ('InvoicesProductCombo'), ('InvoicesProductItinerary'),
         ('InvoicesProduct'), ('Invoices'), ('Invoice'),
-        ('BookingProductGDS'), ('BookingProductItineraryGDS'), ('BookingProductPassangerGDS'),
-        ('BookingProductTaxGDS'), ('BookingProductVariableGDS'), ('BookingProductFEEGDS'),
-        ('BookingProductPaymentGDS'), ('BookingsGDSInvoiceAuto'), ('BookingGDSInvoiceAutoLog'),
+        ('BookingProductItineraryGDS'), ('BookingProductPassangerGDS'),
+        ('BookingProductTaxGDS'), ('BookingProductVariableGDS'), ('BookingProductPaymentGDS'),
+        ('BookingProductFEEGDS'), ('BookingProductGDS'),
+        ('BookingsGDSInvoiceAuto'), ('BookingGDSInvoiceAutoLog'),
         ('BranchGDSInvoiceAuto'), ('BookingsGDS_log'), ('BookingGDS'),
         ('SystemLog'), ('ExecutionPreset'), ('ExecutionProcedure'), ('Attachment'),
         ('EquivalenciasInterfaces_Log');
+
+        -- Deshabilitar temporalmente triggers de protección de borrado en Quotation
+        -- exclusivamente durante la limpieza controlada de paso a producción.
+        IF OBJECT_ID('dbo.Quotation', 'U') IS NOT NULL
+        BEGIN
+            DISABLE TRIGGER ALL ON dbo.[Quotation];
+        END;
 
         DECLARE @tbl NVARCHAR(128);
         DECLARE @sqlCmd NVARCHAR(MAX);
@@ -63,6 +73,12 @@ BEGIN
         CLOSE curTbl;
         DEALLOCATE curTbl;
 
+        -- Restaurar triggers de protección inmediatamente después de limpiar
+        IF OBJECT_ID('dbo.Quotation', 'U') IS NOT NULL
+        BEGIN
+            ENABLE TRIGGER ALL ON dbo.[Quotation];
+        END;
+
         IF OBJECT_ID('dbo.TransactionConsecutive', 'U') IS NOT NULL
         BEGIN
             UPDATE dbo.[TransactionConsecutive]
@@ -72,6 +88,15 @@ BEGIN
         SET @p_mensaje_resultado = 'SUCCESS: Tablas de movimientos vaciadas e IDENTITIES/consecutivos reiniciados a 1 en SQL Server.';
     END TRY
     BEGIN CATCH
+        -- Garantizar que los triggers de protección siempre queden activos ante cualquier error
+        IF OBJECT_ID('dbo.Quotation', 'U') IS NOT NULL
+        BEGIN
+            BEGIN TRY
+                ENABLE TRIGGER ALL ON dbo.[Quotation];
+            END TRY
+            BEGIN CATCH
+            END CATCH;
+        END;
         SET @p_mensaje_resultado = 'ERROR: ' + ERROR_MESSAGE();
     END CATCH;
 END

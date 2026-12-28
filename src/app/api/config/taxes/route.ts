@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
             try {
                 pool = await getSQLServerConnection();
                 const res = await pool.request().query(`
-                    SELECT [id], [code], [name], [type], [valueType], [value], [isEditable], [orden], [productIds], [targetTaxId], [calculationBaseTaxId], [isActive],
+                    SELECT [id], [code], [name], [type], [valueType], [value], [isEditable], [orden], [productIds], [targetTaxId], [calculationBaseTaxId], [accountingAccount], [isActive],
                            CASE WHEN [isActive] = 1 THEN 0 ELSE 1 END AS [inactive]
                     FROM dbo.[ChargeAndTax]
                     ORDER BY [id] DESC
@@ -75,7 +75,8 @@ async function syncGdsEquivalences(taxCode: string, gdsEquivalencesStr: string) 
 export async function POST(req: NextRequest) {
     try {
         const body = await req.json()
-        const { code, name, type, valueType, value, isEditable, gdsEquivalences, orden, productIds, targetTaxId, calculationBaseTaxId } = body
+        const { code, name, type, valueType, value, isEditable, gdsEquivalences, orden, productIds, targetTaxId, calculationBaseTaxId, accountingAccount } = body
+        const cleanAccountingAccount = typeof accountingAccount === 'string' && accountingAccount.trim() ? accountingAccount.trim().slice(0, 30) : null;
         const { extractStrictActingUserId } = await import('@/lib/acting-user');
         const actingUserId = extractStrictActingUserId(req);const numericVal = value !== undefined && value !== null && value !== '' && !isNaN(parseFloat(value)) ? parseFloat(value) : 0;
         const numericOrden = orden !== undefined && orden !== null && orden !== '' && !isNaN(parseInt(orden)) ? parseInt(orden) : 0;
@@ -109,15 +110,16 @@ export async function POST(req: NextRequest) {
                     .input('productIds', productIdsJson)
                     .input('targetTaxId', parsedTargetTaxId)
                     .input('calculationBaseTaxId', parsedCalcBaseTaxId)
+                    .input('accountingAccount', cleanAccountingAccount)
                     .input('isActive', isAct ? 1 : 0)
                     .query(`
-                        INSERT INTO dbo.[ChargeAndTax] ([code], [name], [type], [valueType], [value], [isEditable], [orden], [productIds], [targetTaxId], [calculationBaseTaxId], [isActive])
+                        INSERT INTO dbo.[ChargeAndTax] ([code], [name], [type], [valueType], [value], [isEditable], [orden], [productIds], [targetTaxId], [calculationBaseTaxId], [accountingAccount], [isActive])
                         OUTPUT INSERTED.id
-                        VALUES (@code, @name, @type, @valueType, @value, @isEditable, @orden, @productIds, @targetTaxId, @calculationBaseTaxId, @isActive)
+                        VALUES (@code, @name, @type, @valueType, @value, @isEditable, @orden, @productIds, @targetTaxId, @calculationBaseTaxId, @accountingAccount, @isActive)
                     `);
                 await pool.close();
                 const dbId = res.recordset[0]?.id;
-                const tax = { id: dbId, ...body };
+                const tax = { id: dbId, ...body, accountingAccount: cleanAccountingAccount };
                 return NextResponse.json(tax);
             } catch (err: any) {
                 if (pool) await pool.close();
@@ -154,8 +156,9 @@ export async function POST(req: NextRequest) {
         }
 
         await prisma.$executeRawUnsafe(
-            `UPDATE public."ChargeAndTax" SET "calculationBaseTaxId" = $1 WHERE id = $2`,
+            `UPDATE public."ChargeAndTax" SET "calculationBaseTaxId" = $1, "accountingAccount" = $2 WHERE id = $3`,
             parsedCalcBaseTaxId,
+            cleanAccountingAccount,
             Number(dbId)
         );
 
@@ -179,7 +182,8 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
     try {
         const body = await req.json()
-        const { id, code, name, type, valueType, value, isEditable, gdsEquivalences, orden, productIds, targetTaxId, calculationBaseTaxId } = body
+        const { id, code, name, type, valueType, value, isEditable, gdsEquivalences, orden, productIds, targetTaxId, calculationBaseTaxId, accountingAccount } = body
+        const cleanAccountingAccount = typeof accountingAccount === 'string' && accountingAccount.trim() ? accountingAccount.trim().slice(0, 30) : null;
         const { extractStrictActingUserId } = await import('@/lib/acting-user');
         const actingUserId = extractStrictActingUserId(req);const numericVal = value !== undefined && value !== null && value !== '' && !isNaN(parseFloat(value)) ? parseFloat(value) : 0;
         const numericOrden = orden !== undefined && orden !== null && orden !== '' && !isNaN(parseInt(orden)) ? parseInt(orden) : 0;
@@ -215,16 +219,17 @@ export async function PUT(req: NextRequest) {
                     .input('productIds', productIdsJson)
                     .input('targetTaxId', parsedTargetTaxId)
                     .input('calculationBaseTaxId', parsedCalcBaseTaxId)
+                    .input('accountingAccount', cleanAccountingAccount)
                     .input('isActive', isAct ? 1 : 0)
                     .query(`
                         UPDATE dbo.[ChargeAndTax]
                         SET [code] = @code, [name] = @name, [type] = @type, [valueType] = @valueType, [value] = @value,
                             [isEditable] = @isEditable, [orden] = @orden, [productIds] = @productIds, [targetTaxId] = @targetTaxId,
-                            [calculationBaseTaxId] = @calculationBaseTaxId, [isActive] = @isActive
+                            [calculationBaseTaxId] = @calculationBaseTaxId, [accountingAccount] = @accountingAccount, [isActive] = @isActive
                         WHERE [id] = @id
                     `);
                 await pool.close();
-                const tax = { ...body };
+                const tax = { ...body, accountingAccount: cleanAccountingAccount };
                 return NextResponse.json(tax);
             } catch (err: any) {
                 if (pool) await pool.close();
@@ -259,8 +264,9 @@ export async function PUT(req: NextRequest) {
         }
 
         await prisma.$executeRawUnsafe(
-            `UPDATE public."ChargeAndTax" SET "calculationBaseTaxId" = $1 WHERE id = $2`,
+            `UPDATE public."ChargeAndTax" SET "calculationBaseTaxId" = $1, "accountingAccount" = $2 WHERE id = $3`,
             parsedCalcBaseTaxId,
+            cleanAccountingAccount,
             parseInt(id)
         );
 

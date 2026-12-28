@@ -3145,3 +3145,10 @@ BEGIN
         ALTER TABLE dbo.[InvoicesProduct] ADD [sourceProductLineKey] NVARCHAR(120) NULL;
 END;
 GO
+
+IF OBJECT_ID('dbo.ChargeAndTax', 'U') IS NOT NULL
+BEGIN
+    IF COL_LENGTH('dbo.ChargeAndTax', 'accountingAccount') IS NULL
+        ALTER TABLE dbo.[ChargeAndTax] ADD [accountingAccount] NVARCHAR(30) NULL;
+END;
+GO

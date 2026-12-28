@@ -1,7 +1,7 @@
 -- ============================================================================
 -- AGENCIASNEW - SCRIPT DE ACTUALIZACIÓN IDEMPOTENTE PARA SQL SERVER
 -- Generado Automáticamente por deploy/sync_sqlserver_updater.js
--- Fecha de Generación: 2026-12-23T23:16:19.076Z
+-- Fecha de Generación: 2026-12-28T19:24:48.583Z
 -- Motor: Microsoft SQL Server 2016+ (T-SQL)
 -- ============================================================================
 
@@ -3157,6 +3157,13 @@ BEGIN
         ALTER TABLE dbo.[InvoicesProduct] ADD [autoRuleId] INT NULL;
     IF COL_LENGTH('dbo.InvoicesProduct', 'sourceProductLineKey') IS NULL
         ALTER TABLE dbo.[InvoicesProduct] ADD [sourceProductLineKey] NVARCHAR(120) NULL;
+END;
+GO
+
+IF OBJECT_ID('dbo.ChargeAndTax', 'U') IS NOT NULL
+BEGIN
+    IF COL_LENGTH('dbo.ChargeAndTax', 'accountingAccount') IS NULL
+        ALTER TABLE dbo.[ChargeAndTax] ADD [accountingAccount] NVARCHAR(30) NULL;
 END;
 GO
 
@@ -10829,15 +10836,25 @@ BEGIN
         ('QuotationStateHistory'), ('QuotationPrintCustomization'), ('QuotationManualService'),
         ('QuotationProduct'), ('Quotation'), 
         ('PreQuotationStateHistory'), ('PreQuotation'),
+        ('PostingEvent'), ('InvoicePosting'),
+        ('AutoProductGenerationLog'),
         ('InvoicesProductTax'), ('InvoicesProductVariable'), ('InvoicesProductPasenger'),
         ('InvoicesProductPayment'), ('InvoicesProductCombo'), ('InvoicesProductItinerary'),
         ('InvoicesProduct'), ('Invoices'), ('Invoice'),
-        ('BookingProductGDS'), ('BookingProductItineraryGDS'), ('BookingProductPassangerGDS'),
-        ('BookingProductTaxGDS'), ('BookingProductVariableGDS'), ('BookingProductFEEGDS'),
-        ('BookingProductPaymentGDS'), ('BookingsGDSInvoiceAuto'), ('BookingGDSInvoiceAutoLog'),
+        ('BookingProductItineraryGDS'), ('BookingProductPassangerGDS'),
+        ('BookingProductTaxGDS'), ('BookingProductVariableGDS'), ('BookingProductPaymentGDS'),
+        ('BookingProductFEEGDS'), ('BookingProductGDS'),
+        ('BookingsGDSInvoiceAuto'), ('BookingGDSInvoiceAutoLog'),
         ('BranchGDSInvoiceAuto'), ('BookingsGDS_log'), ('BookingGDS'),
         ('SystemLog'), ('ExecutionPreset'), ('ExecutionProcedure'), ('Attachment'),
         ('EquivalenciasInterfaces_Log');
+
+        -- Deshabilitar temporalmente triggers de protección de borrado en Quotation
+        -- exclusivamente durante la limpieza controlada de paso a producción.
+        IF OBJECT_ID('dbo.Quotation', 'U') IS NOT NULL
+        BEGIN
+            DISABLE TRIGGER ALL ON dbo.[Quotation];
+        END;
 
         DECLARE @tbl NVARCHAR(128);
         DECLARE @sqlCmd NVARCHAR(MAX);
@@ -10866,6 +10883,12 @@ BEGIN
         CLOSE curTbl;
         DEALLOCATE curTbl;
 
+        -- Restaurar triggers de protección inmediatamente después de limpiar
+        IF OBJECT_ID('dbo.Quotation', 'U') IS NOT NULL
+        BEGIN
+            ENABLE TRIGGER ALL ON dbo.[Quotation];
+        END;
+
         IF OBJECT_ID('dbo.TransactionConsecutive', 'U') IS NOT NULL
         BEGIN
             UPDATE dbo.[TransactionConsecutive]
@@ -10875,6 +10898,15 @@ BEGIN
         SET @p_mensaje_resultado = 'SUCCESS: Tablas de movimientos vaciadas e IDENTITIES/consecutivos reiniciados a 1 en SQL Server.';
     END TRY
     BEGIN CATCH
+        -- Garantizar que los triggers de protección siempre queden activos ante cualquier error
+        IF OBJECT_ID('dbo.Quotation', 'U') IS NOT NULL
+        BEGIN
+            BEGIN TRY
+                ENABLE TRIGGER ALL ON dbo.[Quotation];
+            END TRY
+            BEGIN CATCH
+            END CATCH;
+        END;
         SET @p_mensaje_resultado = 'ERROR: ' + ERROR_MESSAGE();
     END CATCH;
 END
