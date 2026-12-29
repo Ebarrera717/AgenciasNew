@@ -1,5 +1,5 @@
 // Uso: node scripts/test-manual-all.cjs pg | sql
-// Requiere QA_EMAIL y QA_PASS del perfil de pruebas con acceso a las 65 guías.
+// Requiere QA_EMAIL y QA_PASS del perfil de pruebas con acceso a todas las guías.
 // QA_REPORT permite guardar el detalle JSON sin información de usuarios o productos.
 const assert = require('node:assert/strict')
 assert.ok(
@@ -62,7 +62,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
     const { modules, isSuperAdmin } = await (await response).json()
     const all = modules.flatMap((m) => m.procedures)
     console.log('catalog', all.length, isSuperAdmin)
-    assert.equal(new Set(all.map((x) => x.code)).size, 65)
+    const { catalog, validate } = require('./check-manual.cjs')
+    const expected = validate(catalog())
+    assert.deepEqual(all.map(x => x.code).sort(), expected)
     await p.waitForSelector('.manual-page input[type=search]')
     const report = []
     for (const { code, name: title, steps, example, faq } of all) {
@@ -138,7 +140,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
         assert.equal(result.steps, steps.length)
         assert.equal(result.example, 3)
         assert.ok(example?.every((part) => part.trim().length > 0))
-        assert.equal(result.faq, faq?.length || 0)
+        assert.ok(faq?.length, 'Faltan preguntas frecuentes')
+        assert.ok(faq.every(([question, answer]) => question.trim() && answer.trim()), 'Pregunta o respuesta vacía')
+        assert.equal(result.faq, faq.length)
         console.log('OK', code, result.steps, result.images)
         report.push({ code, title, ...result })
       } catch (e) {
@@ -147,7 +151,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
     }
     console.log('TOTAL', report.length, all.length)
     if (process.env.QA_REPORT) require('fs').writeFileSync(process.env.QA_REPORT, JSON.stringify(report, null, 2))
-    assert.equal(report.length, 65)
+    assert.equal(report.length, expected.length)
   } finally {
     await b.close()
   }

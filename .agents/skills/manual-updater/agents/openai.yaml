@@ -1,0 +1,6 @@
+interface:
+  display_name: "Manual operativo de Korex"
+  short_description: "Actualiza y verifica las guías interactivas de Korex"
+  default_prompt: "Usa $manual-updater para revisar los cambios de esta entrega, actualizar las guías afectadas y comprobar el manual interactivo."
+policy:
+  allow_implicit_invocation: true

@@ -1378,64 +1378,60 @@ const chapters: ManualModule[] = [
         iconName: 'ShieldAlert',
         category: 'Operaciones Comerciales y Facturación',
         description: 'Manual de control y salvaguarda contra duplicación en la exportación de facturas hacia Zeus ERP.',
-        overview: 'El módulo de Facturación incorpora un mecanismo de protección visual y a nivel de servidor que impide la selección múltiple o reenvío accidental de facturas que ya han sido emitidas y sincronizadas exitosamente en Zeus ERP (estado EXPORTED / consecutivo generado).',
+        overview: 'Revisa las facturas pendientes, envíalas por lotes a Zeus ERP y comprueba el resultado antes de repetir un envío.',
         procedures: [
             {
                 code: 'FAC-EXP-01',
                 name: 'Bloqueo de Selección y Exportación de Facturas Procesadas',
-                summary: 'Protección visual y de backend para evitar reenvíos duplicados a Zeus ERP.',
-                concept: 'Garantiza la integridad contable y operativa impidiendo que facturas que ya cuentan con número consecutivo o estado EXPORTED sean marcadas en las listas de selección masiva.',
+                summary: 'Identifica las facturas ya enviadas antes de preparar una nueva exportación.',
+                concept: 'La casilla queda bloqueada si la factura figura como EXPORTED, EXPORTADA o ENVIADO, o si tiene número de factura de Zeus.',
                 fields: [
-                    { name: 'Casilla de Selección (Checkbox)', type: 'Control de Interfaz', description: 'Deshabilitada automáticamente para facturas ya exportadas con tooltip explicativo.' },
-                    { name: 'Seleccionar Todos (Cabecera)', type: 'Control de Lote', description: 'Selecciona exclusivamente las facturas pendientes por exportar, omitiendo las ya procesadas.' },
-                    { name: 'Insignia de Estado', type: 'Distintivo Visual', description: 'Identifica con verde esmeralda las facturas en estado EXPORTED / ENVIADO y su consecutivo asignado.' }
+                    { name: 'Casilla de la factura', type: 'Selección', description: 'Permite marcar una factura pendiente.' },
+                    { name: 'Casilla de cabecera', type: 'Selección múltiple', description: 'Marca las facturas disponibles de todas las páginas del resultado filtrado.' }
                 ],
-                businessRules: [
-                    'Toda factura con estado EXPORTED o con consecutivo asignado se bloquea para nueva selección.',
-                    'El endpoint /api/invoices/export valida y filtra en el servidor cualquier ID previamente procesado, emitiendo una notificación clara si se intenta re-exportar.'
-                ],
+                businessRules: ['El número interno de Korex por sí solo no indica que Zeus haya recibido la factura.'],
                 steps: [
-                    { number: 1, title: 'Visualizar Lista de Facturas', description: 'Ingrese a /dashboard/invoices o /dashboard/invoices/history.' },
-                    { number: 2, title: 'Seleccionar Facturas Pendientes', description: 'Haga clic en las casillas activas o use la casilla de cabecera para marcar solo las pendientes.' },
-                    { number: 3, title: 'Enviar a Zeus ERP', description: 'Haga clic en "Enviar a Zeus ERP". Al finalizar, las facturas procesadas quedarán automáticamente protegidas contra re-envíos.' }
+                    { number: 1, title: 'Revisar el historial', description: 'Abre Facturación y busca los documentos que vas a enviar.' },
+                    { number: 2, title: 'Comprobar el estado', description: 'Revisa el número de Zeus y el estado de cada factura. Aclara cualquier diferencia con Contabilidad.' },
+                    { number: 3, title: 'Verificar la selección', description: 'Marca las pendientes y compara la cantidad indicada en el botón de envío con tu lista.' }
                 ]
             },
             {
                 code: 'FAC-EXP-02',
-                name: 'Procesamiento en Lote de Alto Rendimiento hacia Zeus ERP',
-                summary: 'Optimización de throughput, inserción en bloque (set-based) y reutilización de conexiones.',
-                concept: 'El motor de exportación procesa lotes de facturas de forma optimizada ejecutando generación de XML unificada, inserciones set-based en FacturaProveedor y lectura directa sin bloqueos (NOLOCK) en maestros de Zeus ERP, completando lotes de 10 facturas en menos de 20 segundos.',
+                name: 'Exportación por lotes a Zeus ERP',
+                summary: 'Envía facturas en lotes de hasta 10 y revisa los resultados antes de repetir un envío.',
+                concept: 'Korex divide la selección automáticamente. Si un lote falla, continúa con los siguientes. Un error de comunicación puede dejar el resultado de un envío sin confirmar.',
                 fields: [
-                    { name: 'Exportación Masiva', type: 'Proceso Batch', description: 'Envía hasta múltiples facturas simultáneamente en un único payload XML optimizado.' },
-                    { name: 'Tiempos de Respuesta', type: 'Indicador de Rendimiento', description: 'Procesamiento promedio de ~1.7s a 2s por factura contable completa.' }
+                    { name: 'Enviar a Zeus ERP', type: 'Botón', description: 'Muestra el total seleccionado. Durante el proceso indica que el envío está en curso.' },
+                    { name: 'Resumen de exportación', type: 'Aviso', description: 'Si hay incidencias, muestra facturas estimadas en lotes exitosos, lotes que requieren atención y hasta 10 mensajes de error.' }
                 ],
                 businessRules: [
-                    'Las consultas de enriquecimiento en clientes, vendedores, sucursales e impuestos utilizan lecturas no bloqueantes WITH (NOLOCK).',
-                    'Las inserciones a FacturaProveedor se realizan por conjunto de datos (set-based) eliminando el costo de cursores iterativos.',
-                    'La actualización del estado de las facturas en Korex se realiza en una sola transacción reutilizando el pool de conexión.'
+                    'El total estimado no sustituye la comprobación de cada factura en Zeus.',
+                    'Si hay errores, la selección puede seguir marcada al actualizarse la lista. Revísala antes de volver a enviar.'
                 ],
                 steps: [
-                    { number: 1, title: 'Selección de Múltiples Facturas', description: 'Marque las facturas deseadas (ej. 10 facturas) en la tabla de facturación.' },
-                    { number: 2, title: 'Ejecutar Exportación', description: 'Haga clic en "Enviar a Zeus ERP". El sistema mostrará la barra de progreso y confirmará la generación de cada consecutivo contable.' }
+                    { number: 1, title: 'Preparar las facturas', description: 'Filtra las pendientes, marca las que correspondan y comprueba la cantidad seleccionada.' },
+                    { number: 2, title: 'Enviar una sola vez', description: 'Pulsa Enviar a Zeus ERP y espera el aviso final. Por ejemplo, 23 facturas se envían en tres lotes de 10, 10 y 3.' },
+                    { number: 3, title: 'Revisar el resultado', description: 'Si el envío fue exitoso, comprueba los números de Zeus en el historial actualizado. Si hay errores, anota los lotes y mensajes antes de cerrar el aviso.' },
+                    { number: 4, title: 'Resolver un envío parcial', description: 'Compara las facturas con Zeus. Desmarca la selección anterior y reenvía solo las que confirmaste como pendientes en ambos sistemas. Si el resultado es incierto, pide a Contabilidad que lo verifique.' }
                 ]
             },
             {
                 code: 'FAC-EXP-03',
-                name: 'Filtros Avanzados, Herramientas Excel y Estandarización Visual',
-                summary: 'Módulo unificado de 9 filtros, ordenamiento dinámico y exportación a Excel en Facturas y Cotizaciones.',
-                concept: 'Provee una cuadrícula completa de 9 criterios de búsqueda avanzada (Referencia, Reserva, Pasajero, Cliente, Vendedor, Estado, Rango de Fechas y Monto Total), ordenamiento bidireccional por consecutivo e integración con herramientas rápidas de copiado al portapapeles y descarga de hojas de cálculo .xlsx.',
+                name: 'Filtrar facturas y descargar resultados en Excel',
+                summary: 'Busca facturas y copia o descarga los resultados que necesitas.',
+                concept: 'Sin selección se incluyen todos los resultados filtrados. Si hay una selección, se incluyen solo las facturas marcadas que cumplen los filtros.',
                 fields: [
-                    { name: 'Cuadrícula de Filtros (9 Criterios)', type: 'Panel de Búsqueda', description: 'Permite filtrar facturas por referencia/ID, código de reserva, pasajero, cliente, vendedor, estado, fecha desde/hasta y monto exacto.' },
-                    { name: 'Copiar a Excel', type: 'Botón de Acción Rápida', description: 'Copia las facturas filtradas en formato TSV/HTML para pegarlas directamente en hojas de Excel con Ctrl+V.' },
+                    { name: 'Cuadrícula de Filtros (9 Criterios)', type: 'Panel de Búsqueda', description: 'Busca por referencia, reserva, pasajero, cliente, responsable (Elaborado por), estado, fechas desde y hasta o monto total.' },
+                    { name: 'Copiar a Excel', type: 'Botón de Acción Rápida', description: 'Copia las filas correspondientes para pegarlas en Excel con Ctrl+V.' },
                     { name: 'Excel (.xlsx)', type: 'Descarga de Archivo', description: 'Genera y descarga un archivo .xlsx estructurado con la información operacional y contable.' }
                 ],
                 businessRules: [
-                    'El diseño visual, paleta de colores (azul primario, verde esmeralda para plantillas y morado para portapapeles) y botones de acción están 100% estandarizados entre Cotizaciones y Facturas.',
                     'El ordenamiento por Referencia / ID permite alternar de forma ascendente y descendente haciendo clic en la cabecera.'
                 ],
                 steps: [
                     { number: 1, title: 'Aplicar Filtros', description: 'Complete uno o varios campos en el panel "FILTROS DE BÚSQUEDA" y haga clic en "Buscar".' },
-                    { number: 2, title: 'Exportar o Copiar', description: 'Utilice "Copiar a Excel" para transferir al portapapeles o "Excel (.xlsx)" para descargar el archivo completo.' },
+                    { number: 2, title: 'Exportar o Copiar', description: 'Utilice "Copiar a Excel" para transferir al portapapeles o "Excel (.xlsx)" para descargar las filas correspondientes.' },
                     { number: 3, title: 'Limpiar', description: 'Haga clic en "Limpiar" para restablecer todos los filtros a su estado inicial.' }
                 ]
             }

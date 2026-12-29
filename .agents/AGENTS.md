@@ -101,7 +101,7 @@ Este documento contiene las directrices, estándares y reglas del proyecto para 
 
 ## 4. Regla de Actualización Continua del Manual Operativo Interactivo
 
-- **Actualización Obligatoria**: Cada vez que se agregue o modifique un desarrollo en la plataforma (nuevo SP, API route, modal o pantalla), se DEBE actualizar obligatoriamente el archivo [`src/data/manual/modules.ts`](file:///f:/Proyectos/AgenciasNew/src/data/manual/modules.ts) siguiendo la guía del Skill [`manual-updater`](file:///f:/Proyectos/AgenciasNew/.agents/skills/manual-updater/SKILL.md).
+- Actualiza [el catálogo](../src/data/manual/modules.ts) en la misma entrega que cada desarrollo. Sigue el [procedimiento obligatorio](skills/manual-updater/SKILL.md) y ejecuta `npm run test:manual` antes del commit.
 - **Mantenimiento**: La documentación interactiva disponible en la ruta `/dashboard/manual` debe acumular y reflejar de manera continua e incremental todas las funcionalidades activas del sistema.
 
 ---
