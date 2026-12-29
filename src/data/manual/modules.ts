@@ -239,6 +239,7 @@ const chapters: ManualModule[] = [
                     { name: 'Cliente', type: 'Buscador / Selector', description: 'Selecciona el cliente de la base de datos o permite crear uno nuevo.' },
                     { name: 'Moneda y Tasa de Cambio', type: 'Selector / Numérico', description: 'Define la divisa de la transacción (COP, USD, EUR) y la tasa de conversión.' },
                     { name: 'Sucursal / Implant', type: 'Selector', description: 'Asigna la sucursal emisora para definir logos y plantillas.' },
+                    { name: 'Centro de Costos (Cotización)', type: 'Selector', description: 'Elige el centro de la operación. Al facturar, comprueba Centro de Costos (Factura) antes de guardar.' },
                     { name: 'Vendedor', type: 'Selector', description: 'Asigna el asesor comercial para el cálculo de comisiones de venta.' },
                     { name: 'Observaciones', type: 'Texto Multilínea (Cabecera)', description: 'Observaciones generales de la cotización en la sección Cliente y Origen, enviadas automáticamente al campo Observaciones (ds_observacion) de dbo.Cotizacion en Zeus ERP.' },
                     { name: 'Productos y Servicios', type: 'Grilla de Ítems', description: 'Permite incorporar vuelos, hoteles, tours o servicios manuales.' },
@@ -383,7 +384,7 @@ const chapters: ManualModule[] = [
             fields: [{ name: 'Ver asiento', type: 'Botón', description: 'Muestra las líneas del comprobante y el historial de acciones.' }],
             steps: [
                 { number: 1, title: 'Ubica la factura', description: 'Abre Contabilidad y localiza el número de factura. Comprueba el cliente, la fecha y el total. Pulsa Ver asiento.', image: 'contabilidad', caption: 'El estado de cada factura indica si requiere tu intervención.' },
-                { number: 2, title: 'Compara los débitos y créditos', image: 'asiento', caption: 'Revisa cada línea y compara los dos totales al final del asiento. Las cuentas de esta imagen son ilustrativas.', description: 'Revisa las cuentas, los terceros y los centros de costos. Comprueba que el total de débitos sea igual al de créditos y que ambos coincidan con la factura.', tip: 'En una venta de $400.000 con dos tarifas de $52.800 e IVA de $10.032 por tarifa, el comprobante suma $525.664 en cada columna.' },
+                { number: 2, title: 'Compara los débitos y créditos', image: 'asiento', caption: 'Revisa cada línea y compara los dos totales al final del asiento. Las cuentas de esta imagen son ilustrativas.', description: 'Revisa las cuentas, los terceros y los centros de costos. Si una línea agrupa varios conceptos, suma sus importes antes de comparar el asiento con el detalle de la factura. Comprueba que el total de débitos sea igual al de créditos y que ambos coincidan con la factura.', tip: 'En una venta de $400.000 con dos tarifas de $52.800 e IVA de $10.032 por tarifa, el comprobante suma $525.664 en cada columna.' },
                 { number: 3, title: 'Confirma el envío', description: 'Si figura Por confirmar, pulsa Confirmar y enviar. Lee la empresa, el tipo y el importe de la ventana de confirmación antes de aceptar.' },
                 { number: 4, title: 'Verifica la respuesta', description: 'Busca el estado Contabilizado y el número de comprobante de KOREX. Si figura Recibido o Por conciliar, consulta el estado antes de intentar otro envío.' }
             ],
@@ -409,7 +410,7 @@ const chapters: ManualModule[] = [
             fields: [{ name: 'Modalidad', type: 'Selección', description: 'Confirmar antes de enviar permite revisar cada comprobante individualmente.' }],
             steps: [
                 { number: 1, title: 'Selecciona el destino', description: 'En Contabilidad pulsa Configuración. Comprueba el identificador de la empresa y selecciona el tipo de comprobante.', image: 'plantilla', caption: 'Revisa la modalidad y la empresa antes de seleccionar las cuentas.' },
-                { number: 2, title: 'Asigna las cuentas', description: 'Consulta el plan de cuentas desde cada campo. Define cartera y las reglas por producto e impuesto según las indicaciones de contabilidad.' },
+                { number: 2, title: 'Asigna las cuentas', description: 'En Configuración > Tipos de Cargo, busca el concepto antes de usar Nuevo Tipo de Cargo. Verifica las cuentas de cargos e impuestos. Si aparece Fuente única activa, pulsa Administrar en Korex Contabilidad para modificar los datos del maestro indicado. Consulta el plan de cuentas desde cada campo. Define cartera y las reglas por producto e impuesto según las indicaciones de contabilidad.' },
                 { number: 3, title: 'Guarda y verifica', description: 'Selecciona Confirmar antes de enviar y pulsa Guardar configuración. Revisa el asiento de la siguiente factura antes de autorizarlo.' }
             ],
             result: 'Las siguientes facturas usan la plantilla guardada.',
@@ -529,7 +530,7 @@ const chapters: ManualModule[] = [
                 steps:[
                     {number:1,title:'Abre Tarifa Admin',description:'En Configuración, localiza Tarifa Admin en el grupo de opciones.'},
                     {number:2,title:'Comprueba el trayecto',description:'Distingue solo ida de ida y vuelta. Para vuelos internacionales consulta los rangos aplicables.'},
-                    {number:3,title:'Comprueba el producto y sus impuestos',description:'Revisa el producto de tarifa y los impuestos asociados. Si tienes autorización, pulsa Guardar Cambios y verifica una factura de prueba.'}
+                    {number:3,title:'Comprueba el producto y sus impuestos',description:'Revisa el producto de tarifa y los impuestos asociados. En la factura, revisa cada tiquete manual o importado. Si corresponde la tarifa y aún falta, pulsa Agregar Tarifa Admin. y verifica el importe. Si ya figura como agregada, evita duplicarla. Si tienes autorización, pulsa Guardar Cambios y verifica una factura de prueba.'}
                 ],result:'El desglose debe incluir las tarifas que correspondan sin duplicar el tiquete.'
             },
             {
