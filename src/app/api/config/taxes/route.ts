@@ -12,10 +12,14 @@ export async function GET(req: NextRequest) {
             try {
                 pool = await getSQLServerConnection();
                 const res = await pool.request().query(`
-                    SELECT [id], [code], [name], [type], [valueType], [value], [isEditable], [orden], [productIds], [targetTaxId], [calculationBaseTaxId], [accountingAccount], [isActive],
-                           CASE WHEN [isActive] = 1 THEN 0 ELSE 1 END AS [inactive]
-                    FROM dbo.[ChargeAndTax]
-                    ORDER BY [id] DESC
+                    SELECT t.[id], t.[code], t.[name], t.[type], t.[valueType], t.[value], t.[isEditable], t.[orden],
+                           t.[productIds], t.[targetTaxId], t.[calculationBaseTaxId], t.[accountingAccount], t.[isActive],
+                           COALESCE(ct.[operation], 'ADD') AS [operation],
+                           COALESCE(ct.[name], t.[type]) AS [typeName],
+                           CASE WHEN t.[isActive] = 1 THEN 0 ELSE 1 END AS [inactive]
+                    FROM dbo.[ChargeAndTax] t
+                    LEFT JOIN dbo.[ChargeType] ct ON UPPER(ct.[code]) = UPPER(t.[type])
+                    ORDER BY t.[id] DESC
                 `);
                 await pool.close();
                 return NextResponse.json(paginateArray(req, res.recordset as any[], (t: any) => [t?.code, t?.name, t?.type]));

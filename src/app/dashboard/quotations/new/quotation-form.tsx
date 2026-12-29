@@ -18,6 +18,7 @@ import ZeusServiceTypeField, { ZeusServiceTypeItem, ZeusServiceTypeValidation } 
 import { useUnsavedChanges, preventImplicitFormSubmit } from '@/context/UnsavedChangesContext'
 import { useDraftManager } from '@/hooks/useDraftManager'
 import DraftRecoveryBanner from '@/components/DraftRecoveryBanner'
+import { AccountingCatalogInput } from '@/components/AccountingCatalogInput'
 
 
 interface QuotationFormData {
@@ -28,6 +29,7 @@ interface QuotationFormData {
     exchangeRate: number;
     sellerId: string;
     ticketPrinterId: string;
+    costCenter?: string;
     commissionPercentage: number;
     comisionTotalPercentage: number;
     comisionFreelancePercentage: number;
@@ -196,6 +198,7 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
         exchangeRate: 1,
         sellerId: '',
         ticketPrinterId: '',
+        costCenter: '',
         commissionPercentage: 10,
         comisionTotalPercentage: 10,
         comisionFreelancePercentage: 0,
@@ -1758,6 +1761,22 @@ export default function QuotationForm({ quotationId }: { quotationId?: string })
                                         onChange={(val) => setFormData({ ...formData, ticketPrinterId: val })}
                                         placeholder="Sel. Tiqueteador"
                                         secondaryKey="code"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <AccountingCatalogInput
+                                        kind="center"
+                                        label="Centro de Costos (Cotización)"
+                                        value={formData.costCenter || ''}
+                                        onChange={(v: string) => setFormData({ ...formData, costCenter: v })}
+                                        placeholder={(() => {
+                                            const sel = (data.sellers || []).find((x: any) => String(x.id) === String(formData.sellerId));
+                                            const tp = (data.ticketPrinters || []).find((x: any) => String(x.id) === String(formData.ticketPrinterId));
+                                            const im = (data.implants || []).find((x: any) => String(x.id) === String(formData.implantId));
+                                            const br = (data.branches || []).find((x: any) => String(x.id) === String(formData.branchId));
+                                            const inherited = sel?.costCenter || tp?.costCenter || im?.costCenter || br?.costCenter;
+                                            return inherited ? `Heredado: ${inherited}` : 'Opcional (Ej. CC-01)';
+                                        })()}
                                     />
                                 </div>
                                 <div className="space-y-2">

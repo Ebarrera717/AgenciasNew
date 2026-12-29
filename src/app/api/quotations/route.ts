@@ -48,6 +48,29 @@ export async function POST(req: NextRequest) {
             throw new Error(message || 'Error creating quotation');
         }
 
+        const normCostCenter = typeof body.costCenter === 'string' && body.costCenter.trim() ? body.costCenter.trim().slice(0, 30) : null;
+        if (normCostCenter) {
+            try {
+                if (isSQLServerMode()) {
+                    const { getSQLServerConnection } = await import('@/lib/sqlserver');
+                    const pool = await getSQLServerConnection();
+                    await pool.request()
+                        .input('id', Number(dbQuotationId))
+                        .input('costCenter', normCostCenter)
+                        .query(`UPDATE dbo.[Quotation] SET [costCenter] = @costCenter WHERE [id] = @id`);
+                    await pool.close();
+                } else {
+                    await prisma.$executeRawUnsafe(
+                        `UPDATE public."Quotation" SET "costCenter" = $1 WHERE id = $2`,
+                        normCostCenter,
+                        Number(dbQuotationId)
+                    );
+                }
+            } catch (ccErr: any) {
+                console.warn('[QUOTATION_POST] Could not save costCenter:', ccErr?.message || ccErr);
+            }
+        }
+
         const quotation = { id: dbQuotationId };
 
         import('@/lib/logger').then(({ logSystemEvent }) => {

@@ -30,7 +30,8 @@ export async function GET(req: NextRequest) {
                         accountingTreatment: p.accountingTreatment || null,
                         incomeAccount: p.incomeAccount || null,
                         costAccount: p.costAccount || null,
-                        thirdPartyAccount: p.thirdPartyAccount || null
+                        thirdPartyAccount: p.thirdPartyAccount || null,
+                        costCenter: p.costCenter || null
                     };
                 });
                 return NextResponse.json(paginateArray(req, products, (p: any) => [p.code, p.type, p.description, p.billingConcept, p.serviceType]));
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
     try {
         const body = await req.json()
-        const { code, type, description, basePrice, cost, billingConcept, serviceType, flightItinerary, classItinerary, airlineItinerary, ticketTypeId, mandatoryFields, taxIds, requiresProvider, accountingTreatment, incomeAccount, costAccount, thirdPartyAccount, isActive } = body
+        const { code, type, description, basePrice, cost, billingConcept, serviceType, flightItinerary, classItinerary, airlineItinerary, ticketTypeId, mandatoryFields, taxIds, requiresProvider, accountingTreatment, incomeAccount, costAccount, thirdPartyAccount, costCenter, isActive } = body
         const { extractStrictActingUserId } = await import('@/lib/acting-user');
         const actingUserId = extractStrictActingUserId(req);const isAct = isActive !== undefined ? isActive : (body.inactive !== undefined ? !body.inactive : true);
 
@@ -61,6 +62,7 @@ export async function POST(req: NextRequest) {
         const normIncomeAcc = incomeAccount ? String(incomeAccount).trim().slice(0, 30) : null;
         const normCostAcc = costAccount ? String(costAccount).trim().slice(0, 30) : null;
         const normThirdPartyAcc = thirdPartyAccount ? String(thirdPartyAccount).trim().slice(0, 30) : null;
+        const normCostCenter = typeof costCenter === 'string' && costCenter.trim() ? costCenter.trim().slice(0, 30) : null;
 
         if (isSQLServerMode()) {
             let pool;
@@ -81,11 +83,12 @@ export async function POST(req: NextRequest) {
                     .input('incomeAccount', normIncomeAcc)
                     .input('costAccount', normCostAcc)
                     .input('thirdPartyAccount', normThirdPartyAcc)
+                    .input('costCenter', normCostCenter)
                     .input('isActive', isAct ? 1 : 0)
                     .query(`
-                        INSERT INTO dbo.[Product] ([code], [type], [description], [basePrice], [cost], [billingConcept], [serviceType], [taxIds], [requiresProvider], [accountingTreatment], [incomeAccount], [costAccount], [thirdPartyAccount], [isActive])
+                        INSERT INTO dbo.[Product] ([code], [type], [description], [basePrice], [cost], [billingConcept], [serviceType], [taxIds], [requiresProvider], [accountingTreatment], [incomeAccount], [costAccount], [thirdPartyAccount], [costCenter], [isActive])
                         OUTPUT INSERTED.id
-                        VALUES (@code, @type, @description, @basePrice, @cost, @billingConcept, @serviceType, @taxIds, @requiresProvider, @accountingTreatment, @incomeAccount, @costAccount, @thirdPartyAccount, @isActive)
+                        VALUES (@code, @type, @description, @basePrice, @cost, @billingConcept, @serviceType, @taxIds, @requiresProvider, @accountingTreatment, @incomeAccount, @costAccount, @thirdPartyAccount, @costCenter, @isActive)
                     `);
                 await pool.close();
                 const product = {
@@ -103,6 +106,7 @@ export async function POST(req: NextRequest) {
                     incomeAccount: normIncomeAcc,
                     costAccount: normCostAcc,
                     thirdPartyAccount: normThirdPartyAcc,
+                    costCenter: normCostCenter,
                     isActive: isAct
                 };
                 return NextResponse.json({ message: 'Producto creado', product });
@@ -131,6 +135,7 @@ export async function POST(req: NextRequest) {
                 incomeAccount: normIncomeAcc,
                 costAccount: normCostAcc,
                 thirdPartyAccount: normThirdPartyAcc,
+                    costCenter: normCostCenter,
                 isActive: isAct
             } as any
         });
@@ -149,7 +154,7 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
     try {
         const body = await req.json()
-        const { id, code, type, description, basePrice, cost, billingConcept, serviceType, flightItinerary, classItinerary, airlineItinerary, ticketTypeId, mandatoryFields, taxIds, requiresProvider, accountingTreatment, incomeAccount, costAccount, thirdPartyAccount, isActive } = body
+        const { id, code, type, description, basePrice, cost, billingConcept, serviceType, flightItinerary, classItinerary, airlineItinerary, ticketTypeId, mandatoryFields, taxIds, requiresProvider, accountingTreatment, incomeAccount, costAccount, thirdPartyAccount, costCenter, isActive } = body
         const { extractStrictActingUserId } = await import('@/lib/acting-user');
         const actingUserId = extractStrictActingUserId(req);const isAct = isActive !== undefined ? isActive : (body.inactive !== undefined ? !body.inactive : true);
 
@@ -159,6 +164,7 @@ export async function PUT(req: NextRequest) {
         const normIncomeAcc = incomeAccount ? String(incomeAccount).trim().slice(0, 30) : null;
         const normCostAcc = costAccount ? String(costAccount).trim().slice(0, 30) : null;
         const normThirdPartyAcc = thirdPartyAccount ? String(thirdPartyAccount).trim().slice(0, 30) : null;
+        const normCostCenter = typeof costCenter === 'string' && costCenter.trim() ? costCenter.trim().slice(0, 30) : null;
 
         if (isSQLServerMode()) {
             let pool;
@@ -180,10 +186,11 @@ export async function PUT(req: NextRequest) {
                     .input('incomeAccount', normIncomeAcc)
                     .input('costAccount', normCostAcc)
                     .input('thirdPartyAccount', normThirdPartyAcc)
+                    .input('costCenter', normCostCenter)
                     .input('isActive', isAct ? 1 : 0)
                     .query(`
                         UPDATE dbo.[Product]
-                        SET [code] = @code, [type] = @type, [description] = @description, [basePrice] = @basePrice, [cost] = @cost, [billingConcept] = @billingConcept, [serviceType] = @serviceType, [taxIds] = @taxIds, [requiresProvider] = @requiresProvider, [accountingTreatment] = @accountingTreatment, [incomeAccount] = @incomeAccount, [costAccount] = @costAccount, [thirdPartyAccount] = @thirdPartyAccount, [isActive] = @isActive
+                        SET [code] = @code, [type] = @type, [description] = @description, [basePrice] = @basePrice, [cost] = @cost, [billingConcept] = @billingConcept, [serviceType] = @serviceType, [taxIds] = @taxIds, [requiresProvider] = @requiresProvider, [accountingTreatment] = @accountingTreatment, [incomeAccount] = @incomeAccount, [costAccount] = @costAccount, [thirdPartyAccount] = @thirdPartyAccount, [costCenter] = @costCenter, [isActive] = @isActive
                         WHERE [id] = @id
                     `);
                 await pool.close();
@@ -202,6 +209,7 @@ export async function PUT(req: NextRequest) {
                     incomeAccount: normIncomeAcc,
                     costAccount: normCostAcc,
                     thirdPartyAccount: normThirdPartyAcc,
+                    costCenter: normCostCenter,
                     isActive: isAct
                 };
                 return NextResponse.json({ message: 'Producto actualizado', product });
@@ -231,6 +239,7 @@ export async function PUT(req: NextRequest) {
                 incomeAccount: normIncomeAcc,
                 costAccount: normCostAcc,
                 thirdPartyAccount: normThirdPartyAcc,
+                    costCenter: normCostCenter,
                 isActive: isAct
             } as any
         });

@@ -4173,3 +4173,34 @@ ADD COLUMN IF NOT EXISTS "accountingAccount" VARCHAR(30);
 INSERT INTO public."SystemParameter" (code, name, value)
 VALUES ('VALIDAR_COMPROBANTE_ANTES_FACTURAR', 'Validar y previsualizar el comprobante contable antes de generar la factura (1: Encendido, 0: Apagado)', '0')
 ON CONFLICT (code) DO NOTHING;
+
+-- Maestro de Tipos de Cargo (permite crear nuevos tipos y definir si suman o restan en la factura)
+CREATE TABLE IF NOT EXISTS public."ChargeType" (
+    id SERIAL PRIMARY KEY,
+    code VARCHAR(30) NOT NULL UNIQUE,
+    name VARCHAR(100) NOT NULL,
+    operation VARCHAR(15) NOT NULL DEFAULT 'ADD',
+    "isSystem" BOOLEAN NOT NULL DEFAULT false,
+    "isActive" BOOLEAN NOT NULL DEFAULT true
+);
+
+INSERT INTO public."ChargeType" (code, name, operation, "isSystem", "isActive") VALUES
+    ('TAX', 'Impuesto Tributario (Ej. IVA)', 'ADD', true, true),
+    ('CHARGE', 'Servicio / Cargo Extra', 'ADD', true, true),
+    ('COMMISSION', 'Comisión de Agencia', 'ADD', true, true),
+    ('RETENTION', 'Retención', 'SUBTRACT', true, true),
+    ('DISCOUNT', 'Descuento', 'SUBTRACT', true, true)
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO public."Master" (code, name, "inactivo")
+VALUES ('ChargeType', 'tipos-cargo', false)
+ON CONFLICT (code) DO NOTHING;
+
+-- Centros de costo contables en Seller, TicketPrinter, Product, Invoices y Quotation
+ALTER TABLE public."Seller" ADD COLUMN IF NOT EXISTS "costCenter" VARCHAR(30);
+ALTER TABLE public."TicketPrinter" ADD COLUMN IF NOT EXISTS "costCenter" VARCHAR(30);
+ALTER TABLE public."Product" ADD COLUMN IF NOT EXISTS "costCenter" VARCHAR(30);
+ALTER TABLE public."Invoices" ADD COLUMN IF NOT EXISTS "costCenter" VARCHAR(30);
+ALTER TABLE public."Quotation" ADD COLUMN IF NOT EXISTS "costCenter" VARCHAR(30);
+
+

@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
             try {
                 pool = await getSQLServerConnection();
                 const res = await pool.request().query(`
-                    SELECT [id], [code], [name], [email], [isActive], CASE WHEN [isActive] = 1 THEN 0 ELSE 1 END AS [inactive]
+                    SELECT [id], [code], [name], [email], [costCenter], [isActive], CASE WHEN [isActive] = 1 THEN 0 ELSE 1 END AS [inactive]
                     FROM dbo.[TicketPrinter]
                     ORDER BY [id] DESC
                 `);
@@ -23,7 +23,12 @@ export async function GET(req: NextRequest) {
                 throw err;
             }
         }
-        const printers = await prisma.$queryRawUnsafe<any[]>(`SELECT * FROM public.fnTicketPrinterListar()`)
+        const printers = await prisma.$queryRawUnsafe<any[]>(`
+            SELECT id, code, name, email, "costCenter", "isActive",
+                   (NOT COALESCE("isActive", true)) AS inactive
+            FROM public."TicketPrinter"
+            ORDER BY id DESC
+        `)
         return NextResponse.json(paginateArray(req, printers, tp => [tp.code, tp.name]))
     } catch (error) {
         return NextResponse.json({ message: 'Error fetching ticket printers' }, { status: 500 })
@@ -34,7 +39,9 @@ export async function POST(req: NextRequest) {
     try {
         const body = await req.json()
         const { extractStrictActingUserId } = await import('@/lib/acting-user');
-        const actingUserId = extractStrictActingUserId(req);if (isSQLServerMode()) {
+        const actingUserId = extractStrictActingUserId(req);
+        const normCostCenter = typeof body.costCenter === 'string' && body.costCenter.trim() ? body.costCenter.trim().slice(0, 30) : null;
+        if (isSQLServerMode()) {
             let pool;
             try {
                 pool = await getSQLServerConnection();
@@ -42,14 +49,15 @@ export async function POST(req: NextRequest) {
                     .input('code', body.code || '')
                     .input('name', body.name || '')
                     .input('email', body.email || null)
+                    .input('costCenter', normCostCenter)
                     .query(`
-                        INSERT INTO dbo.[TicketPrinter] ([code], [name], [email], [isActive])
+                        INSERT INTO dbo.[TicketPrinter] ([code], [name], [email], [costCenter], [isActive])
                         OUTPUT INSERTED.id
-                        VALUES (@code, @name, @email, 1)
+                        VALUES (@code, @name, @email, @costCenter, 1)
                     `);
                 await pool.close();
                 const dbId = res.recordset[0]?.id;
-                const printer = { id: dbId, ...body };
+                const printer = { id: dbId, ...body, costCenter: normCostCenter };
                 return NextResponse.json(printer);
             } catch (err: any) {
                 if (pool) await pool.close();
@@ -74,7 +82,8 @@ export async function POST(req: NextRequest) {
             throw new Error(message || 'Error creating ticket printer');
         }
 
-        const printer = { id: dbId, ...body };
+        await prisma.$executeRawUnsafe(`UPDATE public."TicketPrinter" SET "costCenter" = $1 WHERE id = $2`, normCostCenter, Number(dbId));
+        const printer = { id: dbId, ...body, costCenter: normCostCenter };
 
         import('@/lib/logger').then(({ logSystemEvent }) => {
             logSystemEvent({ userId: actingUserId, action: 'CREATE', module: 'MASTER_DATA', description: `Tiqueteador ${printer.name} creado (SP).`, metadata: printer });
@@ -91,7 +100,9 @@ export async function PUT(req: NextRequest) {
     try {
         const body = await req.json()
         const { extractStrictActingUserId } = await import('@/lib/acting-user');
-        const actingUserId = extractStrictActingUserId(req);if (isSQLServerMode()) {
+        const actingUserId = extractStrictActingUserId(req);
+        const normCostCenter = typeof body.costCenter === 'string' && body.costCenter.trim() ? body.costCenter.trim().slice(0, 30) : null;
+        if (isSQLServerMode()) {
             let pool;
             try {
                 pool = await getSQLServerConnection();
@@ -101,14 +112,15 @@ export async function PUT(req: NextRequest) {
                     .input('code', body.code || '')
                     .input('name', body.name || '')
                     .input('email', body.email || null)
+                    .input('costCenter', normCostCenter)
                     .input('isActive', isAct)
                     .query(`
                         UPDATE dbo.[TicketPrinter]
-                        SET [code] = @code, [name] = @name, [email] = @email, [isActive] = @isActive
+                        SET [code] = @code, [name] = @name, [email] = @email, [costCenter] = @costCenter, [isActive] = @isActive
                         WHERE [id] = @id
                     `);
                 await pool.close();
-                const printer = { ...body };
+                const printer = { ...body, costCenter: normCostCenter };
                 return NextResponse.json(printer);
             } catch (err: any) {
                 if (pool) await pool.close();
@@ -131,12 +143,13 @@ export async function PUT(req: NextRequest) {
             throw new Error(message);
         }
 
+        await prisma.$executeRawUnsafe(`UPDATE public."TicketPrinter" SET "costCenter" = $1 WHERE id = $2`, normCostCenter, parseInt(body.id));
         if (body.isActive !== undefined || body.inactive !== undefined) {
             const isAct = body.isActive !== undefined ? Boolean(body.isActive) : !body.inactive;
             await prisma.$executeRawUnsafe(`UPDATE public."TicketPrinter" SET "isActive" = $1 WHERE id = $2`, isAct, parseInt(body.id));
         }
 
-        const printer = { ...body };
+        const printer = { ...body, costCenter: normCostCenter };
 
         import('@/lib/logger').then(({ logSystemEvent }) => {
             logSystemEvent({ userId: actingUserId, action: 'UPDATE', module: 'MASTER_DATA', description: `Tiqueteador ${printer.name} actualizado (SP).`, metadata: printer });

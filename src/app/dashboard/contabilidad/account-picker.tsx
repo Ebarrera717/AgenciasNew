@@ -14,6 +14,12 @@ const catalogs = {
     hint: 'Activos con numeración automática',
     max: 20,
   },
+  salesperson: {
+    title: 'Vendedores',
+    label: 'Vendedor',
+    hint: 'Vendedor registrado en Korex Contabilidad.',
+    max: 30,
+  },
 }
 async function catalog(kind: CatalogKind, company: number, filter: CatalogFilter, signal: AbortSignal) {
   const user = JSON.parse(localStorage.getItem('user') || '{}')

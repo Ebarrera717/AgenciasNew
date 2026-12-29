@@ -297,7 +297,7 @@ async function getRow(db: DB, id: number, exclusive = false) {
 }
 async function documentData(db: DB, id: number, branch: number | null) {
   const [inv] = await db.query(
-    `SELECT i.id,i."internalNumber",i.date,i.currency,i."totalAmount",i."chargesAndTaxes",i."branchId",i."implantId",i."zeusInvoiceNumber",i.state,c.document,c."accountingAccount" AS "clientAccountingAccount",br."costCenter" AS "branchCostCenter",im."costCenter" AS "implantCostCenter" FROM @schema."Invoices" i LEFT JOIN @schema."Client" c ON c.id=i."clientId" LEFT JOIN @schema."Branch" br ON br.id=i."branchId" LEFT JOIN @schema."Implant" im ON im.id=i."implantId" WHERE i.id=?`,
+    `SELECT i.id,i."internalNumber",i.date,i.currency,i."totalAmount",i."chargesAndTaxes",i."branchId",i."implantId",i."costCenter",i."zeusInvoiceNumber",i.state,c.document,c."accountingAccount" AS "clientAccountingAccount",br."costCenter" AS "branchCostCenter",im."costCenter" AS "implantCostCenter",s."costCenter" AS "sellerCostCenter",tp."costCenter" AS "ticketPrinterCostCenter" FROM @schema."Invoices" i LEFT JOIN @schema."Client" c ON c.id=i."clientId" LEFT JOIN @schema."Branch" br ON br.id=i."branchId" LEFT JOIN @schema."Implant" im ON im.id=i."implantId" LEFT JOIN @schema."Seller" s ON s.id=i."sellerId" LEFT JOIN @schema."TicketPrinter" tp ON tp.id=i."ticketPrinterId" WHERE i.id=?`,
     id,
   )
   if (!inv || (branch && inv.branchId !== branch)) throw new PostingError('Factura no disponible en su sucursal.')
@@ -307,11 +307,11 @@ async function preview(db: DB, row: any, inv: any, edits?: any) {
   const source = await sourceOf(db)
   const cfg: Settings = parse(row.settings)
   const products = await db.query(
-    `SELECT p.id,p.quantity,p.price,p."productId",p."providerId",prov.code AS "providerCode",prov.name AS "providerName",m.code,m.description,COALESCE(m."accountingTreatment",ac.treatment) AS "accountingTreatment",COALESCE(NULLIF(m."incomeAccount",''),ac."incomeAccount") AS "incomeAccount",COALESCE(NULLIF(m."costAccount",''),ac."costAccount") AS "costAccount",COALESCE(NULLIF(m."thirdPartyAccount",''),ac."thirdPartyAccount") AS "thirdPartyAccount",mt."accountingAccount" AS "mainTaxAccountingAccount" FROM @schema."InvoicesProduct" p LEFT JOIN @schema."Product" m ON m.id=p."productId" LEFT JOIN @schema."AccountingClassification" ac ON ac.id=m."accountingClassificationId" LEFT JOIN @schema."ChargeAndTax" mt ON mt.id=p."mainTaxId" LEFT JOIN @schema."Provider" prov ON prov.id=p."providerId" WHERE p."invoiceId"=? ORDER BY p.id`,
+    `SELECT p.id,p.quantity,p.price,p."productId",p."providerId",prov.code AS "providerCode",prov.name AS "providerName",m.code,m.description,m."costCenter",COALESCE(m."accountingTreatment",ac.treatment) AS "accountingTreatment",COALESCE(NULLIF(m."incomeAccount",''),ac."incomeAccount") AS "incomeAccount",COALESCE(NULLIF(m."costAccount",''),ac."costAccount") AS "costAccount",COALESCE(NULLIF(m."thirdPartyAccount",''),ac."thirdPartyAccount") AS "thirdPartyAccount",mt."accountingAccount" AS "mainTaxAccountingAccount" FROM @schema."InvoicesProduct" p LEFT JOIN @schema."Product" m ON m.id=p."productId" LEFT JOIN @schema."AccountingClassification" ac ON ac.id=m."accountingClassificationId" LEFT JOIN @schema."ChargeAndTax" mt ON mt.id=p."mainTaxId" LEFT JOIN @schema."Provider" prov ON prov.id=p."providerId" WHERE p."invoiceId"=? ORDER BY p.id`,
     inv.id,
   )
   const taxes = await db.query(
-    `SELECT t.id,t."chargeAndTaxId",t."explicitAmount",t."isMain",p."mainTaxId",m.code,m.name,m."accountingAccount" FROM @schema."InvoicesProductTax" t JOIN @schema."InvoicesProduct" p ON p.id=t."invoiceProductId" LEFT JOIN @schema."ChargeAndTax" m ON m.id=t."chargeAndTaxId" WHERE p."invoiceId"=? ORDER BY t.id`,
+    `SELECT t.id,t."invoiceProductId",t."chargeAndTaxId",t."explicitAmount",t."isMain",p."mainTaxId",m.code,m.name,m."accountingAccount",COALESCE(ct.operation,'ADD') AS operation FROM @schema."InvoicesProductTax" t JOIN @schema."InvoicesProduct" p ON p.id=t."invoiceProductId" LEFT JOIN @schema."ChargeAndTax" m ON m.id=t."chargeAndTaxId" LEFT JOIN @schema."ChargeType" ct ON UPPER(ct.code)=UPPER(m.type) WHERE p."invoiceId"=? ORDER BY t.id`,
     inv.id,
   )
   const corrections: Record<string, Mapping> = parse(row.corrections) || {}
@@ -658,6 +658,8 @@ export async function previewDraft(db: DB, user: number, draft: any) {
   const clientId = Number(draft?.clientId) || 0
   const branchId = Number(draft?.branchId) || 0
   const implantId = Number(draft?.implantId) || 0
+  const sellerId = Number(draft?.sellerId) || 0
+  const ticketPrinterId = Number(draft?.ticketPrinterId) || 0
 
   const [client] = clientId
     ? await db.query(`SELECT document, "accountingAccount" FROM @schema."Client" WHERE id=?`, clientId)
@@ -667,6 +669,12 @@ export async function previewDraft(db: DB, user: number, draft: any) {
     : [null]
   const [implant] = implantId
     ? await db.query(`SELECT "costCenter" FROM @schema."Implant" WHERE id=?`, implantId)
+    : [null]
+  const [seller] = sellerId
+    ? await db.query(`SELECT "costCenter" FROM @schema."Seller" WHERE id=?`, sellerId)
+    : [null]
+  const [ticketPrinter] = ticketPrinterId
+    ? await db.query(`SELECT "costCenter" FROM @schema."TicketPrinter" WHERE id=?`, ticketPrinterId)
     : [null]
 
   const items: any[] = Array.isArray(draft?.items) ? draft.items : []
@@ -686,7 +694,7 @@ export async function previewDraft(db: DB, user: number, draft: any) {
   if (productIds.length > 0) {
     const placeholders = productIds.map(() => '?').join(', ')
     const rows = await db.query(
-      `SELECT m.id, m.code, m.description, COALESCE(m."accountingTreatment", ac.treatment) AS "accountingTreatment", COALESCE(NULLIF(m."incomeAccount",''), ac."incomeAccount") AS "incomeAccount", COALESCE(NULLIF(m."costAccount",''), ac."costAccount") AS "costAccount", COALESCE(NULLIF(m."thirdPartyAccount",''), ac."thirdPartyAccount") AS "thirdPartyAccount" FROM @schema."Product" m LEFT JOIN @schema."AccountingClassification" ac ON ac.id=m."accountingClassificationId" WHERE m.id IN (${placeholders})`,
+      `SELECT m.id, m.code, m.description, m."costCenter", COALESCE(m."accountingTreatment", ac.treatment) AS "accountingTreatment", COALESCE(NULLIF(m."incomeAccount",''), ac."incomeAccount") AS "incomeAccount", COALESCE(NULLIF(m."costAccount",''), ac."costAccount") AS "costAccount", COALESCE(NULLIF(m."thirdPartyAccount",''), ac."thirdPartyAccount") AS "thirdPartyAccount" FROM @schema."Product" m LEFT JOIN @schema."AccountingClassification" ac ON ac.id=m."accountingClassificationId" WHERE m.id IN (${placeholders})`,
       ...productIds,
     )
     for (const r of rows || []) productMap.set(Number(r.id), r)
@@ -706,7 +714,7 @@ export async function previewDraft(db: DB, user: number, draft: any) {
   if (taxIds.length > 0) {
     const placeholders = taxIds.map(() => '?').join(', ')
     const rows = await db.query(
-      `SELECT id, code, name, "accountingAccount" FROM @schema."ChargeAndTax" WHERE id IN (${placeholders})`,
+      `SELECT t.id, t.code, t.name, t."accountingAccount", COALESCE(ct.operation,'ADD') AS operation FROM @schema."ChargeAndTax" t LEFT JOIN @schema."ChargeType" ct ON UPPER(ct.code)=UPPER(t.type) WHERE t.id IN (${placeholders})`,
       ...taxIds,
     )
     for (const r of rows || []) taxMap.set(Number(r.id), r)
@@ -739,6 +747,7 @@ export async function previewDraft(db: DB, user: number, draft: any) {
       incomeAccount: pm.incomeAccount || '',
       costAccount: pm.costAccount || '',
       thirdPartyAccount: pm.thirdPartyAccount || '',
+      costCenter: pm.costCenter || '',
       mainTaxAccountingAccount: mainTax?.accountingAccount || '',
     })
     for (const t of Array.isArray(it.appliedTaxes) ? it.appliedTaxes : []) {
@@ -747,6 +756,7 @@ export async function previewDraft(db: DB, user: number, draft: any) {
       const tm = taxMap.get(tid) || {}
       taxes.push({
         id: taxSeq++,
+        invoiceProductId: idx + 1,
         chargeAndTaxId: tid,
         explicitAmount: amt,
         isMain: Boolean(t.isMain) || (mainTaxId > 0 && tid === mainTaxId),
@@ -754,6 +764,7 @@ export async function previewDraft(db: DB, user: number, draft: any) {
         code: tm.code || String(tid),
         name: tm.name || t.name || '',
         accountingAccount: tm.accountingAccount || '',
+        operation: tm.operation || 'ADD',
       })
     }
   }
@@ -767,12 +778,15 @@ export async function previewDraft(db: DB, user: number, draft: any) {
     chargesAndTaxes: Number(draft?.chargesAndTaxes) || 0,
     branchId: branchId || null,
     implantId: implantId || null,
+    costCenter: typeof draft?.costCenter === 'string' ? draft.costCenter.trim() : '',
     zeusInvoiceNumber: null,
     state: 'NUEVO',
     document: client?.document || '',
     clientAccountingAccount: client?.accountingAccount || '',
     branchCostCenter: branch?.costCenter || '',
     implantCostCenter: implant?.costCenter || '',
+    sellerCostCenter: seller?.costCenter || '',
+    ticketPrinterCostCenter: ticketPrinter?.costCenter || '',
   }
 
   const source = await sourceOf(db)
@@ -813,14 +827,47 @@ export async function previewDraft(db: DB, user: number, draft: any) {
  */
 let korexThirdPartiesCache: {
   at: number
-  value: { synced: boolean; activeCodes: Set<string>; total: number; createdClients: number; createdProviders: number }
+  value: {
+    synced: boolean
+    korexBaseUrl: string
+    activeCodes: Set<string>
+    activeClientCodes: Set<string>
+    activeProviderCodes: Set<string>
+    activeSellerCodes: Set<string>
+    total: number
+    createdClients: number
+    createdProviders: number
+    createdSellers: number
+  }
 } | null = null
 
 export async function syncKorexThirdPartiesIntoDb(
-  target: 'clients' | 'providers' | 'both' = 'both',
+  target: 'clients' | 'providers' | 'sellers' | 'both' | 'all' = 'all',
   force = false,
-): Promise<{ synced: boolean; activeCodes: Set<string>; total: number; createdClients: number; createdProviders: number }> {
-  const empty = { synced: false, activeCodes: new Set<string>(), total: 0, createdClients: 0, createdProviders: 0 }
+): Promise<{
+  synced: boolean
+  korexBaseUrl: string
+  activeCodes: Set<string>
+  activeClientCodes: Set<string>
+  activeProviderCodes: Set<string>
+  activeSellerCodes: Set<string>
+  total: number
+  createdClients: number
+  createdProviders: number
+  createdSellers: number
+}> {
+  const empty = {
+    synced: false,
+    korexBaseUrl: '',
+    activeCodes: new Set<string>(),
+    activeClientCodes: new Set<string>(),
+    activeProviderCodes: new Set<string>(),
+    activeSellerCodes: new Set<string>(),
+    total: 0,
+    createdClients: 0,
+    createdProviders: 0,
+    createdSellers: 0,
+  }
   if (!force && korexThirdPartiesCache && Date.now() - korexThirdPartiesCache.at < 30_000) {
     return korexThirdPartiesCache.value
   }
@@ -840,56 +887,206 @@ export async function syncKorexThirdPartiesIntoDb(
       if (!company || company <= 0) return empty
 
       const dest = await resolveDestination(db)
-      const allItems: Array<{ code: string; name: string }> = []
+      let korexBaseUrl = ''
+      try {
+        const u = new URL(dest.url)
+        korexBaseUrl = `${u.protocol}//${u.host}`
+      } catch {}
+
+      const activeCodes = new Set<string>()
+      const activeClientCodes = new Set<string>()
+      const activeProviderCodes = new Set<string>()
+      const activeSellerCodes = new Set<string>()
+      let createdClients = 0
+      let createdProviders = 0
+      let createdSellers = 0
+
+      // 1. Sincronizar VENDEDORES reales desde dbo.Salesperson / public.Salesperson de Korex_Contabilidad
+      const sellerCodeToId = new Map<string, number>()
+      try {
+        let spAfter = ''
+        for (let page = 0; page < 20; page++) {
+          const spRes = await queryCatalog(dest, company, { search: '', after: spAfter }, 'salesperson')
+          for (const sp of spRes.items) {
+            const spCode = String(sp.code || '').trim()
+            const spName = String(sp.name || '').trim()
+            if (!spCode || !spName) continue
+            const up = spCode.toUpperCase()
+            activeSellerCodes.add(up)
+            const existing = await db.query(
+              `SELECT id, name FROM @schema."Seller" WHERE UPPER(LTRIM(RTRIM(COALESCE(code,'')))) = UPPER(?)`,
+              spCode,
+            )
+            if (existing?.length) {
+              const sid = Number(existing[0].id)
+              sellerCodeToId.set(up, sid)
+              if (String(existing[0].name || '').trim() !== spName) {
+                await db.query(
+                  db.ms
+                    ? `UPDATE dbo.[Seller] SET [name] = ?, [isActive] = 1 WHERE [id] = ?`
+                    : `UPDATE public."Seller" SET name = ?, "isActive" = true WHERE id = ?`,
+                  spName,
+                  sid,
+                )
+              }
+            } else {
+              const ins = await db.query(
+                db.ms
+                  ? `INSERT INTO dbo.[Seller] ([code], [name], [isActive]) OUTPUT INSERTED.id VALUES (?, ?, 1)`
+                  : `INSERT INTO public."Seller" (code, name, "isActive") VALUES (?, ?, true) RETURNING id`,
+                spCode,
+                spName,
+              )
+              const sid = Number(ins?.[0]?.id)
+              if (sid) sellerCodeToId.set(up, sid)
+              createdSellers++
+            }
+          }
+          if (!spRes.more || !spRes.items.length) break
+          spAfter = spRes.items[spRes.items.length - 1].code
+        }
+      } catch (spErr: any) {
+        console.warn('[syncKorexThirdPartiesIntoDb] SALESPERSON_LIST:', spErr?.message || spErr)
+      }
+
+      // Cargar mapa local completo de vendedores por código para asignar Client.sellerId
+      if (sellerCodeToId.size === 0) {
+        const localSellers = await db.query(`SELECT id, code FROM @schema."Seller"`)
+        for (const s of localSellers || []) {
+          if (s.code) sellerCodeToId.set(String(s.code).trim().toUpperCase(), Number(s.id))
+        }
+      }
+
+      // 2. Sincronizar TERCEROS (Clientes y Proveedores) con paymentDays, salespersonCode y cuentas desde ThirdPartySubdivision
+      const allItems: Array<{
+        code: string
+        name: string
+        hasFlags: boolean
+        isCustomer: boolean
+        isSupplier: boolean
+        paymentDays: number
+        salespersonCode: string | null
+        receivableAccount: string | null
+        payableAccount: string | null
+      }> = []
       let after = ''
       for (let page = 0; page < 50; page++) {
         const res = await queryCatalog(dest, company, { search: '', after }, 'thirdParty')
         for (const it of res.items) {
-          if (it.code && it.name) allItems.push({ code: it.code.trim(), name: it.name.trim() })
+          if (it.code && it.name) {
+            const hasFlags =
+              it.isCustomer !== undefined || it.isSupplier !== undefined || it.isEmployee !== undefined
+            allItems.push({
+              code: it.code.trim(),
+              name: it.name.trim(),
+              hasFlags,
+              isCustomer: Boolean(it.isCustomer),
+              isSupplier: Boolean(it.isSupplier),
+              paymentDays: Number(it.paymentDays) || 0,
+              salespersonCode: it.salespersonCode ? String(it.salespersonCode).trim().toUpperCase() : null,
+              receivableAccount: it.receivableAccount ? String(it.receivableAccount).trim().slice(0, 30) : null,
+              payableAccount: it.payableAccount ? String(it.payableAccount).trim().slice(0, 30) : null,
+            })
+          }
         }
         if (!res.more || !res.items.length) break
         after = res.items[res.items.length - 1].code
       }
 
-      const activeCodes = new Set<string>()
-      let createdClients = 0
-      let createdProviders = 0
+      const syncClients = target === 'clients' || target === 'both' || target === 'all'
+      const syncProviders = target === 'providers' || target === 'both' || target === 'all'
       for (const item of allItems) {
-        activeCodes.add(item.code.toUpperCase())
-        if (target === 'clients' || target === 'both') {
+        const upCode = item.code.toUpperCase()
+        activeCodes.add(upCode)
+        const shouldBeClient = !item.hasFlags || item.isCustomer
+        const shouldBeProvider = !item.hasFlags || item.isSupplier
+        if (shouldBeClient) activeClientCodes.add(upCode)
+        if (shouldBeProvider) activeProviderCodes.add(upCode)
+
+        if (syncClients && shouldBeClient) {
+          const mappedSellerId = item.salespersonCode ? (sellerCodeToId.get(item.salespersonCode) ?? null) : null
           const existing = await db.query(
-            `SELECT id FROM @schema."Client" WHERE UPPER(LTRIM(RTRIM(COALESCE(document,'')))) = UPPER(?)`,
+            `SELECT id, name, "creditDays", "sellerId", "accountingAccount" FROM @schema."Client" WHERE UPPER(LTRIM(RTRIM(COALESCE(document,'')))) = UPPER(?)`,
             item.code,
           )
           if (!existing?.length) {
             await db.query(
               db.ms
-                ? `INSERT INTO dbo.[Client] ([document], [name], [isActive]) VALUES (?, ?, 1)`
-                : `INSERT INTO public."Client" (document, name, "isActive") VALUES (?, ?, true)`,
+                ? `INSERT INTO dbo.[Client] ([document], [name], [creditDays], [sellerId], [accountingAccount], [isActive]) VALUES (?, ?, ?, ?, ?, 1)`
+                : `INSERT INTO public."Client" (document, name, "creditDays", "sellerId", "accountingAccount", "isActive") VALUES (?, ?, ?, ?, ?, true)`,
               item.code,
               item.name,
+              item.paymentDays,
+              mappedSellerId,
+              item.receivableAccount,
             )
             createdClients++
+          } else {
+            const cur = existing[0]
+            const needsUpdate =
+              String(cur.name || '').trim() !== item.name ||
+              (item.paymentDays > 0 && Number(cur.creditDays || 0) !== item.paymentDays) ||
+              (mappedSellerId !== null && Number(cur.sellerId || 0) !== mappedSellerId) ||
+              (item.receivableAccount && String(cur.accountingAccount || '').trim() !== item.receivableAccount)
+            if (needsUpdate) {
+              await db.query(
+                db.ms
+                  ? `UPDATE dbo.[Client] SET [name] = ?, [creditDays] = ?, [sellerId] = COALESCE(?, [sellerId]), [accountingAccount] = COALESCE(?, [accountingAccount]), [isActive] = 1 WHERE [id] = ?`
+                  : `UPDATE public."Client" SET name = ?, "creditDays" = ?, "sellerId" = COALESCE(?, "sellerId"), "accountingAccount" = COALESCE(?, "accountingAccount"), "isActive" = true WHERE id = ?`,
+                item.name,
+                item.paymentDays > 0 ? item.paymentDays : Number(cur.creditDays || 0),
+                mappedSellerId,
+                item.receivableAccount,
+                Number(cur.id),
+              )
+            }
           }
         }
-        if (target === 'providers' || target === 'both') {
+        if (syncProviders && shouldBeProvider) {
           const existing = await db.query(
-            `SELECT id FROM @schema."Provider" WHERE UPPER(LTRIM(RTRIM(COALESCE(code,'')))) = UPPER(?)`,
+            `SELECT id, name, "accountingAccount" FROM @schema."Provider" WHERE UPPER(LTRIM(RTRIM(COALESCE(code,'')))) = UPPER(?)`,
             item.code,
           )
           if (!existing?.length) {
             await db.query(
               db.ms
-                ? `INSERT INTO dbo.[Provider] ([code], [name], [isActive]) VALUES (?, ?, 1)`
-                : `INSERT INTO public."Provider" (code, name, "isActive") VALUES (?, ?, true)`,
+                ? `INSERT INTO dbo.[Provider] ([code], [name], [accountingAccount], [isActive]) VALUES (?, ?, ?, 1)`
+                : `INSERT INTO public."Provider" (code, name, "accountingAccount", "isActive") VALUES (?, ?, ?, true)`,
               item.code,
               item.name,
+              item.payableAccount,
             )
             createdProviders++
+          } else {
+            const cur = existing[0]
+            const needsUpdate =
+              String(cur.name || '').trim() !== item.name ||
+              (item.payableAccount && String(cur.accountingAccount || '').trim() !== item.payableAccount)
+            if (needsUpdate) {
+              await db.query(
+                db.ms
+                  ? `UPDATE dbo.[Provider] SET [name] = ?, [accountingAccount] = COALESCE(?, [accountingAccount]), [isActive] = 1 WHERE [id] = ?`
+                  : `UPDATE public."Provider" SET name = ?, "accountingAccount" = COALESCE(?, "accountingAccount"), "isActive" = true WHERE id = ?`,
+                item.name,
+                item.payableAccount,
+                Number(cur.id),
+              )
+            }
           }
         }
       }
-      return { synced: true, activeCodes, total: allItems.length, createdClients, createdProviders }
+      return {
+        synced: true,
+        korexBaseUrl,
+        activeCodes,
+        activeClientCodes,
+        activeProviderCodes,
+        activeSellerCodes,
+        total: allItems.length,
+        createdClients,
+        createdProviders,
+        createdSellers,
+      }
     })
     if (result.synced) {
       korexThirdPartiesCache = { at: Date.now(), value: result }

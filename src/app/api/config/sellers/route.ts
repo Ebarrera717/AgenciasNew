@@ -7,21 +7,38 @@ export const dynamic = 'force-dynamic'
 
 export async function GET(req: NextRequest) {
     try {
+        const { syncKorexThirdPartiesIntoDb } = await import('@/lib/accounting/service')
+        const korexSync = await syncKorexThirdPartiesIntoDb('all')
+        const filterSellers = (list: any[]) => {
+            if (!korexSync.synced || korexSync.activeSellerCodes.size === 0) return list
+            return (list || []).filter((s: any) => korexSync.activeSellerCodes.has(String(s?.code || '').trim().toUpperCase()))
+        }
+
         if (isSQLServerMode()) {
-            let pool;
+            let pool
             try {
-                pool = await getSQLServerConnection();
-                const res = await pool.request().execute('dbo.spSellerListar');
-                await pool.close();
-                return NextResponse.json(paginateArray(req, res.recordset || [], (s: any) => [s.code, s.name]));
+                pool = await getSQLServerConnection()
+                const res = await pool.request().query(`
+                    SELECT [id], [code], [name], [email], [costCenter], [isActive],
+                           CASE WHEN [isActive] = 1 THEN 0 ELSE 1 END AS [inactive]
+                    FROM dbo.[Seller]
+                    ORDER BY [name] ASC
+                `)
+                await pool.close()
+                return NextResponse.json(paginateArray(req, filterSellers(res.recordset || []), (s: any) => [s.code, s.name]))
             } catch (err: any) {
-                if (pool) await pool.close();
-                throw err;
+                if (pool) await pool.close()
+                throw err
             }
         }
 
-        const sellers = await prisma.$queryRawUnsafe<any[]>(`SELECT * FROM public.fnSellerListar()`)
-        return NextResponse.json(paginateArray(req, sellers, s => [s.code, s.name]))
+        const sellers = await prisma.$queryRawUnsafe<any[]>(`
+            SELECT id, code, name, email, "costCenter", "isActive",
+                   (NOT COALESCE("isActive", true)) AS inactive
+            FROM public."Seller"
+            ORDER BY name ASC
+        `)
+        return NextResponse.json(paginateArray(req, filterSellers(sellers), s => [s.code, s.name]))
     } catch (error) {
         return NextResponse.json({ message: 'Error fetching sellers' }, { status: 500 })
     }
@@ -30,29 +47,32 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
     try {
         const body = await req.json()
-        const { extractStrictActingUserId } = await import('@/lib/acting-user');
-        const actingUserId = extractStrictActingUserId(req);const isAct = body.isActive !== undefined ? body.isActive : (body.inactive !== undefined ? !body.inactive : true);
+        const { extractStrictActingUserId } = await import('@/lib/acting-user')
+        const actingUserId = extractStrictActingUserId(req)
+        const isAct = body.isActive !== undefined ? body.isActive : (body.inactive !== undefined ? !body.inactive : true)
+        const normCostCenter = typeof body.costCenter === 'string' && body.costCenter.trim() ? body.costCenter.trim().slice(0, 30) : null
 
         if (isSQLServerMode()) {
-            let pool;
+            let pool
             try {
-                pool = await getSQLServerConnection();
+                pool = await getSQLServerConnection()
                 const res = await pool.request()
                     .input('code', body.code || null)
                     .input('name', body.name || '')
                     .input('email', body.email || null)
+                    .input('costCenter', normCostCenter)
                     .input('isActive', isAct ? 1 : 0)
                     .query(`
-                        INSERT INTO dbo.[Seller] ([code], [name], [email], [isActive])
+                        INSERT INTO dbo.[Seller] ([code], [name], [email], [costCenter], [isActive])
                         OUTPUT INSERTED.id
-                        VALUES (@code, @name, @email, @isActive)
-                    `);
-                await pool.close();
-                const seller = { id: res.recordset[0]?.id, ...body };
-                return NextResponse.json(seller);
+                        VALUES (@code, @name, @email, @costCenter, @isActive)
+                    `)
+                await pool.close()
+                const seller = { id: res.recordset[0]?.id, ...body, costCenter: normCostCenter }
+                return NextResponse.json(seller)
             } catch (err: any) {
-                if (pool) await pool.close();
-                throw err;
+                if (pool) await pool.close()
+                throw err
             }
         }
 
@@ -65,24 +85,25 @@ export async function POST(req: NextRequest) {
             actingUserId,
             0, // p_seller_id
             '' // p_mensaje_resultado
-        );
+        )
 
-        const dbId = results[0]?.p_seller_id;
-        const message = results[0]?.p_mensaje_resultado || '';
+        const dbId = results[0]?.p_seller_id
+        const message = results[0]?.p_mensaje_resultado || ''
 
         if (!dbId || message.startsWith('ERROR')) {
-            throw new Error(message || 'Error creating seller');
+            throw new Error(message || 'Error creating seller')
         }
 
-        const seller = { id: dbId, ...body };
+        await prisma.$executeRawUnsafe(`UPDATE public."Seller" SET "costCenter" = $1 WHERE id = $2`, normCostCenter, Number(dbId))
+        const seller = { id: dbId, ...body, costCenter: normCostCenter }
 
         import('@/lib/logger').then(({ logSystemEvent }) => {
-            logSystemEvent({ userId: actingUserId, action: 'CREATE', module: 'MASTER_DATA', description: `Vendedor ${seller.name} creado (SP).`, metadata: seller });
-        });
+            logSystemEvent({ userId: actingUserId, action: 'CREATE', module: 'MASTER_DATA', description: `Vendedor ${seller.name} creado (SP).`, metadata: seller })
+        })
 
         return NextResponse.json(seller)
     } catch (error: any) {
-        console.error('Error creating seller:', error);
+        console.error('Error creating seller:', error)
         return NextResponse.json({ message: 'Error al crear vendedor: ' + error.message }, { status: 500 })
     }
 }
@@ -90,30 +111,33 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
     try {
         const body = await req.json()
-        const { extractStrictActingUserId } = await import('@/lib/acting-user');
-        const actingUserId = extractStrictActingUserId(req);const isAct = body.isActive !== undefined ? body.isActive : (body.inactive !== undefined ? !body.inactive : true);
+        const { extractStrictActingUserId } = await import('@/lib/acting-user')
+        const actingUserId = extractStrictActingUserId(req)
+        const isAct = body.isActive !== undefined ? body.isActive : (body.inactive !== undefined ? !body.inactive : true)
+        const normCostCenter = typeof body.costCenter === 'string' && body.costCenter.trim() ? body.costCenter.trim().slice(0, 30) : null
 
         if (isSQLServerMode()) {
-            let pool;
+            let pool
             try {
-                pool = await getSQLServerConnection();
+                pool = await getSQLServerConnection()
                 await pool.request()
                     .input('id', parseInt(body.id))
                     .input('code', body.code || null)
                     .input('name', body.name || '')
                     .input('email', body.email || null)
+                    .input('costCenter', normCostCenter)
                     .input('isActive', isAct ? 1 : 0)
                     .query(`
                         UPDATE dbo.[Seller]
-                        SET [code] = @code, [name] = @name, [email] = @email, [isActive] = @isActive
+                        SET [code] = @code, [name] = @name, [email] = @email, [costCenter] = @costCenter, [isActive] = @isActive
                         WHERE [id] = @id
-                    `);
-                await pool.close();
-                const seller = { ...body };
-                return NextResponse.json(seller);
+                    `)
+                await pool.close()
+                const seller = { ...body, costCenter: normCostCenter }
+                return NextResponse.json(seller)
             } catch (err: any) {
-                if (pool) await pool.close();
-                throw err;
+                if (pool) await pool.close()
+                throw err
             }
         }
 
@@ -126,22 +150,23 @@ export async function PUT(req: NextRequest) {
             isAct,
             actingUserId,
             '' // p_mensaje_resultado
-        );
+        )
 
-        const message = results[0]?.p_mensaje_resultado || '';
+        const message = results[0]?.p_mensaje_resultado || ''
         if (message.startsWith('ERROR')) {
-            throw new Error(message);
+            throw new Error(message)
         }
 
-        const seller = { ...body };
+        await prisma.$executeRawUnsafe(`UPDATE public."Seller" SET "costCenter" = $1 WHERE id = $2`, normCostCenter, parseInt(body.id))
+        const seller = { ...body, costCenter: normCostCenter }
 
         import('@/lib/logger').then(({ logSystemEvent }) => {
-            logSystemEvent({ userId: actingUserId, action: 'UPDATE', module: 'MASTER_DATA', description: `Vendedor ${seller.name} actualizado (SP).`, metadata: seller });
-        });
+            logSystemEvent({ userId: actingUserId, action: 'UPDATE', module: 'MASTER_DATA', description: `Vendedor ${seller.name} actualizado (SP).`, metadata: seller })
+        })
 
         return NextResponse.json(seller)
     } catch (error: any) {
-        console.error('Error updating seller:', error);
+        console.error('Error updating seller:', error)
         return NextResponse.json({ message: 'Error al actualizar vendedor: ' + error.message }, { status: 500 })
     }
 }
@@ -150,21 +175,22 @@ export async function DELETE(req: NextRequest) {
     try {
         const { searchParams } = new URL(req.url)
         const id = searchParams.get('id')
-        const { extractStrictActingUserId } = await import('@/lib/acting-user');
-        const actingUserId = extractStrictActingUserId(req);if (!id) return NextResponse.json({ message: 'ID is required' }, { status: 400 })
+        const { extractStrictActingUserId } = await import('@/lib/acting-user')
+        const actingUserId = extractStrictActingUserId(req)
+        if (!id) return NextResponse.json({ message: 'ID is required' }, { status: 400 })
 
         if (isSQLServerMode()) {
-            let pool;
+            let pool
             try {
-                pool = await getSQLServerConnection();
+                pool = await getSQLServerConnection()
                 await pool.request()
                     .input('id', parseInt(id))
-                    .query('DELETE FROM dbo.[Seller] WHERE [id] = @id');
-                await pool.close();
-                return NextResponse.json({ message: 'Seller deleted successfully' });
+                    .query('DELETE FROM dbo.[Seller] WHERE [id] = @id')
+                await pool.close()
+                return NextResponse.json({ message: 'Seller deleted successfully' })
             } catch (err: any) {
-                if (pool) await pool.close();
-                throw err;
+                if (pool) await pool.close()
+                throw err
             }
         }
 
@@ -173,20 +199,20 @@ export async function DELETE(req: NextRequest) {
             parseInt(id),
             actingUserId,
             '' // p_mensaje_resultado
-        );
+        )
 
-        const message = results[0]?.p_mensaje_resultado || '';
+        const message = results[0]?.p_mensaje_resultado || ''
         if (message.startsWith('ERROR')) {
-            throw new Error(message);
+            throw new Error(message)
         }
 
         import('@/lib/logger').then(({ logSystemEvent }) => {
-            logSystemEvent({ userId: actingUserId, action: 'DELETE', module: 'MASTER_DATA', description: `Vendedor con ID ${id} eliminado (SP).` });
-        });
+            logSystemEvent({ userId: actingUserId, action: 'DELETE', module: 'MASTER_DATA', description: `Vendedor con ID ${id} eliminado (SP).` })
+        })
 
         return NextResponse.json({ message: 'Seller deleted successfully' })
     } catch (error: any) {
-        console.error('Error deleting seller:', error);
+        console.error('Error deleting seller:', error)
         return NextResponse.json({ message: 'Error al eliminar vendedor: ' + error.message }, { status: 500 })
     }
 }

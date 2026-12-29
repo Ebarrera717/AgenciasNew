@@ -151,6 +151,7 @@ model Seller {
   code             String?               @unique
   name             String
   email            String?
+  costCenter       String?               @db.VarChar(30)
   isActive         Boolean               @default(true)
   classificationId Int?
   classification   SellerClassification? @relation(fields: [classificationId], references: [id])
@@ -164,6 +165,7 @@ model TicketPrinter {
   code          String?        @unique
   name          String
   email         String?
+  costCenter    String?        @db.VarChar(30)
   isActive      Boolean?       @default(true)
   preQuotations PreQuotation[]
   quotations    Quotation[]
@@ -190,6 +192,7 @@ model Product {
   incomeAccount       String?            @db.VarChar(30)
   costAccount         String?            @db.VarChar(30)
   thirdPartyAccount          String?            @db.VarChar(30)
+  costCenter                 String?            @db.VarChar(30)
   accountingClassificationId Int?
   isActive                   Boolean            @default(true)
   comboProducts     ComboProduct[]
@@ -208,6 +211,7 @@ model Quotation {
   implantId                   Int?
   sellerId                    Int?
   ticketPrinterId             Int?
+  costCenter                  String?                  @db.VarChar(30)
   baseCommissionable          Float
   commissionPercentage        Float
   chargesAndTaxes             Float
@@ -335,6 +339,15 @@ model QuotationProductPassenger {
   quotationProduct   QuotationProduct @relation(fields: [quotationProductId], references: [id], onDelete: Cascade)
 
   @@map("QuotationProductPassenger")
+}
+
+model ChargeType {
+  id        Int     @id @default(autoincrement())
+  code      String  @unique @db.VarChar(30)
+  name      String  @db.VarChar(100)
+  operation String  @default("ADD") @db.VarChar(15)
+  isSystem  Boolean @default(false)
+  isActive  Boolean @default(true)
 }
 
 model ChargeAndTax {
@@ -485,6 +498,7 @@ model Invoices {
   implantId            Int?
   sellerId             Int?
   ticketPrinterId      Int?
+  costCenter           String?   @db.VarChar(30)
   baseCommissionable   Float
   commissionPercentage Float
   chargesAndTaxes      Float

@@ -3152,3 +3152,56 @@ BEGIN
         ALTER TABLE dbo.[ChargeAndTax] ADD [accountingAccount] NVARCHAR(30) NULL;
 END;
 GO
+
+IF OBJECT_ID('dbo.ChargeType', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.[ChargeType] (
+        [id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        [code] NVARCHAR(30) NOT NULL CONSTRAINT UQ_ChargeType_Code UNIQUE,
+        [name] NVARCHAR(100) NOT NULL,
+        [operation] NVARCHAR(15) NOT NULL CONSTRAINT DF_ChargeType_Operation DEFAULT ('ADD'),
+        [isSystem] BIT NOT NULL CONSTRAINT DF_ChargeType_IsSystem DEFAULT (0),
+        [isActive] BIT NOT NULL CONSTRAINT DF_ChargeType_IsActive DEFAULT (1)
+    );
+END;
+GO
+
+IF OBJECT_ID('dbo.ChargeType', 'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.[ChargeType] WHERE UPPER([code]) = 'TAX')
+        INSERT INTO dbo.[ChargeType] ([code], [name], [operation], [isSystem], [isActive]) VALUES ('TAX', N'Impuesto Tributario (Ej. IVA)', 'ADD', 1, 1);
+    IF NOT EXISTS (SELECT 1 FROM dbo.[ChargeType] WHERE UPPER([code]) = 'CHARGE')
+        INSERT INTO dbo.[ChargeType] ([code], [name], [operation], [isSystem], [isActive]) VALUES ('CHARGE', N'Servicio / Cargo Extra', 'ADD', 1, 1);
+    IF NOT EXISTS (SELECT 1 FROM dbo.[ChargeType] WHERE UPPER([code]) = 'COMMISSION')
+        INSERT INTO dbo.[ChargeType] ([code], [name], [operation], [isSystem], [isActive]) VALUES ('COMMISSION', N'Comisión de Agencia', 'ADD', 1, 1);
+    IF NOT EXISTS (SELECT 1 FROM dbo.[ChargeType] WHERE UPPER([code]) = 'RETENTION')
+        INSERT INTO dbo.[ChargeType] ([code], [name], [operation], [isSystem], [isActive]) VALUES ('RETENTION', N'Retención', 'SUBTRACT', 1, 1);
+    IF NOT EXISTS (SELECT 1 FROM dbo.[ChargeType] WHERE UPPER([code]) = 'DISCOUNT')
+        INSERT INTO dbo.[ChargeType] ([code], [name], [operation], [isSystem], [isActive]) VALUES ('DISCOUNT', N'Descuento', 'SUBTRACT', 1, 1);
+END;
+GO
+
+IF OBJECT_ID('dbo.Master', 'U') IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.[Master] WHERE [code] = 'ChargeType')
+        INSERT INTO dbo.[Master] ([code], [name], [inactivo]) VALUES ('ChargeType', 'tipos-cargo', 0);
+END;
+GO
+
+IF OBJECT_ID('dbo.Seller', 'U') IS NOT NULL AND COL_LENGTH('dbo.Seller', 'costCenter') IS NULL
+    ALTER TABLE dbo.[Seller] ADD [costCenter] NVARCHAR(30) NULL;
+GO
+IF OBJECT_ID('dbo.TicketPrinter', 'U') IS NOT NULL AND COL_LENGTH('dbo.TicketPrinter', 'costCenter') IS NULL
+    ALTER TABLE dbo.[TicketPrinter] ADD [costCenter] NVARCHAR(30) NULL;
+GO
+IF OBJECT_ID('dbo.Product', 'U') IS NOT NULL AND COL_LENGTH('dbo.Product', 'costCenter') IS NULL
+    ALTER TABLE dbo.[Product] ADD [costCenter] NVARCHAR(30) NULL;
+GO
+IF OBJECT_ID('dbo.Invoices', 'U') IS NOT NULL AND COL_LENGTH('dbo.Invoices', 'costCenter') IS NULL
+    ALTER TABLE dbo.[Invoices] ADD [costCenter] NVARCHAR(30) NULL;
+GO
+IF OBJECT_ID('dbo.Quotation', 'U') IS NOT NULL AND COL_LENGTH('dbo.Quotation', 'costCenter') IS NULL
+    ALTER TABLE dbo.[Quotation] ADD [costCenter] NVARCHAR(30) NULL;
+GO
+
+

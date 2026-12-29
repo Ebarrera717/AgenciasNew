@@ -111,12 +111,20 @@ export function buildVoucher(
     defaultSource: Line['accountSource'] = 'PLANTILLA',
     thirdPartyOverride?: string,
     requireExplicitThirdParty = false,
+    centerOverride?: string,
   ) {
     if (!Number.isSafeInteger(value) || value <= 0) {
       errors.push('Importe no válido en ' + label)
       return
     }
-    const defaultCenter = trim(invoice.implantCostCenter) || trim(invoice.branchCostCenter) || cfg.center
+    const defaultCenter =
+      trim(centerOverride) ||
+      trim(invoice.costCenter) ||
+      trim(invoice.sellerCostCenter) ||
+      trim(invoice.ticketPrinterCostCenter) ||
+      trim(invoice.implantCostCenter) ||
+      trim(invoice.branchCostCenter) ||
+      cfg.center
     const forced = trim(overrideAccount)
     const resolvedAccount = forced || rule?.account || account
     const accountSource: Line['accountSource'] = corrections[key]
@@ -132,7 +140,7 @@ export function buildVoucher(
     const m = corrections[key] || {
       account: resolvedAccount,
       thirdParty: resolvedThirdParty,
-      center: rule?.center || defaultCenter,
+      center: trim(centerOverride) || rule?.center || defaultCenter,
     }
     if (!m.account || m.account.length > 30) errors.push('Revise la cuenta de ' + label)
     if (!m.thirdParty || m.thirdParty.length > 50) {
@@ -169,6 +177,7 @@ export function buildVoucher(
     undefined,
     clientAccount ? 'CLIENTE' : 'PLANTILLA',
   )
+  const productLineResolved = new Map<number, { account: string; thirdParty: string; isThirdPartyLine: boolean; costCenter: string }>()
   for (const p of products) {
     const code = p.code || String(p.productId)
     const mainTaxAccount = trim(p.mainTaxAccountingAccount)
@@ -194,6 +203,17 @@ export function buildVoucher(
       rule?.treatment === 'intermediary' ||
       usesThirdPartyAccount
     const providerThirdParty = trim(p.providerDocument) || trim(p.providerCode)
+    const resolvedLineAccount =
+      trim(mainTaxAccount) ||
+      trim(rule?.account) ||
+      (cfg.requireProductRule || rule?.treatment ? '' : trim(cfg.sales))
+    const productCenter = trim(p.costCenter)
+    productLineResolved.set(Number(p.id), {
+      account: resolvedLineAccount,
+      thirdParty: providerThirdParty,
+      isThirdPartyLine,
+      costCenter: productCenter,
+    })
     const concept = rule?.treatment === 'intermediary' || isThirdPartyLine ? 'Valor para terceros'
       : rule?.treatment === 'own' ? 'Ingreso propio'
       : prodTreatmentRaw === 'MIXED' ? 'Operación mixta' : 'Producto'
@@ -211,35 +231,73 @@ export function buildVoucher(
       prodAccount && !explicitRule ? 'PRODUCTO' : 'PLANTILLA',
       isThirdPartyLine ? providerThirdParty : undefined,
       isThirdPartyLine,
+      productCenter,
     )
   }
   for (const t of taxes) {
     if (t.isMain || t.chargeAndTaxId === t.mainTaxId || Number(t.explicitAmount) === 0) continue
     const code = t.code || String(t.chargeAndTaxId)
     const taxMasterAccount = trim(t.accountingAccount)
+    const taxRule = cfg.rules['tax:' + code]
+    const parentLine = t.invoiceProductId != null ? productLineResolved.get(Number(t.invoiceProductId)) : undefined
+    const useParentFallback = !taxMasterAccount && !trim(taxRule?.account) && Boolean(parentLine?.account)
+    const isSubtract = String(t.operation || '').toUpperCase() === 'SUBTRACT'
     add(
       't' + t.id,
-      'Impuesto/Cargo ' + code + ' · ' + (t.name || ''),
-      cents(Number(t.explicitAmount)),
-      '',
-      cfg.rules['tax:' + code],
-      false,
+      (isSubtract ? 'Deducción/Retención ' : 'Impuesto/Cargo ') + code + ' · ' + (t.name || ''),
+      Math.abs(cents(Number(t.explicitAmount))),
+      useParentFallback ? parentLine!.account : '',
+      taxRule,
+      isSubtract,
       taxMasterAccount,
-      'PLANTILLA',
+      useParentFallback ? 'PRODUCTO' : 'PLANTILLA',
+      useParentFallback && parentLine?.isThirdPartyLine ? parentLine.thirdParty : undefined,
+      useParentFallback && Boolean(parentLine?.isThirdPartyLine),
+      useParentFallback ? parentLine?.costCenter : undefined,
     )
   }
   if (Number(invoice.chargesAndTaxes))
     add('charges', 'Otros cargos', cents(Number(invoice.chargesAndTaxes)), cfg.charges)
-  if (lines.reduce((sum, l) => sum + cents(l.credit), 0) !== amount)
-    errors.push('El crédito no coincide con el total. Revise las tarifas y los impuestos de la factura.')
+
+  const groupedLines: typeof lines = []
+  const groupIndex = new Map<string, number>()
+  for (const l of lines) {
+    if (!trim(l.account)) {
+      groupedLines.push(l)
+      continue
+    }
+    const nature = l.debit > 0 ? 'D' : 'C'
+    const key = [trim(l.account), trim(l.thirdParty), trim(l.center), nature].join('|')
+    const existingIdx = groupIndex.get(key)
+    if (existingIdx === undefined) {
+      groupIndex.set(key, groupedLines.length)
+      groupedLines.push({ ...l })
+    } else {
+      const target = groupedLines[existingIdx]
+      const newDebitCents = cents(target.debit) + cents(l.debit)
+      const newCreditCents = cents(target.credit) + cents(l.credit)
+      target.debit = newDebitCents / 100
+      target.credit = newCreditCents / 100
+      if (l.label && !target.label.includes(l.label)) {
+        target.label = `${target.label} + ${l.label}`
+      }
+    }
+  }
+
+  const totalDebitCents = groupedLines.reduce((sum, l) => sum + cents(l.debit), 0)
+  const totalCreditCents = groupedLines.reduce((sum, l) => sum + cents(l.credit), 0)
+  if (totalDebitCents !== totalCreditCents)
+    errors.push(
+      `El comprobante no cuadra (Débito: ${(totalDebitCents / 100).toFixed(2)} vs Crédito: ${(totalCreditCents / 100).toFixed(2)}). Revise las tarifas, impuestos, retenciones y descuentos de la factura.`,
+    )
   return {
     reference: 'AG-' + digest([source, cfg.company, invoice.id, 'SALE']).slice(0, 32),
     date: new Date(invoice.date).toISOString().slice(0, 10),
     number: invoice.internalNumber,
     company: cfg.company,
     document: cfg.document,
-    amount: amount / 100,
-    lines,
+    amount: totalDebitCents / 100,
+    lines: groupedLines,
     errors,
   }
 }
@@ -478,6 +536,7 @@ const events = {
   thirdParty: 'THIRD_PARTY_LIST',
   center: 'COST_CENTER_LIST',
   document: 'DOCUMENT_TYPE_LIST',
+  salesperson: 'SALESPERSON_LIST',
 } as const
 export type CatalogKind = keyof typeof events
 export type CatalogItem = {
@@ -489,6 +548,14 @@ export type CatalogItem = {
   level?: number
   prefix?: string
   documentType?: string
+  isCustomer?: boolean
+  isSupplier?: boolean
+  isEmployee?: boolean
+  paymentDays?: number
+  salespersonCode?: string | null
+  salespersonName?: string | null
+  receivableAccount?: string | null
+  payableAccount?: string | null
 }
 export type CatalogFilter = { search?: string; after?: string; codes?: string[] }
 export async function queryCatalog(

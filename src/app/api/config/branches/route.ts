@@ -172,6 +172,7 @@ export async function PUT(req: NextRequest) {
                     .input('code', body.code || '')
                     .input('name', body.name || '')
                     .input('resolutionId', resolutionId)
+                    .input('costCenter', body.costCenter ? String(body.costCenter).trim().slice(0, 50) : null)
                     .input('isActive', isAct ? 1 : 0)
                     .query(`
                         UPDATE dbo.[Branch]

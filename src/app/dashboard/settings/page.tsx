@@ -53,8 +53,9 @@ import AccountingClassificationsTab, { type ClassificationActions } from '@/comp
 import ZeusExportConfigTab from '@/components/ZeusExportConfigTab'
 import ErrorDiagnosticModal, { DiagnosticErrorData } from '@/components/ErrorDiagnosticModal'
 import { isSuperAdminRole } from '@/lib/permissions'
+import { KorexMasterRedirectBanner } from '@/components/KorexMasterRedirectBanner'
 
-type Tab = 'parametros' | 'roles' | 'usuarios' | 'sucursales' | 'implants' | 'impuestos' | 'vendedores' | 'tiqueteadores' | 'prestadoras' | 'clientes' | 'proveedores' | 'tipos-proveedores' | 'productos' | 'productos-automaticos' | 'clasificaciones-contables' | 'variables' | 'combos' | 'logs' | 'monedas' | 'equivalencias' | 'extraccion-interfaces' | 'tarjetas-credito' | 'formas-pago' | 'paises' | 'ciudades' | 'aeropuertos' | 'tipos-tiquetes' | 'estados-cotizacion' | 'formatos-cotizacion' | 'modulos-sitio' | 'resoluciones-documentos' | 'consecutivos-transacciones' | 'tarifa-administrativa' | 'diagnostico';
+type Tab = 'parametros' | 'roles' | 'usuarios' | 'sucursales' | 'implants' | 'impuestos' | 'tipos-cargo' | 'vendedores' | 'tiqueteadores' | 'prestadoras' | 'clientes' | 'proveedores' | 'tipos-proveedores' | 'productos' | 'productos-automaticos' | 'clasificaciones-contables' | 'variables' | 'combos' | 'logs' | 'monedas' | 'equivalencias' | 'extraccion-interfaces' | 'tarjetas-credito' | 'formas-pago' | 'paises' | 'ciudades' | 'aeropuertos' | 'tipos-tiquetes' | 'estados-cotizacion' | 'formatos-cotizacion' | 'modulos-sitio' | 'resoluciones-documentos' | 'consecutivos-transacciones' | 'tarifa-administrativa' | 'diagnostico';
 
 
 interface TabConfigItem {
@@ -71,6 +72,7 @@ const TAB_CONFIG: Record<Tab, TabConfigItem> = {
     'sucursales': { endpoint: '/api/config/branches', singular: 'Sucursal', plural: 'Sucursales', article: 'una', newLabel: 'Nueva Sucursal' },
     'implants': { endpoint: '/api/config/implants', singular: 'Implant', plural: 'Implants', article: 'un', newLabel: 'Nuevo Implant' },
     'impuestos': { endpoint: '/api/config/taxes', singular: 'Cargo/Impuesto', plural: 'Cargos e Impuestos', article: 'un', newLabel: 'Nuevo Cargo/Impuesto' },
+    'tipos-cargo': { endpoint: '/api/config/charge-types', singular: 'Tipo de Cargo', plural: 'Tipos de Cargo', article: 'un', newLabel: 'Nuevo Tipo de Cargo' },
     'vendedores': { endpoint: '/api/config/sellers', singular: 'Vendedor', plural: 'Vendedores', article: 'un', newLabel: 'Nuevo Vendedor' },
     'tiqueteadores': { endpoint: '/api/config/ticket-printers', singular: 'Tiqueteador', plural: 'Tiqueteadores', article: 'un', newLabel: 'Nuevo Tiqueteador' },
     'prestadoras': { endpoint: '/api/config/prestadoras', singular: 'Prestadora', plural: 'Prestadoras', article: 'una', newLabel: 'Nueva Prestadora' },
@@ -263,6 +265,7 @@ export default function SettingsPage() {
             'sucursales': ['branch', 'sucursales', 'sucursal'],
             'implants': ['implant', 'implantes', 'implante'],
             'impuestos': ['chargeandtax', 'impuestos', 'cargos e impuesto'],
+            'tipos-cargo': ['chargetype', 'tipos-cargo', 'tipos de cargo'],
             'vendedores': ['seller', 'vendedores', 'vendedor'],
             'tiqueteadores': ['ticketprinter', 'tiqueteadores', 'tiqueteador'],
             'prestadoras': ['prestadora', 'prestadoras'],
@@ -311,6 +314,7 @@ export default function SettingsPage() {
     const [branches, setBranches] = useState<any[]>([])
     const [implants, setImplants] = useState<any[]>([])
     const [taxes, setTaxes] = useState<any[]>([])
+    const [chargeTypes, setChargeTypes] = useState<any[]>([])
     const [allTaxes, setAllTaxes] = useState<any[]>([])
     const [sellers, setSellers] = useState<any[]>([])
     const [ticketPrinters, setTicketPrinters] = useState<any[]>([])
@@ -900,9 +904,13 @@ export default function SettingsPage() {
                 setProviders(Array.isArray(provRes) ? provRes : []);
                 setHotels(Array.isArray(prestRes) ? prestRes : []);
             } else if (tab === 'impuestos') {
-                const taxRes = await safeFetch('/api/config/taxes');
+                const [taxRes, ctRes] = await Promise.all([
+                    safeFetch('/api/config/taxes'),
+                    safeFetch('/api/config/charge-types')
+                ]);
                 const list = Array.isArray(taxRes) ? taxRes : (taxRes?.data || []);
                 setAllTaxes(list);
+                setChargeTypes(Array.isArray(ctRes) ? ctRes : (ctRes?.data || []));
             } else if (tab === 'usuarios' || tab === 'resoluciones-documentos' || tab === 'consecutivos-transacciones') {
                 const [b, i, tp] = await Promise.all([
                     safeFetch('/api/config/branches'),
@@ -937,6 +945,7 @@ export default function SettingsPage() {
             case 'sucursales': setBranches(data); break;
             case 'implants': setImplants(data); break;
             case 'impuestos': setTaxes(data); break;
+            case 'tipos-cargo': setChargeTypes(data); break;
             case 'vendedores': setSellers(data); break;
             case 'tiqueteadores': setTicketPrinters(data); break;
             case 'prestadoras': setHotels(data); break;
@@ -1255,6 +1264,8 @@ export default function SettingsPage() {
                 setFormData({ name: '', email: '', password: '', roleId: roles[0]?.id || '', branchId: '', implantId: '', ticketPrinterId: '', canEditReports: false, canAccessCommissions: false })
             } else if (activeTab === 'impuestos') {
                 setFormData({ code: '', name: '', type: 'TAX', valueType: 'PERCENTAGE', value: '', isEditable: true, orden: 0 })
+            } else if (activeTab === 'tipos-cargo') {
+                setFormData({ code: '', name: '', operation: 'ADD', isActive: true })
             } else if (activeTab === 'productos') {
                 setFormData({ code: '', type: 'Servicio', description: '', basePrice: '', cost: '', billingConcept: '', serviceType: '', mandatoryFields: [], taxIds: [], requiresProvider: true, accountingTreatment: '', incomeAccount: '', costAccount: '', thirdPartyAccount: '' })
             } else if (activeTab === 'vendedores' || activeTab === 'tiqueteadores') {
@@ -1600,6 +1611,10 @@ export default function SettingsPage() {
                 <LicenseStatusCard />
             </div>
 
+            {(activeTab === 'clientes' || activeTab === 'proveedores' || activeTab === 'vendedores') && (
+                <KorexMasterRedirectBanner entity={activeTab} />
+            )}
+
             {/* Tabs Layout (Columnas Ordenadas Alfabéticamente) */}
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 p-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl mb-8 shadow-sm">
                 {[
@@ -1631,6 +1646,7 @@ export default function SettingsPage() {
                     { key: 'productos-automaticos' as Tab, label: 'Productos Automáticos', icon: <Layers className="w-4 h-4" /> },
                             { key: 'clasificaciones-contables' as Tab, label: 'Clasificaciones Contables', icon: <Layers className="w-4 h-4" /> },
                     { key: 'tarjetas-credito' as Tab, label: 'Tarjetas de Crédito', icon: <Tags className="w-4 h-4" /> },
+                    { key: 'tipos-cargo' as Tab, label: 'Tipos de Cargo', icon: <Tags className="w-4 h-4" /> },
                     { key: 'tipos-proveedores' as Tab, label: 'Tipos de Proveedor', icon: <Building2 className="w-4 h-4" /> },
                     { key: 'tipos-tiquetes' as Tab, label: 'Tipos Tiquete', icon: <Tags className="w-4 h-4" /> },
                     { key: 'tiqueteadores' as Tab, label: 'Tiqueteadores', icon: <Printer className="w-4 h-4" /> },
@@ -2154,6 +2170,14 @@ export default function SettingsPage() {
                                             {renderEstadoTh()}
                                             <th className="px-8 py-5 text-xs font-bold text-zinc-400 uppercase tracking-widest text-right">Acciones</th>
                                         </>
+                                    ) : activeTab === 'tipos-cargo' ? (
+                                        <>
+                                            <th className="px-8 py-5 text-xs font-bold text-zinc-400 uppercase tracking-widest">Código</th>
+                                            <th className="px-8 py-5 text-xs font-bold text-zinc-400 uppercase tracking-widest">Nombre</th>
+                                            <th className="px-8 py-5 text-xs font-bold text-zinc-400 uppercase tracking-widest">Efecto en Factura</th>
+                                            {renderEstadoTh()}
+                                            <th className="px-8 py-5 text-xs font-bold text-zinc-400 uppercase tracking-widest text-right">Acciones</th>
+                                        </>
                                     ) : activeTab === 'tipos-proveedores' ? (
                                         <>
                                             <th className="px-8 py-5 text-xs font-bold text-zinc-400 uppercase tracking-widest">Código</th>
@@ -2351,9 +2375,26 @@ export default function SettingsPage() {
                                             })()}
                                         </td>
                                         <td className="px-8 py-6">
-                                            <span className="px-3 py-1 bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 text-[10px] font-black rounded-lg uppercase tracking-wider">
-                                                {tax.type === 'TAX' ? 'Impuesto' : tax.type === 'CHARGE' ? 'Cargo Adic.' : 'Comisión'}
-                                            </span>
+                                            {(() => {
+                                                const ct = (chargeTypes || []).find((c: any) => String(c.code || '').toUpperCase() === String(tax.type || '').toUpperCase());
+                                                const op = String(tax.operation || ct?.operation || 'ADD').toUpperCase();
+                                                const label = tax.typeName || ct?.name || (tax.type === 'TAX' ? 'Impuesto' : tax.type === 'CHARGE' ? 'Cargo Adic.' : tax.type === 'COMMISSION' ? 'Comisión' : tax.type);
+                                                return (
+                                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                                        <span className="px-3 py-1 bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 text-[10px] font-black rounded-lg uppercase tracking-wider">
+                                                            {label}
+                                                        </span>
+                                                        <span className={cn(
+                                                            "px-2 py-0.5 text-[10px] font-black rounded-md uppercase border",
+                                                            op === 'SUBTRACT'
+                                                                ? "bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800"
+                                                                : "bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800"
+                                                        )}>
+                                                            {op === 'SUBTRACT' ? '- Resta' : '+ Suma'}
+                                                        </span>
+                                                    </div>
+                                                );
+                                            })()}
                                         </td>
                                         <td className="px-8 py-6 font-black text-emerald-600">
                                             {tax.valueType === 'PERCENTAGE' ? `${tax.value}%` : tax.valueType === 'FIXED' ? `$${tax.value?.toLocaleString()}` : 'Ninguna (Libre)'}
@@ -2707,7 +2748,7 @@ export default function SettingsPage() {
                                     </tr>
                                 ))}
 
-                                {sortAndFilterMasterItems(((activeTab === 'vendedores' ? sellers : activeTab === 'tiqueteadores' ? ticketPrinters : activeTab === 'sucursales' ? branches : activeTab === 'implants' ? implants : activeTab === 'variables' ? variables : activeTab === 'tarjetas-credito' ? creditCards : activeTab === 'formas-pago' ? payments : activeTab === 'paises' ? countries : activeTab === 'ciudades' ? cities : activeTab === 'aeropuertos' ? airports : activeTab === 'tipos-tiquetes' ? ticketTypes : activeTab === 'estados-cotizacion' ? quotationStates : activeTab === 'tipos-proveedores' ? providerTypes : []) || [])
+                                {sortAndFilterMasterItems(((activeTab === 'vendedores' ? sellers : activeTab === 'tiqueteadores' ? ticketPrinters : activeTab === 'sucursales' ? branches : activeTab === 'implants' ? implants : activeTab === 'variables' ? variables : activeTab === 'tarjetas-credito' ? creditCards : activeTab === 'formas-pago' ? payments : activeTab === 'paises' ? countries : activeTab === 'ciudades' ? cities : activeTab === 'aeropuertos' ? airports : activeTab === 'tipos-tiquetes' ? ticketTypes : activeTab === 'estados-cotizacion' ? quotationStates : activeTab === 'tipos-cargo' ? chargeTypes : activeTab === 'tipos-proveedores' ? providerTypes : []) || [])
                                 .filter((item: any) => 
                                     item.name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
                                     item.code?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -2792,6 +2833,17 @@ export default function SettingsPage() {
                                             <td className="px-8 py-6">
                                                 <span className="text-zinc-600 dark:text-zinc-300 font-medium">
                                                     {item.cityName || item.City?.name || item.city || '-'}
+                                                </span>
+                                            </td>
+                                        )}
+                                        {activeTab === 'tipos-cargo' && (
+                                            <td className="px-8 py-6">
+                                                <span className={`px-3 py-1 text-[10px] font-black rounded-lg uppercase tracking-wider border ${
+                                                    String(item.operation || '').toUpperCase() === 'SUBTRACT'
+                                                        ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800'
+                                                        : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
+                                                }`}>
+                                                    {String(item.operation || '').toUpperCase() === 'SUBTRACT' ? '- Resta en Factura' : '+ Suma en Factura'}
                                                 </span>
                                             </td>
                                         )}
@@ -3047,9 +3099,20 @@ export default function SettingsPage() {
                                                 value={formData.type}
                                                 onChange={(e) => setFormData({ ...formData, type: e.target.value })}
                                             >
-                                                <option value="TAX">Impuesto Tributario (Ej. IVA)</option>
-                                                <option value="CHARGE">Servicio / Cargo Extra</option>
-                                                <option value="COMMISSION">Comisión de Agencia</option>
+                                                {(chargeTypes && chargeTypes.length > 0
+                                                    ? chargeTypes.filter((ct: any) => ct.isActive !== false || String(ct.code).toUpperCase() === String(formData.type || '').toUpperCase())
+                                                    : [
+                                                        { code: 'TAX', name: 'Impuesto Tributario (Ej. IVA)', operation: 'ADD' },
+                                                        { code: 'CHARGE', name: 'Servicio / Cargo Extra', operation: 'ADD' },
+                                                        { code: 'COMMISSION', name: 'Comisión de Agencia', operation: 'ADD' },
+                                                        { code: 'RETENTION', name: 'Retención', operation: 'SUBTRACT' },
+                                                        { code: 'DISCOUNT', name: 'Descuento', operation: 'SUBTRACT' },
+                                                    ]
+                                                ).map((ct: any) => (
+                                                    <option key={ct.code} value={ct.code}>
+                                                        {ct.name} ({String(ct.operation || '').toUpperCase() === 'SUBTRACT' ? '- Resta' : '+ Suma'})
+                                                    </option>
+                                                ))}
                                             </select>
                                         </div>
 
@@ -3152,6 +3215,7 @@ export default function SettingsPage() {
                                         <Input label="Código" value={formData.code || ''} onChange={(v: string) => setFormData({ ...formData, code: v })} placeholder="Ej. VEN-001 (Opcional)" />
                                         <Input label="Nombre del Profesional" value={formData.name || ''} onChange={(v: string) => setFormData({ ...formData, name: v })} required placeholder={`Ej. ${activeTab === 'vendedores' ? 'Pedro Perez' : 'Oficina Principal'}`} />
                                         <Input label="Email de Contacto" value={formData.email || ''} onChange={(v: string) => setFormData({ ...formData, email: v })} type="email" placeholder="ejemplo@correo.com (Opcional)" />
+                                        <AccountingCatalogInput kind="center" label="Centro de Costos Contable" value={formData.costCenter || ''} onChange={(v: string) => setFormData({ ...formData, costCenter: v })} placeholder="Ej. CC-01 (Opcional)" />
                                     </>
                                 ) : activeTab === 'prestadoras' ? (
                                     <>
@@ -3778,6 +3842,7 @@ export default function SettingsPage() {
                                                         <AccountingCatalogInput kind="account" label="Cuenta de Costo" value={formData.costAccount || ''} onChange={(v: string) => setFormData({ ...formData, costAccount: v })} placeholder="Ej. 615595" />
                                                         <AccountingCatalogInput kind="account" label="Cuenta de Terceros" value={formData.thirdPartyAccount || ''} onChange={(v: string) => setFormData({ ...formData, thirdPartyAccount: v })} placeholder="Ej. 281505" />
                                                     </div>
+                                                    <AccountingCatalogInput kind="center" label="Centro de Costos Contable" value={formData.costCenter || ''} onChange={(v: string) => setFormData({ ...formData, costCenter: v })} placeholder="Ej. CC-01 (Opcional - Prioridad sobre cabecera, vendedor y sucursal)" />
                                                     <p className="text-[10px] text-zinc-500 dark:text-zinc-400 italic">
                                                         Opcional. Si no se define una regla específica en la plantilla contable, el motor utilizará esta clasificación y cuentas al generar el comprobante.
                                                     </p>
@@ -4640,6 +4705,38 @@ export default function SettingsPage() {
                                             <Input label="Código (Único)" value={formData.code || ''} onChange={(v: string) => setFormData({ ...formData, code: v })} required placeholder="Ej. NUEVO" />
                                             <Input label="Nombre del Estado" value={formData.name || ''} onChange={(v: string) => setFormData({ ...formData, name: v })} required placeholder="Ej. Nuevo" />
                                             <Input label="Color (Opcional)" value={formData.color || ''} onChange={(v: string) => setFormData({ ...formData, color: v })} placeholder="Ej. blue, emerald, red o código hex" />
+                                        </>
+                                    ) : activeTab === 'tipos-cargo' ? (
+                                        <>
+                                            <Input
+                                                label="Código Único"
+                                                value={formData.code || ''}
+                                                onChange={(v: string) => setFormData({ ...formData, code: v.toUpperCase() })}
+                                                required
+                                                disabled={Boolean(formData.isSystem)}
+                                                placeholder="Ej. RETENTION, DISCOUNT, ANTICIPO"
+                                            />
+                                            <Input
+                                                label="Nombre del Tipo de Cargo"
+                                                value={formData.name || ''}
+                                                onChange={(v: string) => setFormData({ ...formData, name: v })}
+                                                required
+                                                placeholder="Ej. Retención en la Fuente / Descuento Comercial"
+                                            />
+                                            <div className="space-y-2">
+                                                <label className="text-xs font-black text-zinc-400 uppercase tracking-widest pl-1">Efecto en Factura</label>
+                                                <select
+                                                    className="w-full h-14 bg-zinc-50 dark:bg-zinc-800 rounded-2xl px-5 border-none shadow-inner text-sm font-bold focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                                                    value={formData.operation || 'ADD'}
+                                                    onChange={(e) => setFormData({ ...formData, operation: e.target.value })}
+                                                >
+                                                    <option value="ADD">+ Suma en Factura (Impuestos, cargos, comisiones)</option>
+                                                    <option value="SUBTRACT">- Resta en Factura (Retenciones, descuentos, deducciones)</option>
+                                                </select>
+                                                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 pl-1">
+                                                    Si selecciona <strong>Resta</strong>, el valor disminuirá el total de la factura y se contabilizará automáticamente al débito.
+                                                </p>
+                                            </div>
                                         </>
                                     ) : activeTab === 'tipos-proveedores' ? (
                                         <>

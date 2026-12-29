@@ -31,6 +31,8 @@ BEGIN
             'targetTaxId', t."targetTaxId",
             'calculationBaseTaxId', t."calculationBaseTaxId",
             'accountingAccount', t."accountingAccount",
+            'operation', COALESCE(ct.operation, 'ADD'),
+            'typeName', COALESCE(ct.name, t.type),
             'isActive', COALESCE(t."isActive", true),
             'gdsEquivalences', COALESCE((
                 SELECT string_agg(DISTINCT eq."cd_codigointe", ', ')
@@ -40,6 +42,7 @@ BEGIN
             ), '')
         )
     FROM public."ChargeAndTax" t
+    LEFT JOIN public."ChargeType" ct ON UPPER(ct.code) = UPPER(t.type)
     ORDER BY 
         CASE 
             WHEN COALESCE(t.orden, 0) > 0 THEN t.orden 

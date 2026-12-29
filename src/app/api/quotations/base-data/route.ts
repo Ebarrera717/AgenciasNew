@@ -10,11 +10,15 @@ export async function GET(req: NextRequest) {
         const korexSync = await syncKorexThirdPartiesIntoDb('both');
         const filterProviders = (list: any[]) =>
             korexSync.synced
-                ? (list || []).filter((p: any) => korexSync.activeCodes.has(String(p?.code || '').trim().toUpperCase()))
+                ? (list || []).filter((p: any) => korexSync.activeProviderCodes.has(String(p?.code || '').trim().toUpperCase()))
+                : (list || []);
+        const filterSellers = (list: any[]) =>
+            korexSync.synced && korexSync.activeSellerCodes.size > 0
+                ? (list || []).filter((s: any) => korexSync.activeSellerCodes.has(String(s?.code || '').trim().toUpperCase()))
                 : (list || []);
         const filterClients = (list: any[]) =>
             korexSync.synced
-                ? (list || []).filter((c: any) => korexSync.activeCodes.has(String(c?.document || '').trim().toUpperCase()))
+                ? (list || []).filter((c: any) => korexSync.activeClientCodes.has(String(c?.document || '').trim().toUpperCase()))
                 : (list || []);
 
         if (isSQLServerMode()) {
@@ -33,7 +37,7 @@ export async function GET(req: NextRequest) {
 
                 const [
                     providersRaw, prestadoras, branches, implants, products,
-                    taxes, sellers, ticketPrinters, variables, currencies,
+                    taxes, sellersRaw, ticketPrinters, variables, currencies,
                     creditCards, payments, quotationStates, parameters, cities
                 ] = await Promise.all([
                     safeQuery('SELECT * FROM dbo.[Provider] WHERE [isActive] = 1 OR [isActive] IS NULL'),
@@ -41,7 +45,7 @@ export async function GET(req: NextRequest) {
                     safeQuery('SELECT * FROM dbo.[Branch] WHERE [isActive] = 1 OR [isActive] IS NULL'),
                     safeQuery('SELECT [id], [code], [name], [branchId] FROM dbo.[Implant] WHERE [isActive] = 1 OR [isActive] IS NULL'),
                     safeQuery('SELECT * FROM dbo.[Product] WHERE [isActive] = 1 OR [isActive] IS NULL'),
-                    safeQuery('SELECT * FROM dbo.[ChargeAndTax] WHERE [isActive] = 1 OR [isActive] IS NULL'),
+                    safeQuery(`SELECT t.*, COALESCE(ct.[operation], 'ADD') AS [operation], COALESCE(ct.[name], t.[type]) AS [typeName] FROM dbo.[ChargeAndTax] t LEFT JOIN dbo.[ChargeType] ct ON UPPER(ct.[code]) = UPPER(t.[type]) WHERE t.[isActive] = 1 OR t.[isActive] IS NULL`),
                     safeQuery('SELECT * FROM dbo.[Seller] WHERE [isActive] = 1 OR [isActive] IS NULL'),
                     safeQuery('SELECT * FROM dbo.[TicketPrinter] WHERE [isActive] = 1 OR [isActive] IS NULL'),
                     safeQuery('SELECT * FROM dbo.[MasterVariable] WHERE [isActive] = 1 OR [isActive] IS NULL'),
@@ -65,7 +69,7 @@ export async function GET(req: NextRequest) {
                     implants,
                     products,
                     taxes,
-                    sellers,
+                    sellers: filterSellers(sellersRaw),
                     ticketPrinters,
                     variables,
                     currentUser: null,
@@ -115,7 +119,7 @@ export async function GET(req: NextRequest) {
             console.error("Failed to seed default states in base-data", e);
         }
 
-        const [clients, providers, prestadoras, branches, implants, products, taxes, sellers, ticketPrinters, variables, currentUser, combos, currencies, creditCards, payments, quotationStates, parameters] = await Promise.all([
+        const [clients, providers, prestadoras, branches, implants, products, taxes, sellersRaw, ticketPrinters, variables, currentUser, combos, currencies, creditCards, payments, quotationStates, parameters] = await Promise.all([
             Promise.resolve([]), // Do not fetch all clients in base data
             (prisma as any).provider?.findMany({ where: { isActive: { not: false } }, include: { prestadoras: true } }) || Promise.resolve([]),
             (prisma as any).prestadora?.findMany({ where: { isActive: { not: false } } }) || Promise.resolve([]),
@@ -169,6 +173,18 @@ export async function GET(req: NextRequest) {
             console.error('Error fetching cities in base-data:', e);
         }
 
+        let chargeTypeMap = new Map<string, { operation: string; name: string }>()
+        try {
+            const ctRows = await (prisma as any).chargeType?.findMany() || []
+            for (const ct of ctRows) {
+                if (ct?.code) chargeTypeMap.set(String(ct.code).toUpperCase(), { operation: String(ct.operation || 'ADD').toUpperCase(), name: ct.name || ct.code })
+            }
+        } catch {}
+        const enrichedTaxes = (taxes || []).map((t: any) => {
+            const ct = chargeTypeMap.get(String(t?.type || '').toUpperCase())
+            return { ...t, operation: ct?.operation === 'SUBTRACT' ? 'SUBTRACT' : 'ADD', typeName: ct?.name || t?.type }
+        })
+
         return NextResponse.json({
             clients: filterClients(clients),
             providers: filterProviders(providers),
@@ -176,8 +192,8 @@ export async function GET(req: NextRequest) {
             branches,
             implants,
             products,
-            taxes,
-            sellers,
+            taxes: enrichedTaxes,
+            sellers: filterSellers(sellersRaw),
             ticketPrinters,
             variables,
             currentUser,
